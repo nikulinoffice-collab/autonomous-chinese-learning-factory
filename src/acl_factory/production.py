@@ -1,10 +1,12 @@
 """Versioned lesson context; immutable selection for cloud checkpoints."""
 from dataclasses import asdict
 from .curriculum import select_lesson
+from .configuration import load_production
 
 SCHEMA = "acl.lesson.v1"
 
 def select_context(completed_ids):
+    config = load_production()
     lesson = select_lesson(completed_ids)
     if lesson is None:
         return None
@@ -12,9 +14,9 @@ def select_context(completed_ids):
             "number": lesson.number, "topic": lesson.topic,
             "phrases": [asdict(p) for p in lesson.phrases],
             "review": list(lesson.review),
-            "duration_seconds": lesson.duration_seconds,
-            "explanation_language": lesson.explanation_language,
-            "voice_gender": lesson.voice_gender}
+            "duration_seconds": config.duration_seconds,
+            "explanation_language": config.explanation_language,
+            "voice_gender": config.voice_gender}
 
 def validate_context(value):
     if not isinstance(value, dict) or value.get("schema") != SCHEMA:
