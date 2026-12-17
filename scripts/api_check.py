@@ -1,0 +1,98 @@
+"""Manual live checks. Never log response bodies, headers, URLs or exceptions."""
+import json
+import os
+import re
+import urllib.error
+import urllib.parse
+import urllib.request
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
+http = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+messages = [{"role": "user", "content": "Write only the two Chinese characters for hello: 你好"}]
+
+
+def check(name, url, key, valid, payload=None, header="Authorization"):
+    token = os.getenv(key, "").strip()
+    if not token:
+        return "MISSING"
+    if name == "Horde" and token == "0000000000":
+        return "ANONYMOUS"
+    headers = {header: ("Bearer " if header == "Authorization" else "") + token,
+               "User-Agent": "ACLFactory/1.0", "Accept": "application/json"}
+    data = None
+    if isinstance(payload, dict):
+        data = json.dumps(payload).encode()
+        headers["Content-Type"] = "application/json"
+    elif payload:
+        data = payload
+        headers["Content-Type"] = "application/x-www-form-urlencoded"
+    if name == "Horde":
+        headers["Client-Agent"] = "ACLFactory:1.0:github.com/nikulinoffice-collab"
+    status = 0
+    try:
+        req = urllib.request.Request(url, data=data, headers=headers)
+        with http.open(req, timeout=30) as resp:
+            status = resp.status
+            obj = json.loads(resp.read(2_000_000))
+        if valid(obj):
+            return f"{status} PASS"
+        return f"{status} UNVERIFIED"
+    except urllib.error.HTTPError as error:
+        return f"{error.code} HTTP_ERROR"
+    except (TimeoutError, urllib.error.URLError):
+        return "NETWORK_ERROR"
+    except Exception:
+        return f"{status} INVALID_RESPONSE"
+
+
+def chat(model):
+    return {"model": model, "messages": messages, "max_tokens": 128}
+
+
+def greeting(obj):
+    return "你好" in obj["choices"][0]["message"]["content"]
+
+
+def run():
+    yield "Groq", check("Groq", "https://api.groq.com/openai/v1/chat/completions",
+        "GROQ_API_KEY", greeting, chat("openai/gpt-oss-20b") | {"reasoning_effort": "low"})
+    yield "OpenRouter", check("OpenRouter", "https://openrouter.ai/api/v1/chat/completions",
+        "OPENROUTER_API_KEY", greeting, chat("openrouter/free"))
+    yield "Mistral", check("Mistral", "https://api.mistral.ai/v1/chat/completions",
+        "MISTRAL_API_KEY", greeting, chat("mistral-small-latest"))
+    yield "ZAI", check("ZAI", "https://api.z.ai/api/paas/v4/chat/completions",
+        "ZAI_API_KEY", greeting, chat("glm-4.7-flash") | {"thinking": {"type": "disabled"}})
+    account = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    if re.fullmatch("[a-fA-F0-9]{32}", account):
+        yield "Cloudflare", check("Cloudflare",
+            f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/@cf/openai/gpt-oss-20b",
+            "CLOUDFLARE_API_TOKEN", lambda x: x["success"] and "你好" in x["result"]["response"],
+            {"messages": messages, "max_tokens": 128})
+    else:
+        yield "Cloudflare", "ACCOUNT_FORMAT"
+    yield "Exa", check("Exa", "https://api.exa.ai/search", "EXA_API_KEY",
+        lambda x: x["results"][0]["url"].startswith("http"),
+        {"query": "Mandarin greetings", "type": "lite", "numResults": 1}, "x-api-key")
+    yield "Firecrawl", check("Firecrawl", "https://api.firecrawl.dev/v2/scrape",
+        "FIRECRAWL_API_KEY", lambda x: "Example Domain" in x["data"]["markdown"],
+        {"url": "https://example.com/", "formats": ["markdown"]})
+    yield "Horde", check("Horde", "https://aihorde.net/api/v2/find_user",
+        "AI_HORDE_API_KEY", lambda x: x["id"] > 0 and not x.get("anonymous", False),
+        header="apikey")
+    yield "OCR", check("OCR", "https://api.ocr.space/parse/image", "OCRSPACE_API_KEY",
+        lambda x: not x["IsErroredOnProcessing"] and x["ParsedResults"][0]["ParsedText"].strip(),
+        urllib.parse.urlencode({"url": "https://dl.a9t9.com/ocr/solarcell.jpg",
+                                "language": "eng"}).encode(), "apikey")
+
+
+if __name__ == "__main__":
+    failed = False
+    for provider, result in run():
+        print("PROBE", provider, result, flush=True)
+        failed |= not result.endswith(" PASS")
+    raise SystemExit(int(failed))
