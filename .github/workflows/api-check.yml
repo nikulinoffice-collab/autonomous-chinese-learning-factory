@@ -8,11 +8,11 @@ on:
         default: all
         description: Recheck only OpenRouter, Cloudflare, Mistral and Firecrawl
 permissions:
-  contents: read
-concurrency: api-check
+  contents: write
+concurrency: factory-sqlite
 jobs:
   probes:
-    if: github.ref == 'refs/heads/main' && github.repository == 'nikulinoffice-collab/autonomous-chinese-learning-factory'
+    if: github.ref == 'refs/heads/main' && github.repository == 'nikulinoffice-collab/autonomous-chinese-learning-factory' && vars.FACTORY_PAUSED != 'true'
     environment: ai-factory
     runs-on: ubuntu-latest
     timeout-minutes: 7
@@ -20,9 +20,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
       - name: Check configured providers
-        run: python3 -I scripts/api_check.py
+        run: python scripts/api_check.py
         env:
+          PYTHONPATH: src
+          GH_TOKEN: ${{ github.token }}
+          FACTORY_STATE_KEY: ${{ secrets.FACTORY_STATE_KEY }}
           SCOPE: ${{ inputs.scope }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}

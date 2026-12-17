@@ -38,10 +38,11 @@ jobs:
         run: python -m pytest -q
       - name: Create review package
         shell: bash
+        env:
+          TOPIC: ${{ inputs.topic || 'приветствие' }}
+          LEVEL: ${{ inputs.level || 'HSK1' }}
         run: |
-          topic="${{ inputs.topic || 'приветствие' }}"
-          level="${{ inputs.level || 'HSK1' }}"
-          python -m acl_factory.cli "$topic" --level "$level" --data-dir data --artifacts artifacts
+          python -m acl_factory.cli --level="$LEVEL" --data-dir data --artifacts artifacts -- "$TOPIC"
       - name: Upload review package
         uses: actions/upload-artifact@v7
         with:

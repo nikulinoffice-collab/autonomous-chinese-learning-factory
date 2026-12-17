@@ -55,6 +55,9 @@ def cycle(queue, ledger, sync, day, *, pause=False, research=False, budget=None,
             return " Topic: " + state["strategy"]["topic"]
         if role == "writer":
             return " Include unaided recall before revealing each answer."
+        if role == "reviewer" and job["attempt"] > 1:
+            return (" Repeat the tone check carefully. The first e must have a grave accent. "
+                    "The second e has NO accent. Do not include 汉字, punctuation or a gloss in correction.")
         return ""
 
     def after(role, result):

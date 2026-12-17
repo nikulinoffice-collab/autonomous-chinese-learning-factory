@@ -1,5 +1,10 @@
 """Manual live checks. Never log response bodies, headers, URLs or exceptions."""
 import json
+import base64
+import tempfile
+from pathlib import Path
+from acl_factory.cloud import Remote
+from acl_factory.quota import Ledger, Denied
 import os
 import re
 import urllib.error
@@ -36,10 +41,19 @@ def check(name, url, key, valid, payload=None, header="Authorization"):
     if name == "Horde":
         headers["Client-Agent"] = "ACLFactory:1.0:github.com/nikulinoffice-collab"
     status = 0
+    service = "mistral-list" if name == "Mistral" else name.lower()
+    if service == "mistral-list" and (data is not None or url != "https://api.mistral.ai/v1/models"):
+        return "BLOCKED"
+    units = 1500 if service in {"groq","zai","cloudflare","openrouter"} else 1
+    try:
+        ledger.reserve(service, units)
+    except Denied:
+        return "BLOCKED"
     try:
         req = urllib.request.Request(url, data=data, headers=headers)
         with http.open(req, timeout=30) as resp:
             status = resp.status
+            ledger.observe(service, status, resp.headers)
             obj = json.loads(resp.read(2_000_000).decode("utf-8-sig"))
         if obj.get("error") or obj.get("success") is False:
             return f"{status} API_ERROR"
@@ -49,6 +63,7 @@ def check(name, url, key, valid, payload=None, header="Authorization"):
             return f"{status} PASS"
         return f"{status} UNVERIFIED"
     except urllib.error.HTTPError as error:
+        ledger.observe(service, error.code, error.headers)
         return f"{error.code} HTTP_ERROR"
     except (TimeoutError, urllib.error.URLError):
         return "NETWORK_ERROR"
@@ -101,6 +116,11 @@ def run():
 
 
 if __name__ == "__main__":
+    work = tempfile.TemporaryDirectory()
+    path = Path(work.name) / "probe.sqlite"
+    remote = Remote(path, base64.b64decode(os.environ["FACTORY_STATE_KEY"].strip(),validate=True))
+    remote.restore()
+    ledger = Ledger(path,remote.checkpoint)
     failed = False
     for provider, result in run():
         if result == "SKIPPED":

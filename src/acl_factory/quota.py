@@ -14,7 +14,7 @@ class Denied(Exception):
 # Never use the text estimate as a measure of Cloudflare neurons or dollars.
 CAPS = {name: (7, 28_000) for name in ("zai", "cloudflare", "openrouter")}
 CAPS["groq"] = (14, 56_000)
-CAPS.update({name: (7, 7) for name in ("exa", "firecrawl", "ocr", "horde")})
+CAPS.update({name: (7, 7) for name in ("exa", "firecrawl", "ocr", "horde", "mistral-list")})
 
 
 def _number(value):
