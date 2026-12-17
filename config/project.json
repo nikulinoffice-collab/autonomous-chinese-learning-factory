@@ -5,6 +5,9 @@
   "level": "HSK1",
   "video_duration_minutes": 3,
   "visual_style": "clean educational cards",
-  "publication_mode": "manual_approval_required"
+  "publication_mode": "manual_approval_required",
+  "production_runtime": "cloud_only",
+  "operator_device": "phone",
+  "local_computer_required": false
 }
 

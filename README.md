@@ -2,6 +2,8 @@
 
 Free-first production pipeline for accurate Chinese-learning educational videos. The current MVP is deliberately offline: it creates a verified lesson package, script, subtitles, and durable SQLite job state without credentials or paid services.
 
+The production target is cloud-only: the owner's computer may remain switched off. Scheduled jobs, rendering, storage, approval, and YouTube upload run on hosted services; the owner operates them from a phone when intervention is needed. See [cloud and phone operation](docs/CLOUD_PHONE_OPERATION.md).
+
 ## Quick start
 
 ```powershell

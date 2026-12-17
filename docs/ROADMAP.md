@@ -10,7 +10,7 @@ Add configuration validation, migrations, provenance records, structured events,
 
 ## Phase 2 — core infrastructure
 
-Implement provider registry, quota/circuit-breaker routing, retry policies, scheduler, observability, and crash recovery.
+Implement provider registry, quota/circuit-breaker routing, retry policies, hosted scheduler, durable cloud queue/database, object storage, phone-friendly status/approval controls, observability, and crash recovery. The computer-off acceptance test becomes mandatory here.
 
 ## Phase 3 — content intelligence
 
@@ -34,5 +34,5 @@ Run end-to-end, load, recovery, security, quota, and long-duration tests. Verify
 
 ## Phase 8 — deployment
 
-Provide reproducible local deployment first; add containers only when Docker is available. Complete operator, backup, OAuth, and disaster-recovery guides.
+Deploy to hosted workers so production survives with the owner's computer switched off. Complete phone-only operator flows, backup, OAuth, secret rotation, quota alarms, and disaster-recovery guides. Local deployment remains a development option only.
 

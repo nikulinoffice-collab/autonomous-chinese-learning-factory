@@ -9,6 +9,9 @@ description = "Free-first, provider-driven pipeline for Chinese-learning video p
 requires-python = ">=3.11"
 dependencies = []
 
+[project.optional-dependencies]
+test = ["pytest>=8,<10"]
+
 [project.scripts]
 acl-factory = "acl_factory.cli:main"
 

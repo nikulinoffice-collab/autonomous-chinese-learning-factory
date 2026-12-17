@@ -4,7 +4,7 @@ Updated: 2026-12-17
 
 ## Status
 
-Phase 0 baseline implemented. The repository contains a credential-free vertical slice that turns a verified topic into a persisted, reviewable lesson package with script and subtitles.
+Phase 0 baseline implemented. The repository contains a credential-free vertical slice that turns a verified topic into a persisted, reviewable lesson package with script and subtitles. A new binding requirement makes the final production runtime cloud-only and operable from a phone; the owner's computer must not be required.
 
 ## Verified capabilities
 
@@ -14,6 +14,7 @@ Phase 0 baseline implemented. The repository contains a credential-free vertical
 - UTF-8 JSON/script/SRT artifacts;
 - mandatory `needs_approval` state; no autonomous upload path;
 - automated tests for success, idempotency, and failure recovery state.
+- GitHub Actions cloud workflow for scheduled or phone-triggered test and review-package generation.
 
 ## Environment blockers
 
@@ -24,11 +25,16 @@ Phase 0 baseline implemented. The repository contains a credential-free vertical
 ## Next actions
 
 1. Add schema migrations and provenance/approval/audit-event tables.
-2. Implement configuration and provider registry with budgets and circuit breakers.
-3. Install FFmpeg and add a deterministic slideshow renderer.
+2. Move production state from local SQLite to a hosted durable queue/database while retaining SQLite for development.
+3. Add a hosted FFmpeg render stage and object storage; do not use a self-hosted runner.
 4. Add pinyin/Hanzi validation and cited claim records.
 5. Configure one Ruflo LLM provider, then run architecture/content/QA agent reviews.
-6. Add YouTube integration only after OAuth authorization and policy review.
+6. Add phone-friendly approval/status/retry/stop controls.
+7. Add YouTube integration only after OAuth authorization and policy review.
+
+## Binding deployment acceptance criterion
+
+With the owner's computer powered off, a scheduled or phone-triggered job must create and store a video preview, request phone approval, upload an approved video to YouTube as private/unlisted, persist its audit trail, and report success or a recoverable failure.
 
 ## Ruflo coordination
 

@@ -1,0 +1,52 @@
+name: Cloud video factory
+
+on:
+  workflow_dispatch:
+    inputs:
+      topic:
+        description: Verified lesson topic
+        required: true
+        default: приветствие
+      level:
+        description: Curriculum level
+        required: true
+        default: HSK1
+  schedule:
+    - cron: "17 6 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: factory-production
+  cancel-in-progress: false
+
+jobs:
+  build-review-package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: src
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install project
+        run: python -m pip install --disable-pip-version-check -e ".[test]"
+      - name: Run tests
+        run: python -m pytest -q
+      - name: Create review package
+        shell: bash
+        run: |
+          topic="${{ inputs.topic || 'приветствие' }}"
+          level="${{ inputs.level || 'HSK1' }}"
+          python -m acl_factory.cli "$topic" --level "$level" --data-dir data --artifacts artifacts
+      - name: Upload review package
+        uses: actions/upload-artifact@v4
+        with:
+          name: lesson-review-package-${{ github.run_id }}
+          path: artifacts/
+          retention-days: 7
+          if-no-files-found: error
+
