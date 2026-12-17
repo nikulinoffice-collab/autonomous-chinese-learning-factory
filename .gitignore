@@ -13,4 +13,5 @@ work/
 .claude-flow/
 .swarm/
 .claude/memory.db*
+node_modules/
 

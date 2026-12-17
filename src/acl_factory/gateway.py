@@ -1,0 +1,97 @@
+"""Fixed free-tier routes for a single bounded team run. No automatic paid fallback."""
+import http.client
+import json
+import os
+import re
+import time
+
+# (provider, secret, host, path, model). Never accept URLs or keys from agents.
+ROUTES = {
+    "openai/gpt-oss-20b": ("groq", "GROQ_API_KEY", "api.groq.com",
+                           "/openai/v1/chat/completions", "openai/gpt-oss-20b"),
+    "glm-4.7-flash": ("zai", "ZAI_API_KEY", "api.z.ai",
+                      "/api/paas/v4/chat/completions", "glm-4.7-flash"),
+    "cf/gpt-oss-20b": ("cloudflare", "CLOUDFLARE_API_TOKEN", "api.cloudflare.com",
+                       "/client/v4/accounts/{account}/ai/v1/chat/completions", "@cf/openai/gpt-oss-20b"),
+    "openrouter/free": ("openrouter", "OPENROUTER_API_KEY", "openrouter.ai",
+                        "/api/v1/chat/completions", "openrouter/free"),
+}
+
+
+class Denied(Exception):
+    pass
+
+
+def post(host, path, token, body):
+    connection = http.client.HTTPSConnection(host, timeout=40)
+    try:
+        connection.request("POST", path, json.dumps(body).encode(), {
+            "Authorization": "Bearer " + token, "Content-Type": "application/json",
+            "User-Agent": "ACLFactory/1.0"})
+        response = connection.getresponse()
+        if response.status != 200:
+            return response.status, {}
+        return 200, json.loads(response.read(256000))
+    finally:
+        connection.close()
+
+
+class Budget:
+    def __init__(self, transport=post):
+        self.transport = transport
+        self.calls = {}
+        self.reserved = 0
+        self.blocked = set()
+
+    def generate(self, route, prompt, limit):
+        if route not in ROUTES or not 1 <= limit <= 1024:
+            raise Denied("route")
+        name, key, host, path, model = ROUTES[route]
+        if name in self.blocked:
+            raise Denied("cooldown")
+        # UTF-8 bytes plus wrapper allowance provide a conservative input estimate.
+        reserve = len(prompt.encode()) + 256 + limit
+        if reserve > 4000 or self.reserved + reserve > 16000 or sum(self.calls.values()) >= 4:
+            raise Denied("run_budget")
+        if self.calls.get(name, 0) >= 1:
+            raise Denied("provider_budget")
+        token = os.getenv(key, "").strip()
+        if not token:
+            raise Denied("missing_key")
+        if name == "cloudflare":
+            account = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+            if not re.fullmatch("[a-fA-F0-9]{32}", account):
+                raise Denied("account")
+            path = path.format(account=account)
+        self.calls[name] = 1
+        self.reserved += reserve
+        body = {"model": model, "messages": [{"role": "user", "content": prompt}],
+                "max_tokens": limit}
+        if name == "groq":
+            body["reasoning_effort"] = "low"
+        if name == "zai":
+            body["thinking"] = {"type": "disabled"}
+        if name == "openrouter":
+            body["provider"] = {"max_price": {"prompt": 0, "completion": 0}}
+        start = time.monotonic()
+        try:
+            status, data = self.transport(host, path, token, body)
+            print("API", name, status, "reserved", reserve, "seconds", round(time.monotonic()-start, 1), flush=True)
+            if status != 200:
+                self.blocked.add(name)
+                raise Denied("quota" if status == 429 else "http_" + str(status))
+            answer = data["choices"][0]["message"]["content"]
+            if not isinstance(answer, str) or not answer.strip() or len(answer) > 5000:
+                raise Denied("empty")
+            return answer
+        except (OSError, ValueError, TypeError, IndexError, KeyError, http.client.HTTPException):
+            raise Denied("transport_or_schema") from None
+
+    def complete(self, route, prompt, limit):
+        try:
+            return self.generate(route, prompt, limit)
+        except Denied as exc:
+            if str(exc) not in {"quota", "transport_or_schema", "empty", "http_503", "http_502"}:
+                raise
+            print("RESERVE", str(exc), flush=True)
+            return self.generate("openrouter/free", prompt, limit)

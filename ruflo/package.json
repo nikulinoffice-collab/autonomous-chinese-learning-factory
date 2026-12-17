@@ -1,0 +1,5 @@
+{
+  "name": "acl-ruflo-runtime",
+  "private": true,
+  "dependencies": {"@claude-flow/cli": "3.88.0"}
+}
