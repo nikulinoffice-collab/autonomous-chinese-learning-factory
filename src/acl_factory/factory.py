@@ -2,6 +2,9 @@
 import base64
 from datetime import datetime
 import os
+import sqlite3
+import time
+from contextlib import closing
 from pathlib import Path
 import sys
 import tempfile
@@ -93,6 +96,24 @@ def cycle(queue, ledger, sync, day, *, pause=False, research=False, budget=None,
     print("CYCLE PASS", len(state)-1, "roles", "publication disabled", queue.summary())
 
 
+def report(path, ledger):
+    """Public summary: numeric usage and validated role names only."""
+    with closing(sqlite3.connect(path)) as db:
+        rows = db.execute("""SELECT day,status,attempt,count(role) FROM slots
+            LEFT JOIN checkpoints USING(day) GROUP BY day ORDER BY day DESC LIMIT 7""").fetchall()
+    lines = ["## Ruflo · A/B · без публикации", "",
+             "| Дата | Очередь | Попытка | Этапы |", "|---|---|---:|---:|"]
+    for day, status, attempt, count in rows:
+        lines.append(f"| {day} | {status} | {attempt} | {count}/{len(ORDER)} |")
+    lines += ["", "### Внутренние лимиты за 24 часа", "",
+              "| Сервис | Вызовы | Резерв единиц | Пауза, сек. |", "|---|---:|---:|---:|"]
+    for name, row in ledger.summary().items():
+        pause = max(0, int((row["blocked_until"] or 0) - time.time()))
+        lines.append(f"| {name} | {row['calls']}/{row['limit']} | "
+                     f"{row['units']}/{row['unit_limit']} | {pause} |")
+    return "\n".join(lines)
+
+
 def main():
     if os.getenv("GITHUB_REF") != "refs/heads/main" or os.getenv("GITHUB_ACTIONS") != "true":
         raise Denied("cloud_only")
@@ -107,13 +128,18 @@ def main():
         queue = Queue(path)
         ledger = Ledger(path,remote.checkpoint)
         print("QUEUE",queue.summary(),"USAGE",{k:v["calls"] for k,v in ledger.summary().items()},flush=True)
-        if mode == "status":
-            return
-        if mode == "retry":
-            if not queue.retry(os.environ["RETRY_DAY"]):
-                raise Denied("not_quarantined")
-            remote.checkpoint()
-        cycle(queue,ledger,remote.checkpoint,today,pause=mode=="initialize",research=mode=="research")
+        try:
+            if mode == "status":
+                return
+            if mode == "retry":
+                if not queue.retry(os.environ["RETRY_DAY"]):
+                    raise Denied("not_quarantined")
+                remote.checkpoint()
+            cycle(queue,ledger,remote.checkpoint,today,pause=mode=="initialize",research=mode=="research")
+        finally:
+            if remote.ready and os.getenv("GITHUB_STEP_SUMMARY"):
+                with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as output:
+                    print(report(path, ledger), file=output)
 
 
 if __name__ == "__main__":

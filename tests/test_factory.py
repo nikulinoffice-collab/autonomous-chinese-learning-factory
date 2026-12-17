@@ -7,7 +7,7 @@ import sqlite3
 import pytest
 
 from acl_factory.cloud import Remote, StorageError, crypt
-from acl_factory.factory import cycle
+from acl_factory.factory import cycle, report
 from acl_factory.queue_db import Queue
 from acl_factory.quota import Ledger
 from acl_factory.roles import ORDER
@@ -83,3 +83,5 @@ def test_new_worker(tmp_path):
     assert tuple(rows) == ORDER
     assert json.loads(rows["publisher"])["publish"] is False
     assert b"Tea shop" not in base64.b64decode(api.value["content"])
+    summary = report(path, Ledger(path))
+    assert "21/21" in summary and "Tea shop" not in summary
