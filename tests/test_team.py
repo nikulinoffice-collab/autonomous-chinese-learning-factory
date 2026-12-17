@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 from acl_factory.gateway import Budget, Denied
 from acl_factory.team import run, validate, ROLES
+from acl_factory.support import LessonTools
 
 FAKE = {k + "_API_KEY": "test" for k in ("GROQ", "ZAI", "OPENROUTER")}
 FAKE.update(CLOUDFLARE_ACCOUNT_ID="a"*32, CLOUDFLARE_API_TOKEN="test")
@@ -17,6 +18,26 @@ def response(text):
 
 @patch.dict(os.environ, FAKE)
 class TeamTest(unittest.TestCase):
+    @patch.dict(os.environ, {"EXA_API_KEY":"test","FIRECRAWL_API_KEY":"test",
+                             "OCRSPACE_API_KEY":"test","AI_HORDE_API_KEY":"test"})
+    @patch("acl_factory.support.http.client.HTTPSConnection")
+    def test_support(self, conn):
+        response = conn.return_value.getresponse.return_value
+        response.status = 200
+        response.read.side_effect = [
+            b'{"results":[{"title":"Greetings","url":"https://example.org"}]}',
+            b'{"data":{"markdown":"thanks"}}',
+            b'{"ParsedResults":[{"ParsedText":"hello"}]}',
+            b'{"id":123}']
+        tools = LessonTools()
+        self.assertEqual(tools.research()[0][0], "Greetings")
+        with self.assertRaises(Denied):
+            tools.research()
+        self.assertEqual(tools.dictionary(), "thanks")
+        self.assertEqual(tools.card_text(b"\x89PNG\r\n\x1a\n"), "hello")
+        self.assertTrue(tools.image_account_ready())
+        self.assertEqual(conn.call_count, 4)
+
     def test_denials_before_network(self):
         budget = Budget(lambda *args: self.fail())
         for model, content in [("haiku","x"),("glm-4.7-flashx","x"),("glm-4.7-flash","你"*1500)]:

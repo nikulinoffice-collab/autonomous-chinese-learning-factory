@@ -19,7 +19,7 @@ Phase 0 baseline implemented. The repository contains a credential-free vertical
 ## Environment blockers
 
 - FFmpeg, Docker, and Ollama unavailable.
-- Ruflo has no configured LLM provider; three Phase 0 agents were registered but execution returned `No LLM provider configured`.
+- Local Ruflo audit agents lacked credentials. The separate GitHub team uses scoped environment secrets.
 - No YouTube OAuth/client credentials or user authorization.
 
 ## Daily release target
@@ -28,7 +28,7 @@ The [architecture](docs/ARCHITECTURE.md) and [roadmap](docs/ROADMAP.md) define o
 
 ## Next milestone
 
-Validate the three-role Ruflo workflow with a free cloud model before video production. See [audit](docs/RUFLO_AUDIT.md) and [roadmap](docs/ROADMAP.md).
+Extend the [tested cloud team](docs/TEAM.md) to a full lesson, persistent recovery, quota reconciliation and more linguistic checks. No full episode generated yet.
 
 ## Binding deployment acceptance criterion
 
@@ -36,5 +36,5 @@ With the owner's computer powered off, a scheduled or phone-triggered job must c
 
 ## Ruflo coordination
 
-Swarm: `swarm-1797526026334-gi00u7` (hierarchical, max 3). Registered agents: architecture reviewer, content-safety reviewer, and QA reviewer. These are audit roles. Production agents are not deployed. Local SQLite round-trip and six mocked routing checks passed. Project configuration, real inference, a budget gateway and cloud recovery tests remain outstanding.
+Swarm: `swarm-1797526026334-gi00u7` (hierarchical, max 3). Registered agents: architecture reviewer, content-safety reviewer, and QA reviewer. These are audit roles. The separate cloud workflow creates a fresh three-role swarm per run. Live validation passed on run 50138839883 with Groq fallback and Cloudflare review. Durable recovery remains open.
 

@@ -8,6 +8,8 @@ Free-first production pipeline for accurate Chinese-learning educational videos.
 
 The production target is cloud-only: the owner's computer may remain switched off. Scheduled jobs, rendering, storage, approval, and YouTube upload run on hosted services; the owner operates them from a phone when intervention is needed. See [cloud and phone operation](docs/CLOUD_PHONE_OPERATION.md).
 
+[Cloud Ruflo team](docs/TEAM.md) — a manual three-agent Mandarin exercise with bounded model calls and independent review. This run does not publish video.
+
 ## Quick start
 
 ```powershell
