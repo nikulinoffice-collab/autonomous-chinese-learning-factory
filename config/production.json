@@ -1,0 +1,15 @@
+{
+  "schema": "acl.production.v1",
+  "explanation_language": "en-US",
+  "learning_language": "zh-CN",
+  "audience": "US adult beginners",
+  "duration_seconds": 600,
+  "voice_gender": "male",
+  "cadence": "daily",
+  "timezone": "America/New_York",
+  "budget_usd": 0,
+  "publication_mode": "disabled",
+  "runtime": "cloud_only",
+  "operator_device": "phone",
+  "local_computer_required": false
+}
