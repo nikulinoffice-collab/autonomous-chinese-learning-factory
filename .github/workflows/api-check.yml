@@ -1,5 +1,12 @@
 name: API smoke test
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        type: choice
+        options: [all, recheck]
+        default: all
+        description: Recheck only OpenRouter, Cloudflare, Mistral and Firecrawl
 permissions:
   contents: read
 concurrency: api-check
@@ -16,6 +23,7 @@ jobs:
       - name: Check configured providers
         run: python3 -I scripts/api_check.py
         env:
+          SCOPE: ${{ inputs.scope }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}

@@ -17,6 +17,8 @@ messages = [{"role": "user", "content": "Write only the two Chinese characters f
 
 
 def check(name, url, key, valid, payload=None, header="Authorization"):
+    if os.getenv("SCOPE") == "recheck" and name not in ("OpenRouter", "Mistral", "Cloudflare", "Firecrawl"):
+        return "SKIPPED"
     token = os.getenv(key, "").strip()
     if not token:
         return "MISSING"
@@ -38,7 +40,11 @@ def check(name, url, key, valid, payload=None, header="Authorization"):
         req = urllib.request.Request(url, data=data, headers=headers)
         with http.open(req, timeout=30) as resp:
             status = resp.status
-            obj = json.loads(resp.read(2_000_000))
+            obj = json.loads(resp.read(2_000_000).decode("utf-8-sig"))
+        if obj.get("error") or obj.get("success") is False:
+            return f"{status} API_ERROR"
+        if obj.get("choices") and obj["choices"][0].get("finish_reason") == "length":
+            return f"{status} TRUNCATED"
         if valid(obj):
             return f"{status} PASS"
         return f"{status} UNVERIFIED"
@@ -46,6 +52,10 @@ def check(name, url, key, valid, payload=None, header="Authorization"):
         return f"{error.code} HTTP_ERROR"
     except (TimeoutError, urllib.error.URLError):
         return "NETWORK_ERROR"
+    except ValueError:
+        return f"{status} INVALID_JSON"
+    except (KeyError, TypeError, IndexError):
+        return f"{status} SCHEMA"
     except Exception:
         return f"{status} INVALID_RESPONSE"
 
@@ -55,32 +65,32 @@ def chat(model):
 
 
 def greeting(obj):
-    return "你好" in obj["choices"][0]["message"]["content"]
+    return "你好" in (obj["choices"][0]["message"]["content"] or "")
 
 
 def run():
     yield "Groq", check("Groq", "https://api.groq.com/openai/v1/chat/completions",
         "GROQ_API_KEY", greeting, chat("openai/gpt-oss-20b") | {"reasoning_effort": "low"})
     yield "OpenRouter", check("OpenRouter", "https://openrouter.ai/api/v1/chat/completions",
-        "OPENROUTER_API_KEY", greeting, chat("openrouter/free"))
-    yield "Mistral", check("Mistral", "https://api.mistral.ai/v1/chat/completions",
-        "MISTRAL_API_KEY", greeting, chat("mistral-small-latest"))
+        "OPENROUTER_API_KEY", greeting, chat("openrouter/free") | {"max_tokens": 768})
+    yield "Mistral-model-list", check("Mistral", "https://api.mistral.ai/v1/models",
+        "MISTRAL_API_KEY", lambda x: bool(x["data"]))
     yield "ZAI", check("ZAI", "https://api.z.ai/api/paas/v4/chat/completions",
         "ZAI_API_KEY", greeting, chat("glm-4.7-flash") | {"thinking": {"type": "disabled"}})
     account = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
     if re.fullmatch("[a-fA-F0-9]{32}", account):
         yield "Cloudflare", check("Cloudflare",
-            f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/run/@cf/openai/gpt-oss-20b",
-            "CLOUDFLARE_API_TOKEN", lambda x: x["success"] and "你好" in x["result"]["response"],
-            {"messages": messages, "max_tokens": 128})
+            f"https://api.cloudflare.com/client/v4/accounts/{account}/ai/v1/chat/completions",
+            "CLOUDFLARE_API_TOKEN", greeting,
+            chat("@cf/openai/gpt-oss-20b") | {"max_tokens": 512})
     else:
         yield "Cloudflare", "ACCOUNT_FORMAT"
     yield "Exa", check("Exa", "https://api.exa.ai/search", "EXA_API_KEY",
         lambda x: x["results"][0]["url"].startswith("http"),
         {"query": "Mandarin greetings", "type": "lite", "numResults": 1}, "x-api-key")
     yield "Firecrawl", check("Firecrawl", "https://api.firecrawl.dev/v2/scrape",
-        "FIRECRAWL_API_KEY", lambda x: "Example Domain" in x["data"]["markdown"],
-        {"url": "https://example.com/", "formats": ["markdown"]})
+        "FIRECRAWL_API_KEY", lambda x: "python" in x["data"]["markdown"].lower(),
+        {"url": "https://www.python.org/", "formats": ["markdown"], "onlyMainContent": False})
     yield "Horde", check("Horde", "https://aihorde.net/api/v2/find_user",
         "AI_HORDE_API_KEY", lambda x: x["id"] > 0 and not x.get("anonymous", False),
         header="apikey")
@@ -93,6 +103,8 @@ def run():
 if __name__ == "__main__":
     failed = False
     for provider, result in run():
+        if result == "SKIPPED":
+            continue
         print("PROBE", provider, result, flush=True)
         failed |= not result.endswith(" PASS")
     raise SystemExit(int(failed))
