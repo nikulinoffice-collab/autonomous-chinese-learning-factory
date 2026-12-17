@@ -12,4 +12,5 @@ artifacts/*
 work/
 .claude-flow/
 .swarm/
+.claude/memory.db*
 
