@@ -84,7 +84,7 @@ def receive(child, kind):
     raise Denied("bridge_stopped")
 
 
-def run(package, budget):
+def run(package, budget, *, registry=None, initial=None, before=None, after=None):
     env = {k: os.environ[k] for k in ("PATH","SystemRoot","TEMP","TMP") if k in os.environ}
     with tempfile.TemporaryDirectory() as work:
         env.update(HOME=work, USERPROFILE=work)
@@ -92,11 +92,20 @@ def run(package, budget):
                               cwd=work, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL, text=True, encoding="utf-8") as child:
             try:
-                send(child, ROLES)
-                receive(child, "ready")
+                registry = registry or {role: {"model": m, "instructions": role} for role, m in ROLES.items()}
+                send(child, registry)
+                if receive(child, "ready")["size"] != len(registry):
+                    raise Denied("registration")
+                print("REGISTERED", len(registry), flush=True)
                 state = {}
                 for role, route in ROLES.items():
+                    if initial and role in initial:
+                        state[role] = validate(role, json.dumps(initial[role]))
+                        print("RESTORED", role, flush=True)
+                        continue
                     prompt = lesson(role, state)
+                    if before:
+                        prompt += before(role)
                     send(child, {"role":role, "prompt":prompt, "limit":1024})
                     req = receive(child, "request")["body"]
                     if (req["model"] != route or req["max_tokens"] != 1024
@@ -110,6 +119,8 @@ def run(package, budget):
                     snapshot = json.dumps(state, ensure_ascii=False, sort_keys=True).encode()
                     (Path(work) / (role + ".json")).write_bytes(snapshot)
                     print("STAGE", role, "PASS", hashlib.sha256(snapshot).hexdigest()[:12], flush=True)
+                    if after and after(role, state[role]):
+                        break
                 send(child, {})
                 child.wait(timeout=10)
                 return state

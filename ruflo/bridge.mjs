@@ -40,18 +40,22 @@ const invoke = async (name, args) => {
   return result;
 };
 try {
-  const {swarmId} = await invoke('swarm_init', {topology:'hierarchical', maxAgents:3, strategy:'specialized'});
+  const registry = await receive();
+  const size = Object.keys(registry).length;
+  if (![3,21].includes(size)) throw Error('roles');
+  const {swarmId} = await invoke('swarm_init', {topology:'hierarchical', maxAgents:size, strategy:'specialized'});
   const agents = new Map();
-  for (const [name, model] of Object.entries(await receive())) {
-    const {agentId} = await invoke('agent_spawn', {agentType:'researcher', name, model, swarmId, domain:name});
+  for (const [name, {model, instructions}] of Object.entries(registry)) {
+    const {agentId} = await invoke('agent_spawn', {agentType:'researcher', name, model, swarmId, domain:name, config:{instructions}});
     agents.set(name, {agentId, model});
   }
-  if (agents.size !== 3) throw Error('roles');
-  send({type:'ready'});
+  if (agents.size !== size || new Set([...agents.values()].map(a => a.agentId)).size !== size) throw Error('roles');
+  send({type:'ready', size});
   for (;;) {
     const {role, prompt, limit} = await receive();
     if (!role) process.exit(0);
     active = agents.get(role);
+    if (active.model === 'python') throw Error('local role');
     active.called = false;
     const result = await invoke('agent_execute', {agentId:active.agentId, prompt, maxTokens:limit, temperature:0.1});
     if (!active.called) throw Error('missing call');

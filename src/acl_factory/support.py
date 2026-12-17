@@ -9,13 +9,16 @@ from .gateway import Denied
 
 
 class LessonTools:
-    def __init__(self):
+    def __init__(self, ledger=None):
+        self.ledger = ledger
         self.used = set()
 
     def _call(self, service, key, host, path, header, payload=None):
         token = os.getenv(key, "").strip()
         if not token or service in self.used:
             raise Denied("missing_key_or_tool_limit")
+        if self.ledger is not None:
+            self.ledger.reserve(service, 1)
         self.used.add(service)
         headers = {header: ("Bearer " if header == "Authorization" else "") + token,
                    "Client-Agent":"ACLFactory:1.0:github.com/nikulinoffice-collab"}
@@ -28,6 +31,8 @@ class LessonTools:
         try:
             conn.request("POST" if payload else "GET", path, payload, headers)
             reply = conn.getresponse()
+            if self.ledger is not None:
+                self.ledger.observe(service, reply.status, reply.headers)
             if reply.status != 200:
                 raise Denied(service + "_http_" + str(reply.status))
             return json.loads(reply.read(1000000))

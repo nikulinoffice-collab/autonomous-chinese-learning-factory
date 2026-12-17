@@ -5,6 +5,8 @@ import os
 import re
 import time
 
+from .quota import Denied
+
 # (provider, secret, host, path, model). Never accept URLs or keys from agents.
 ROUTES = {
     "openai/gpt-oss-20b": ("groq", "GROQ_API_KEY", "api.groq.com",
@@ -18,10 +20,6 @@ ROUTES = {
 }
 
 
-class Denied(Exception):
-    pass
-
-
 def post(host, path, token, body):
     connection = http.client.HTTPSConnection(host, timeout=40)
     try:
@@ -30,14 +28,15 @@ def post(host, path, token, body):
             "User-Agent": "ACLFactory/1.0"})
         response = connection.getresponse()
         if response.status != 200:
-            return response.status, {}
-        return 200, json.loads(response.read(256000))
+            return response.status, {}, response.headers
+        return 200, json.loads(response.read(256000)), response.headers
     finally:
         connection.close()
 
 
 class Budget:
-    def __init__(self, transport=post):
+    def __init__(self, transport=post, *, ledger=None):
+        self.ledger = ledger
         self.transport = transport
         self.calls = {}
         self.reserved = 0
@@ -64,6 +63,8 @@ class Budget:
             if not re.fullmatch("[a-fA-F0-9]{32}", account):
                 raise Denied("account")
             path = path.format(account=account)
+        if self.ledger is not None:
+            self.ledger.reserve(name, reserve)
         self.calls[name] = self.calls.get(name, 0) + 1
         self.reserved += reserve
         body = {"model": model, "messages": [{"role": "user", "content": prompt}],
@@ -76,7 +77,9 @@ class Budget:
             body["provider"] = {"max_price": {"prompt": 0, "completion": 0}}
         start = time.monotonic()
         try:
-            status, data = self.transport(host, path, token, body)
+            status, data, *headers = self.transport(host, path, token, body)
+            if self.ledger is not None:
+                self.ledger.observe(name, status, headers[0] if headers else {})
             print("API", name, status, "reserved", reserve, "seconds", round(time.monotonic()-start, 1), flush=True)
             if status != 200:
                 self.blocked.add(name)

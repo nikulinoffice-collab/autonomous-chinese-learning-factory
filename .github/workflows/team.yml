@@ -1,46 +1,58 @@
 name: Ruflo lesson team
-on: workflow_dispatch
+on:
+  schedule:
+    - cron: '23 10,14,18 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [daily, status, initialize, retry, research]
+        default: daily
+        description: Integration mode (initialize pauses after planning)
+      retry_day:
+        type: string
+        description: Quarantined slot YYYY-MM-DD for retry
 permissions:
   contents: read
-  actions: read
 concurrency:
-  group: ruflo-team
+  group: factory-sqlite
   cancel-in-progress: false
 jobs:
-  lesson:
-    if: github.ref == 'refs/heads/main' && github.repository == 'nikulinoffice-collab/autonomous-chinese-learning-factory'
+  integration:
+    if: github.ref == 'refs/heads/main' && github.repository == 'nikulinoffice-collab/autonomous-chinese-learning-factory' && vars.FACTORY_PAUSED != 'true'
     environment: ai-factory
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Limit workflow attempts in the last 24 hours
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          test "$GITHUB_RUN_ATTEMPT" = 1
-          since=$(date -u -d '24 hours ago' +%FT%TZ)
-          count=$(gh api -X GET "repos/$GITHUB_REPOSITORY/actions/workflows/team.yml/runs" -f "created=>=$since" --jq .total_count)
-          test "$count" -ge 1 && test "$count" -le 4 || exit 1
-          echo "Daily run slot $count/4"
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
       - run: npm ci --prefix ruflo --ignore-scripts --no-fund --no-audit
-      - name: Test Ruflo handoff and quota guards offline
-        run: python3 -m unittest discover -s tests -p test_team.py
+      - run: python -m pip install "pytest>=9,<10"
+      - name: Offline tests and simulated recovery
+        run: python -m pytest -q
         env:
-          PYTHONPATH: src
           RUFLO_PACKAGE: ruflo/node_modules/@claude-flow/cli
-      - name: Verify live agent collaboration
-        run: python3 -m acl_factory.team
+      - name: Live cloud integration
+        run: python -m acl_factory.factory
         env:
           PYTHONPATH: src
+          GH_TOKEN: ${{ github.token }}
+          MODE: ${{ inputs.mode || 'daily' }}
+          RETRY_DAY: ${{ inputs.retry_day }}
+          FACTORY_STATE_KEY: ${{ secrets.FACTORY_STATE_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          EXA_API_KEY: ${{ inputs.mode == 'research' && secrets.EXA_API_KEY || '' }}
+          FIRECRAWL_API_KEY: ${{ inputs.mode == 'research' && secrets.FIRECRAWL_API_KEY || '' }}
