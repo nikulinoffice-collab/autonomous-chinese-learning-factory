@@ -4,7 +4,7 @@ Updated: 2026-12-17
 
 ## Status
 
-Phase 0 baseline implemented. The repository contains a credential-free vertical slice that turns a verified topic into a persisted, reviewable lesson package with script and subtitles. A new binding requirement makes the final production runtime cloud-only and operable from a phone; the owner's computer must not be required.
+Cloud A/B integration tested on a two-turn drill. See [runbook and evidence](docs/TEAM.md). Production is not enabled.
 
 ## Verified capabilities
 
@@ -28,13 +28,13 @@ The [architecture](docs/ARCHITECTURE.md) and [roadmap](docs/ROADMAP.md) define o
 
 ## Next milestone
 
-Extend the [tested cloud team](docs/TEAM.md) to a full lesson, persistent recovery, quota reconciliation and more linguistic checks. No full episode generated yet.
+Observe scheduled cycles and migrate beyond the two-turn pilot to the curriculum and full scripts. Cloud billing balances and long-duration reliability are not verified.
 
 ## Binding deployment acceptance criterion
 
 Production must run without the owner's computer, Codex installation, session, subscription, local MCP or daily phone input. The cloud scheduler must initiate seven consecutive daily cycles and recover on a clean worker from cloud state. Verify in simulation before separately authorized autonomous publishing.
 
-Current evidence covers a manually triggered cloud exercise only. The team workflow still uses workflow_dispatch. Persistent recovery, an autonomous scheduler and unattended publication remain unverified.
+The team workflow supports cron and manual runs. Recovery and retries were verified on separate manually started GitHub workers. Seven scheduled unattended days have not been verified.
 
 ### Supervised pilot
 
@@ -42,5 +42,5 @@ With the owner's computer powered off, a scheduled or phone-triggered job must c
 
 ## Ruflo coordination
 
-Swarm: `swarm-1797526026334-gi00u7` (hierarchical, max 3). Registered agents: architecture reviewer, content-safety reviewer, and QA reviewer. These are audit roles. The separate cloud workflow creates a fresh three-role swarm per run. Live validation passed on run 50138839883 with Groq fallback and Cloudflare review. Durable recovery remains open.
+The initial local audit swarm is separate. Each cloud run registers 21 roles with pinned Ruflo 3.88.0. Python handles 18 deterministic roles. The other three use model calls. The queue, usage ledger and checkpoints share an encrypted SQLite snapshot on factory-state.
 

@@ -4,11 +4,11 @@
 
 Production target — one 10-minute Mandarin lesson every day for US beginners, with male voice-over, playful situations and extensive speaking practice. The weekly workflow still generates Russian demo materials only. It does not publish to YouTube.
 
-Free-first production pipeline for accurate Chinese-learning educational videos. The current MVP is deliberately offline: it creates a verified lesson package, script, subtitles, and durable SQLite job state without credentials or paid services.
+Local demo mode creates scripts and sample subtitles without credentials. The separate cloud integration runs a two-turn Mandarin drill with persistent recovery.
 
-The production target is cloud-only: the owner's computer may remain switched off. Scheduled jobs, rendering, storage, approval, and YouTube upload run on hosted services; the owner operates them from a phone when intervention is needed. See [cloud and phone operation](docs/CLOUD_PHONE_OPERATION.md).
+The cloud-only production target is described in [cloud and phone operation](docs/CLOUD_PHONE_OPERATION.md).
 
-[Cloud Ruflo team](docs/TEAM.md) — a manual three-agent Mandarin exercise with bounded model calls and independent review. This run does not publish video.
+[Cloud Ruflo team](docs/TEAM.md) — 21 registered roles, three model-backed agents, encrypted SQLite checkpoints, daily integration slots and a phone-readable usage report. No video rendering or publication.
 
 ## Quick start
 

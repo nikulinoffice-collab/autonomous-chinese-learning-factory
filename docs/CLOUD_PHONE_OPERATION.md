@@ -1,6 +1,6 @@
 # Cloud-only operation from a phone
 
-The final factory must work with both personal devices switched off and without any Codex runtime, session or subscription. Cloud scheduling, credentials, instructions and recovery must be independent of developer tools. Autonomous mode requires separate authorization. After activation, scheduled releases that pass all checks require no phone interaction. The current Ruflo team test still requires a manual start.
+The final factory must work with both personal devices switched off and without any Codex runtime, session or subscription. Cloud scheduling, credentials, instructions and recovery must be independent of developer tools. Autonomous mode requires separate authorization. After activation, scheduled releases that pass all checks require no phone interaction. The [Ruflo integration](TEAM.md) supports scheduled checks and manual controls. The following preview and publication controls are targets for later stages.
 
 The [daily roadmap](ROADMAP.md) supersedes earlier deployment proposals. Production targets one 10-minute video per day. The current weekly demo implements only steps 1–2 and review package download. The remaining controls and services below are planned.
 
