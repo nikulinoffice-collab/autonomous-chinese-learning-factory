@@ -53,7 +53,8 @@ class Budget:
         reserve = len(prompt.encode()) + 256 + limit
         if reserve > 4000 or self.reserved + reserve > 16000 or sum(self.calls.values()) >= 4:
             raise Denied("run_budget")
-        if self.calls.get(name, 0) >= 1:
+        # A second Groq request can cover the writer. Two reservations fit 8K TPM.
+        if self.calls.get(name, 0) >= (2 if name == "groq" else 1):
             raise Denied("provider_budget")
         token = os.getenv(key, "").strip()
         if not token:
@@ -63,7 +64,7 @@ class Budget:
             if not re.fullmatch("[a-fA-F0-9]{32}", account):
                 raise Denied("account")
             path = path.format(account=account)
-        self.calls[name] = 1
+        self.calls[name] = self.calls.get(name, 0) + 1
         self.reserved += reserve
         body = {"model": model, "messages": [{"role": "user", "content": prompt}],
                 "max_tokens": limit}
@@ -94,4 +95,6 @@ class Budget:
             if str(exc) not in {"quota", "transport_or_schema", "empty", "http_503", "http_502"}:
                 raise
             print("RESERVE", str(exc), flush=True)
+            if route == "glm-4.7-flash" and "groq" not in self.blocked:
+                return self.generate("openai/gpt-oss-20b", prompt, limit)
             return self.generate("openrouter/free", prompt, limit)

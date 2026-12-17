@@ -33,7 +33,21 @@ class TeamTest(unittest.TestCase):
         self.assertEqual(budget.complete("glm-4.7-flash","x",32), "ok")
         with self.assertRaises(Denied):
             budget.complete("glm-4.7-flash","x",32)
-        self.assertEqual(calls, ["glm-4.7-flash","openrouter/free"])
+        self.assertEqual(calls, ["glm-4.7-flash","openai/gpt-oss-20b"])
+
+    def test_reserve_then_stop(self):
+        budget = Budget(lambda host, *_: (429,{}) if host == "api.groq.com" else response("ok"))
+        self.assertEqual(budget.complete("openai/gpt-oss-20b","x",32), "ok")
+        self.assertEqual(budget.calls, {"groq":1, "openrouter":1})
+        with self.assertRaises(Denied):
+            budget.generate("openrouter/free","x",32)
+
+    def test_groq_cap(self):
+        budget = Budget(lambda *_: response("ok"))
+        for _ in range(2):
+            budget.generate("openai/gpt-oss-20b","x",32)
+        with self.assertRaisesRegex(Denied, "provider_budget"):
+            budget.generate("openai/gpt-oss-20b","x",32)
 
     def test_billing_stop(self):
         budget = Budget(lambda *args: (402,{}))
