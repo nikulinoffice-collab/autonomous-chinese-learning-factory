@@ -32,6 +32,12 @@ Extend the [tested cloud team](docs/TEAM.md) to a full lesson, persistent recove
 
 ## Binding deployment acceptance criterion
 
+Production must run without the owner's computer, Codex installation, session, subscription, local MCP or daily phone input. The cloud scheduler must initiate seven consecutive daily cycles and recover on a clean worker from cloud state. Verify in simulation before separately authorized autonomous publishing.
+
+Current evidence covers a manually triggered cloud exercise only. The team workflow still uses workflow_dispatch. Persistent recovery, an autonomous scheduler and unattended publication remain unverified.
+
+### Supervised pilot
+
 With the owner's computer powered off, a scheduled or phone-triggered job must create and store a video preview, request phone approval, upload an approved video to YouTube as private/unlisted, persist its audit trail, and report success or a recoverable failure.
 
 ## Ruflo coordination
