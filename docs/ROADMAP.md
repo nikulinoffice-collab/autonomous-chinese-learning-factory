@@ -1,38 +1,25 @@
-# Implementation roadmap
+# Дорожная карта ежедневного выпуска
 
-## Phase 0 — complete baseline
+Редакция от 17 декабря 2026 года · [Архитектура и сценарий урока](ARCHITECTURE.md) · [Текущее состояние](../PROJECT_STATE.md)
 
-Audit environment, select the free-first stack, document architecture, create the repository skeleton, and deliver an offline end-to-end lesson-package MVP.
+Цель — выпускать один новый урок в день, включая выходные. За семь дней это 70 минут готового видео, за 31 день — 310 минут. В расчёт ресурсов отдельно входят неудачные попытки, проверки и хранение. Срок перехода на ежедневный выпуск зависит от испытаний.
 
-## Phase 1 — architecture hardening
+| Этап | Результат | Условие перехода |
+|---|---|---|
+| 0. Исходная версия | Две демонстрационные темы, SQLite, текст, SRT и GitHub Actions | Выполнено для материалов урока. Два ручных облачных запуска прошли успешно |
+| 1. Архитектура | Ежедневный формат, методика, роли, защита от дублей и восстановление | Зафиксировано в документации. Реализация начинается с пилота |
+| 2. Пилотный MP4 | Перевести шаблоны на американский английский, подключить конфигурацию, безопасно передавать параметры запуска, проверить лицензии голосов и шрифтов. Создать урок про чайную | На телефоне открывается MP4 длительностью 10:00. Проверены мужской голос, китайская речь, минимум 20 ответных пауз, отсутствие преждевременных подсказок и синхронизация. Публикации нет |
+| 3. Бесплатная облачная среда | Измерить время рендера, объём файлов, квоты моделей, трафик и хранение. Выбрать разрешённые сервисы с защитой от списаний. Подключить очередь и закрытую базу | Прогноз на 31 день с запасом на повторы укладывается в бесплатные лимиты. При исчерпании квоты расход блокируется. Второй исполнитель продолжает прерванную сборку с сохранённой озвучки |
+| 4. Учебная программа | Составить календарь на 30 дней. Связать исследование спроса, сценарии, независимую проверку и интервальные повторения. Добавить кэш и резервный выбор модели | Семь разных уроков образуют последовательный курс. Ошибка в тоне или переводе блокирует выпуск. Сбой модели не приводит к платному запросу |
+| 5. Серийная сборка и телефон | Автоматизировать монтаж, обложки, субтитры, описания и проверку прав. Подключить закрытые превью, уведомления и управление | Владелец с телефона просматривает, возвращает и одобряет урок, меняет режим и останавливает очередь. После правок прежнее одобрение недействительно. Посторонний доступ закрыт |
+| 6. YouTube | Владелец подключает канал через OAuth. Проверить приватную загрузку, восстановление передачи, расписание, плейлисты и аналитику | При обрыве не появляется дубль. Отзыв доступа останавливает отправку и вызывает уведомление. Видимость и канал проверены до публичного запуска |
+| 7. Семидневные испытания | Провести семь ежедневных циклов с выключенным ПК, начиная с запаса трёх уроков. Смоделировать повторный запуск, сбой, отказ провайдера и аварийную остановку | Семь разных выпусков проходят проверку в семи слотах в пробном режиме. Запас восстановлен, нет списаний и дублей. Есть протокол ресурсов и проверенное восстановление из копии |
+| 8. Эксплуатация | После разрешения владельца включить ежедневный график. Начать с подтверждения на телефоне. Автопубликация включается отдельно | Проверить фактический выход по одному видео в сутки, журнал, статистику и остановку. Еженедельно пересматривать темы и нагрузку без автоматического изменения прав |
 
-Add configuration validation, migrations, provenance records, structured events, queue abstraction, resource budgets, and threat model.
+## Правила приёмки
 
-## Phase 2 — core infrastructure
-
-Implement provider registry, quota/circuit-breaker routing, retry policies, hosted scheduler, durable cloud queue/database, object storage, phone-friendly status/approval controls, observability, and crash recovery. The computer-off acceptance test becomes mandatory here.
-
-## Phase 3 — content intelligence
-
-Add cited research, vocabulary/grammar planning, Hanzi/pinyin validators, plagiarism/repetition checks, curriculum memory, and pedagogical review.
-
-## Phase 4 — media factory
-
-Integrate local TTS, audio QC, licensed visual sourcing/generation, FFmpeg composition, subtitle alignment, thumbnails, and reproducibility manifests.
-
-## Phase 5 — YouTube integration
-
-Add OAuth setup, dry-run metadata, resumable upload, synthetic-content disclosure, approval gate, publication scheduling, and analytics ingestion.
-
-## Phase 6 — autonomous operation
-
-Add bounded scheduling, resource management, failure recovery, analytics feedback, and conservative automatic planning.
-
-## Phase 7 — production validation
-
-Run end-to-end, load, recovery, security, quota, and long-duration tests. Verify licenses and platform-policy controls.
-
-## Phase 8 — deployment
-
-Deploy to hosted workers so production survives with the owner's computer switched off. Complete phone-only operator flows, backup, OAuth, secret rotation, quota alarms, and disaster-recovery guides. Local deployment remains a development option only.
+- Приоритет имеют качество, права и нулевой бюджет. При отсутствии подходящего выпуска слот пропускается, владелец видит причину. Пропущенный день не засчитывается в успешную серию испытаний.
+- На каждом этапе выполнять тесты, фиксировать ошибки, обновлять PROJECT_STATE.md, инструкции и журнал технических решений. Секреты и реальные данные канала исключить из публичных примеров.
+- До эксплуатации подготовить инструкции по развёртыванию и восстановлению, описание API и ролей, настройки безопасности, шаблон окружения, воспроизводимую сборку и проверку резервных копий.
+- Текущий еженедельный демонстрационный запуск оставляем до готовности ежедневного конвейера. Изменение частоты демонстрации само по себе не создаёт новые видео.
 

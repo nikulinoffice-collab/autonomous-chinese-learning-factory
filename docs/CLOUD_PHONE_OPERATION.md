@@ -1,5 +1,7 @@
 # Cloud-only operation from a phone
 
+The [daily roadmap](ROADMAP.md) supersedes earlier deployment proposals. Production targets one 10-minute video per day. The current weekly demo implements only steps 1–2 and review package download. The remaining controls and services below are planned.
+
 ## Mandatory production invariant
 
 The final factory must continue working while the owner's computer is switched off. Production jobs run only on hosted infrastructure. A phone is the operator console for setup, approval, monitoring, retry, pause, and emergency stop; it is not used for rendering.
@@ -16,7 +18,7 @@ Phone browser / optional Telegram bot
         -> YouTube resumable upload
 ```
 
-The first deployable tier uses GitHub Actions for orchestration and rendering. It can be started from the GitHub website on a phone and can run on a schedule. The checked-in workflow currently proves the cloud execution path by testing the code and producing a review package.
+GitHub Actions runs tests and generates demonstration packages. Production rendering infrastructure will be selected after measuring the pilot and verifying permitted use and zero-cost limits.
 
 ## Free-first service choices
 

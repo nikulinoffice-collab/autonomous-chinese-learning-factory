@@ -22,15 +22,13 @@ Phase 0 baseline implemented. The repository contains a credential-free vertical
 - Ruflo has no configured LLM provider; three Phase 0 agents were registered but execution returned `No LLM provider configured`.
 - No YouTube OAuth/client credentials or user authorization.
 
-## Next actions
+## Daily release target
 
-1. Add schema migrations and provenance/approval/audit-event tables.
-2. Move production state from local SQLite to a hosted durable queue/database while retaining SQLite for development.
-3. Add a hosted FFmpeg render stage and object storage; do not use a self-hosted runner.
-4. Add pinyin/Hanzi validation and cited claim records.
-5. Configure one Ruflo LLM provider, then run architecture/content/QA agent reviews.
-6. Add phone-friendly approval/status/retry/stop controls.
-7. Add YouTube integration only after OAuth authorization and policy review.
+The [architecture](docs/ARCHITECTURE.md) and [roadmap](docs/ROADMAP.md) define one 10-minute lesson every day for a US audience. Male voice-over, entertaining scenarios and repeated speaking practice are required. The weekly GitHub demo and Russian sample configuration remain unchanged. No daily production capacity has been demonstrated.
+
+## Next milestone
+
+Build a private pilot MP4 with US English instruction and Mandarin practice. Verify voice rights, timing, subtitles and response pauses on a phone. Measure resource consumption before selecting production services. Follow roadmap stages 3–8 for rollout.
 
 ## Binding deployment acceptance criterion
 
