@@ -42,3 +42,21 @@ class ProductionPipeline:
             encoding="utf-8",
         )
 
+
+
+def run_cloud(*args, **kwargs):
+    """Canonical cloud entry point; retain the existing queue and role engine."""
+    from .factory import cycle
+    return cycle(*args, **kwargs)
+
+
+def main(argv=None):
+    """Unified entry point, preserving the legacy positional demo CLI."""
+    import sys
+    from .cli import main as demo_main
+    args = list(sys.argv[1:] if argv is None else argv)
+    if args == ["cloud"]:
+        from .factory import main as cloud_main
+        cloud_main()
+        return 0
+    return demo_main(args)
