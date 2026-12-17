@@ -19,7 +19,10 @@ def select_context(completed_ids):
 def validate_context(value):
     if not isinstance(value, dict) or value.get("schema") != SCHEMA:
         raise ValueError("lesson_schema")
-    expected = select_context(f"mandarin-v1-{n:02d}" for n in range(1, value.get("number", 0)))
+    number = value.get("number")
+    if type(number) is not int or not 1 <= number <= 30:
+        raise ValueError("lesson_number")
+    expected = select_context(f"mandarin-v1-{n:02d}" for n in range(1, number))
     if expected != value:
         raise ValueError("lesson_integrity")
     return value
