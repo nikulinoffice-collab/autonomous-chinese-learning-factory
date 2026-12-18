@@ -165,6 +165,27 @@ def cycle(store, today, make=build):
     return f"verified {n}"
 
 
+def check_lesson():
+    """Smoke test the deployed worker without consuming a course slot."""
+    try:
+        if os.getenv("STUDIO_VOICE") != "directed":
+            print("diagnostic: directed voice disabled", flush=True)
+            return
+        with tempfile.TemporaryDirectory() as work:
+            package = build(Path(work), 2)
+            print("diagnostic verified", len(package), flush=True)
+    except (
+        OSError,
+        RuntimeError,
+        ValueError,
+        KeyError,
+        subprocess.SubprocessError,
+    ) as exc:
+        print("diagnostic failed", type(exc).__name__, flush=True)
+    finally:
+        lock.release()
+
+
 def run():
     try:
         print(cycle(Store(), datetime.now(NY).date()), flush=True)
@@ -190,7 +211,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         secret = os.environ["CRON_SECRET"]
-        if self.path != "/daily" or not hmac.compare_digest(
+        if self.path not in ("/daily", "/check-lesson") or not hmac.compare_digest(
             self.headers.get("Authorization", "").encode(),
             ("Bearer " + secret).encode(),
         ):
@@ -205,7 +226,7 @@ class Handler(BaseHTTPRequestHandler):
         if not lock.acquire(False):
             self.send_error(409)
             return
-        threading.Thread(target=run).start()
+        threading.Thread(target=run if self.path == "/daily" else check_lesson).start()
         self.send_response(202)
         self.end_headers()
 

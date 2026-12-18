@@ -8,6 +8,12 @@ For local acceptance with Python 3.12, FFmpeg and Noto CJK, install .[directed,s
 
     STUDIO_VOICE=directed python -c 'from pathlib import Path; from acl_factory.autonomous import build; print(len(build(Path.cwd(),1)))'
 
-Use ZAI_API_KEY for glm-4.7-flash and/or OPENROUTER_API_KEY for openrouter/free with a zero-spend account. Verify the free designation before enabling. No key is required for the built-in story bank. Only the scene, two role-play prompts, transition and feedback are editable by models. The teacher's structure, facts, answers, review and timings are controlled by code. With both providers available the second provider reviews the first. One provider can review its own draft. An invalid review, missing key, timeout, quota or timing failure can select local content. Responses are cached per worker process by lesson and day. The local SQLite usage counter resets when the ephemeral worker is replaced. The GitHub acceptance job uses its own environment and does not copy credentials to Render.
+The writer returns 22 English fields covering the twelve sections. Mandarin, pinyin, answer placement, numbering and lesson topics are curriculum controlled. A distinct model must approve the draft including tones and usage. Four calls maximum per build, including one rewrite. Invalid output, insufficient routes, unavailable reservations or speech overflow select the offline script.
 
 The private ZIP includes script.json with actual spoken text and delivery directions. Keep this file off screen during recall. Review meaning, pronunciation and rights before publication. No uploader runs in directed mode.
+
+Apply the lesson_quota migration and deploy lesson-quota using the same bearer digest as lesson-store. Only service_role can invoke the RPC. Render reserves before sending and retains reservations after failures. Each provider has seven requests per rolling day, at most 4000 estimated units per call and 8000 per minute. Requests expire from history on subsequent reservations after 30 days. These are conservative application limits, not provider billing units. Local development uses SQLite.
+
+GLM-4.7-Flash and openrouter/free (zero price filter) are preferred. Groq GPT OSS 20B and Cloudflare GPT OSS 120B require explicit free-only account confirmation. Set enabled per provider in lesson_private.limits only after verifying no paid overage. Disable before changing plans. Local runs cannot access these two reserve routes in lesson mode.
+
+Authenticated POST /check-lesson builds lesson two in temporary storage and logs the route, review decision and verified archive size. It shares the production lock and quotas but never uploads or advances the course. Use the same bearer authentication as /daily.

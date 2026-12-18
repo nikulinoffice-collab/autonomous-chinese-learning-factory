@@ -5,7 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from .directed import render_directed
-from .lesson_v2 import ENDS, TITLES, course, local_copy, write_copy
+from .lesson_v2 import ENDS, ROUTES, TITLES, course, local_copy, write_copy
 from .roles import ORDER
 
 
@@ -20,7 +20,7 @@ def produce(out: Path, n: int, day: str):
         "previous": [lessons[i - 1].lesson_id for i in lesson.review],
         "next": lessons[n].topic if n < len(lessons) else None,
     }
-    state["resources"] = {"allow": ["glm-4.7-flash", "openrouter/free"], "max_calls": 4}
+    state["resources"] = {"allow": list(ROUTES), "max_calls": 4}
     state["recovery"] = {"fallback": local_copy(n), "max_attempts": 2}
     state["research"] = {p.hanzi: [p.pinyin, p.gloss] for p in lesson.phrases}
     if len(state["research"]) != 2 or not all(
@@ -36,6 +36,7 @@ def produce(out: Path, n: int, day: str):
     copy, source, trace = write_copy(n, day)
     trace = list(trace)
     source = render_directed(out, n, copy, source, trace)
+    print("lesson", n, "source", source, "decisions", trace, flush=True)
     state["writer"] = {
         "source": source,
         "story": copy if source != "local" else state["recovery"]["fallback"],
