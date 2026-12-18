@@ -1,0 +1,709 @@
+"""Original Mandarin Minutes artwork. Coordinates are in a 1280 by 720 safe frame."""
+
+import itertools
+import json
+import math
+from functools import lru_cache
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+from .lesson_v2 import TITLES
+from .studio import course
+
+INK = "#18294A"
+PAPER = "#FFF6E5"
+WHITE = "#FFFEF9"
+CORAL = "#EE503D"
+MINT = "#64E2BD"
+GOLD = "#FFCE5C"
+TEAL = "#006D64"
+BLUE = "#315AAB"
+TONES = ["#667182", "#C32D43", "#BB5704", "#008058", "#255BBD"]
+LESSONS = course()
+STROKES = json.loads(Path(__file__).with_name("strokes.json").read_text())
+# Split at syllable boundaries, including the neutral syllables with no mark.
+WORDS = [
+    "nǐ hǎo",
+    "xiè xie",
+    "wǒ jiào",
+    "nǐ ne",
+    "qǐng",
+    "duì bu qǐ",
+    "shì",
+    "bú shì",
+    "wǒ dǒng le",
+    "wǒ bù dǒng",
+    "yī",
+    "èr",
+    "sān",
+    "sì",
+    "wǔ",
+    "liù",
+    "qī",
+    "bā",
+    "jiǔ",
+    "shí",
+    "shuǐ",
+    "chá",
+    "mǐ fàn",
+    "miàn tiáo",
+    "wǒ yào",
+    "bú yào",
+    "duō shao qián",
+    "tài guì le",
+    "mā ma",
+    "bà ba",
+    "péng you",
+    "tóng xué",
+    "jīn tiān",
+    "míng tiān",
+    "zuó tiān",
+    "xiàn zài",
+    "zǎo shang",
+    "wǎn shang",
+    "zhè lǐ",
+    "nà lǐ",
+    "zuǒ bian",
+    "yòu bian",
+    "gōng jiāo chē",
+    "dì tiě",
+    "xià yǔ",
+    "hěn lěng",
+    "hěn gāo xìng",
+    "hěn lèi",
+    "xǐ huan",
+    "bù xǐ huan",
+    "wǒ huì",
+    "wǒ bú huì",
+    "shén me",
+    "shéi",
+    "nǎ lǐ",
+    "shén me shí hou",
+    "qǐng bāng wǒ",
+    "méi guān xi",
+    "zài jiàn",
+    "míng tiān jiàn",
+]
+SYL = {
+    p.hanzi: w.split()
+    for p, w in zip([p for l in LESSONS for p in l.phrases], WORDS, strict=True)
+}
+THEMES = [
+    "tea",
+    "party",
+    "tea",
+    "hotel",
+    "train",
+    "market",
+    "market",
+    "market",
+    "city",
+    "city",
+    "tea",
+    "tea",
+    "tea",
+    "market",
+    "home",
+    "school",
+    "city",
+    "city",
+    "home",
+    "city",
+    "city",
+    "train",
+    "rain",
+    "park",
+    "tea",
+    "school",
+    "party",
+    "city",
+    "hotel",
+    "tea",
+]
+
+
+def tone(s):
+    return next(
+        (
+            i
+            for i, marks in enumerate(("", "āēīōū", "áéíóú", "ǎěǐǒǔ", "àèìòù"))
+            if set(marks) & set(s)
+        ),
+        0,
+    )
+
+
+@lru_cache(60)
+def font(size, bold=True):
+    return ImageFont.truetype(
+        "NotoSansCJK-" + ("Bold" if bold else "Regular") + ".ttc", size, index=2
+    )
+
+
+@lru_cache(4096)
+def width(s, size, bold=True):
+    return font(size, bold).getlength(s)
+
+
+def label(d, xy, s, size, color=INK, anchor="mm", limit=1150, bold=True):
+    while size > 18 and width(s, size, bold) > limit:
+        size -= 2
+    f = font(size, bold)
+    x, y = xy
+    box = d.textbbox((x, y), s, font=f, anchor=anchor)
+    if (
+        box[0] < 0
+        or box[1] < 0
+        or box[2] > 1280
+        or box[3] > 720
+        or box[2] - box[0] > limit + 5
+    ):
+        raise ValueError("unsafe text bounds")
+    d.text(xy, s, font=f, anchor=anchor, fill=color)
+
+
+def dot(d, x, y, r, c):
+    d.ellipse((x - r, y - r, x + r, y + r), fill=c)
+
+
+def pill(d, x, y, w, h, c):
+    d.rounded_rectangle((x, y, x + w, y + h), h // 2, c)
+
+
+def star(d, x, y, r, c):
+    d.polygon(
+        [
+            (
+                x + math.cos(i * math.pi / 4) * r * (0.33 if i % 2 else 1),
+                y + math.sin(i * math.pi / 4) * r * (0.33 if i % 2 else 1),
+            )
+            for i in range(8)
+        ],
+        c,
+    )
+
+
+def logo(d, x, y):
+    pill(d, x, y, 58, 47, CORAL)
+    d.polygon([(x + 11, y + 38), (x + 9, y + 54), (x + 31, y + 40)], CORAL)
+    d.line(
+        [
+            (x + 13, y + 32),
+            (x + 19, y + 15),
+            (x + 29, y + 27),
+            (x + 39, y + 15),
+            (x + 45, y + 32),
+        ],
+        WHITE,
+        5,
+        joint="curve",
+    )
+    dot(d, x + 29, y + 9, 3, GOLD)
+
+
+@lru_cache(56)
+def actor(mia, mouth, blink, wave, happy, size):
+    # Draw at double resolution for smooth edges. Each pose has a transparent silhouette.
+    im = Image.new("RGBA", (640, 800))
+    d = ImageDraw.Draw(im)
+    fur = "#FFF0D7" if mia else "#FF873E"
+    jacket = "#7754C6" if mia else TEAL
+    shadow = "#F5C596" if mia else "#DA532E"
+    for side in (-1, 1):
+        x = 320 + side * 123
+        if mia:
+            d.ellipse((x - 69, 12, x + 69, 331), fur, INK, 9)
+            d.ellipse((x - 39, 56, x + 39, 282), "#FFA79D")
+        else:
+            tip = x + side * 93
+            pts = [(x - 103, 326), (tip, 65), (x + 103, 326)]
+            d.polygon(pts, fur)
+            d.line(pts, INK, 10, joint="curve")
+            d.polygon([(x - 65, 307), (tip - side * 14, 129), (x + 66, 298)], shadow)
+    d.rounded_rectangle((126, 510, 514, 910), 178, jacket, INK, 9)
+    d.polygon([(230, 561), (320, 688), (410, 561)], WHITE)
+    d.line([(267, 656), (267, 722)], WHITE, 7)
+    d.line([(373, 656), (373, 722)], WHITE, 7)
+    for side in (-1, 1):
+        raised = wave and (side == (-1 if mia else 1))
+        x = 320 + side * 229
+        end = 492 if raised else 778
+        for c, r in [(INK, 108), (jacket, 90)]:
+            d.line([(320 + side * 141, 638), (x, end)], c, r)
+        if raised:
+            dot(d, x, end, 60, INK)
+            dot(d, x, end, 51, fur)
+            for k in (-1, 0, 1):
+                dot(d, x + k * 23, end - 23, 9, shadow)
+            dot(d, x, end + 9, 19, shadow)
+    d.rounded_rectangle((70, 180, 570, 598), 202, fur, INK, 9)
+    if not mia:
+        for x in (216, 424):
+            d.ellipse((x - 123, 396, x + 123, 555), PAPER)
+        d.ellipse((199, 421, 441, 587), PAPER)
+    else:
+        for x in (392, 478):
+            d.ellipse((x - 49, 166, x + 49, 231), CORAL, INK, 6)
+        dot(d, 435, 202, 25, GOLD)
+    for x in (209, 431):
+        d.ellipse(
+            (x - 65 if x < 320 else x + 5, 445, x - 5 if x < 320 else x + 65, 474),
+            "#FF9F88",
+        )
+        d.arc((x - 24, 320, x + 24, 353), 196, 344, INK, 8)
+        if blink or happy:
+            d.arc((x - 29, 384, x + 29, 448), 190, 350, INK, 11)
+        else:
+            d.ellipse((x - 24, 364, x + 24, 438), INK)
+            dot(d, x + 6, 383, 8, WHITE)
+        if not mia:
+            d.ellipse((x - 82, 327, x + 82, 481), outline=INK, width=10)
+    if not mia:
+        d.arc((286, 377, 354, 433), 195, 345, INK, 10)
+    d.rounded_rectangle((299, 431, 341, 454), 11, "#D86060" if mia else INK)
+    if mouth:
+        h = 15 + mouth * 13
+        d.ellipse((288, 473, 352, 473 + h), INK)
+        d.ellipse((303, 464 + h, 337, 470 + h), "#FF9285")
+    else:
+        d.arc((280, 453, 360, 509), 12, 168, INK, 9)
+    return im.resize((size, round(size * 1.25)), Image.Resampling.LANCZOS)
+
+
+def place(im, mia, x, bottom, size, mouth=0, blink=False, wave=False, happy=False):
+    a = actor(mia, mouth, blink, wave, happy, size)
+    im.paste(a, (round(x - size / 2), round(bottom - a.height)), a)
+
+
+@lru_cache(6)
+def scene(theme):
+    im = Image.new("RGB", (460, 540), "#B4E6F3" if theme != "rain" else "#97AFCC")
+    d = ImageDraw.Draw(im)
+    dot(d, 328, 102, 64, "#FFE494")
+    for x, y in [(56, 76), (270, 143), (398, 62)]:
+        pill(d, x - 49, y, 110, 24, WHITE)
+        dot(d, x, y, 23, WHITE)
+        dot(d, x - 23, y, 16, WHITE)
+    for x, h in enumerate([150, 190, 126, 180, 210, 177, 142]):
+        d.rectangle((x * 74, 440 - h, x * 74 + 69, 469), "#81BDCE")
+        for y in range(456 - h, 413, 37):
+            pill(d, x * 74 + 12, y, 36, 13, "#B9E6EE")
+    for x in [0, 431]:
+        d.rectangle((x - 10, 250, x + 10, 490), "#98715A")
+        for dx, y, r in [(0, 239, 58), (-39, 286, 52), (27, 312, 68)]:
+            dot(d, x + dx, y, r, "#60B994")
+    d.rectangle((0, 424, 460, 540), "#89CDB1")
+    if theme in {"tea", "market", "party"}:
+        for x in range(0, 470, 58):
+            c = CORAL if x % 116 == 0 else WHITE
+            d.rectangle((x, 0, x + 58, 53), c)
+            dot(d, x + 29, 52, 29, c)
+        for x in (48, 397):
+            d.line((x, 73, x, 145), INK, 4)
+            d.rounded_rectangle((x - 27, 124, x + 27, 196), 26, "#EB523F")
+            for y in (126, 187):
+                pill(d, x - 18, y, 36, 7, GOLD)
+            d.line((x, 196, x, 215), CORAL, 6)
+        if theme == "party":
+            for j in range(7):
+                x = j * 72
+                d.polygon(
+                    [(x, 86), (x + 54, 86), (x + 22, 132)], (BLUE, GOLD, MINT)[j % 3]
+                )
+    elif theme == "train":
+        d.rounded_rectangle((10, 134, 455, 360), 53, WHITE, INK, 4)
+        d.rectangle((11, 282, 455, 296), CORAL)
+        for j in range(4):
+            d.rounded_rectangle((34 + 105 * j, 166, 108 + 105 * j, 253), 16, INK)
+        d.line((0, 361, 460, 361), INK, 13)
+    elif theme in {"home", "school", "hotel"}:
+        c = {"home": "#F9BA78", "school": "#F1A18D", "hotel": "#D7BAEC"}[theme]
+        d.rectangle((37, 169, 427, 476), c)
+        d.polygon([(5, 178), (231, 60), (455, 178)], BLUE)
+        for x in (72, 189, 310):
+            d.rounded_rectangle((x, 209, x + 80, 287), 9, WHITE)
+            d.line((x + 40, 209, x + 40, 285), c, 5)
+        dot(d, 231, 124, 27, WHITE)
+        d.line([(231, 108), (231, 124), (244, 131)], INK, 4)
+    elif theme == "rain":
+        for j in range(26):
+            x = (j * 107) % 460
+            y = (j * 53) % 312
+            d.line((x, y, x - 9, y + 21), WHITE, 4)
+    else:
+        d.polygon([(142, 304), (223, 61), (307, 304)], TEAL)
+        for y in (130, 188, 253):
+            d.polygon([(223 - y // 2, y), (223, y - 35), (223 + y // 2, y)], CORAL)
+    return im
+
+
+def backdrop(im, n):
+    card = scene(THEMES[n - 1])
+    im.paste(card, (768, 103), mask=mask())
+
+
+@lru_cache(1)
+def mask():
+    m = Image.new("L", (460, 540))
+    ImageDraw.Draw(m).rounded_rectangle((0, 0, 459, 539), 40, 255)
+    return m
+
+
+def prop(d, n):
+    d.rounded_rectangle((768, 586, 1227, 644), 26, "#D08657")
+    pill(d, 768, 582, 459, 19, "#FFCF8F")
+    theme = THEMES[n - 1]
+    if theme == "tea":
+        d.ellipse((1090, 522, 1141, 569), outline=WHITE, width=11)
+        d.rounded_rectangle((1023, 510, 1110, 586), 18, WHITE)
+        d.ellipse((1027, 505, 1107, 526), "#B67038", WHITE, 4)
+        for x in [1046, 1073]:
+            d.arc((x, 466, x + 19, 503), 90, 238, WHITE, 4)
+    elif theme == "market":
+        for x, c in [(889, CORAL), (948, GOLD), (912, "#FF9237")]:
+            dot(d, x, 553, 32, c)
+            d.ellipse((x, 509, x + 24, 529), TEAL)
+    else:
+        for j, c in enumerate((INK, GOLD, CORAL)):
+            pill(d, 809 + 8 * (j % 2), 568 - j * 18, 111, 18, c)
+            pill(d, 822 + 8 * (j % 2), 573 - j * 18, 91, 7, WHITE)
+    if n == 2:
+        d.rounded_rectangle((952, 513, 1068, 570), 10, WHITE, INK, 3)
+        label(d, (1010, 541), "HELLO", 25, BLUE)
+
+
+@lru_cache(7)
+def base(n, i):
+    dark = i in (4, 6, 9, 11)
+    im = Image.new("RGB", (1280, 720), INK if dark else PAPER)
+    d = ImageDraw.Draw(im)
+    logo(d, 51, 27)
+    fg = WHITE if dark else INK
+    label(d, (124, 49), "Mandarin Minutes", 30, fg, "lm")
+    label(
+        d,
+        (1226, 49),
+        f"LESSON  {n:02}    /    {LESSONS[n - 1].topic}",
+        26,
+        fg,
+        "rm",
+        730,
+    )
+    backdrop(im, n)
+    d.rounded_rectangle((49, 109, 739, 650), 40, "#10203C" if dark else "#EADCC3")
+    d.rounded_rectangle((49, 103, 739, 643), 40, WHITE)
+    pill(d, 78, 129, 64, 43, INK)
+    label(d, (110, 149), f"{i + 1:02}", 23, WHITE)
+    label(d, (160, 149), TITLES[i].upper(), 23, TEAL, "lm")
+    for j in range(12):
+        pill(
+            d,
+            52 + j * 99,
+            677,
+            87,
+            10,
+            MINT if j < i else "#385075" if dark else "#DDD6C9",
+        )
+    return im
+
+
+def poster(n, phase=1, end=False):
+    lesson = LESSONS[n - 1]
+    im = Image.new("RGB", (1280, 720), INK)
+    d = ImageDraw.Draw(im)
+    for x, y, r, c in [
+        (1100, 353, 435, "#243D72"),
+        (1030, 390, 355, TEAL),
+        (1048, 421, 292, MINT),
+    ]:
+        dot(d, x, y, r, c)
+    for x, y, r, c in [
+        (635, 80, 20, GOLD),
+        (734, 161, 13, MINT),
+        (1188, 106, 26, WHITE),
+        (612, 497, 14, MINT),
+        (670, 544, 28, CORAL),
+    ]:
+        star(d, x, y, r, c)
+    logo(d, 66, 54)
+    label(d, (142, 76), "Mandarin Minutes", 31, WHITE, "lm")
+    pill(d, 68, 170, 234, 61, CORAL)
+    label(d, (185, 198), "RECAP" if end else f"LESSON  {n:02}", 33, WHITE)
+    title = "See you soon!" if end else lesson.topic
+    if len(title) > 13 and " " in title:
+        parts = title.rsplit(" ", 1)
+    else:
+        parts = [title]
+    for j, s in enumerate(parts):
+        label(d, (64, 353 + (j - (len(parts) - 1) / 2) * 94), s, 87, WHITE, "lm", 595)
+    label(
+        d,
+        (70, 490),
+        "   ·   ".join(p.hanzi for p in lesson.phrases),
+        60,
+        GOLD,
+        "lm",
+        555,
+    )
+    pill(d, 68, 585, 462, 64, MINT)
+    label(
+        d,
+        (299, 615),
+        "Subscribe for the next lesson" if end else "SPEAK MANDARIN  •  10 MIN",
+        27,
+    )
+    if end:
+        d.rounded_rectangle((765, 170, 1210, 422), 26, INK, WHITE, 4)
+        label(d, (988, 296), "Keep learning", 34, WHITE)
+        place(im, False, 922, 746, 225, wave=True, happy=True)
+        place(im, True, 1106, 746, 208, happy=True)
+    else:
+        place(im, False, 883, 758 + int((1 - phase) * 150), 410, wave=True)
+        place(im, True, 1110, 774 + int((1 - phase) * 205), 363, happy=True)
+    return im
+
+
+@lru_cache(1024)
+def wrap(s, maximum=600):
+    for size in range(58, 25, -2):
+        lines = [[]]
+        for j, w in enumerate(s.split()):
+            if width(w, size) > maximum:
+                break
+            if width(" ".join([v for _, v in lines[-1]] + [w]), size) > maximum:
+                lines.append([])
+            lines[-1].append((j, w))
+        else:
+            if len(lines) * size * 1.35 < 305:
+                return size, lines
+    raise ValueError("unreadable cue")
+
+
+def karaoke(d, s, active, dy=0):
+    size, rows = wrap(s)
+    for k, row in enumerate(rows):
+        step = width(" ", size)
+        x = (
+            394
+            - (sum(width(word, size) for _, word in row) + (len(row) - 1) * step) / 2
+        )
+        y = 376 + (k - (len(rows) - 1) / 2) * size * 1.35 + dy
+        for index, word in row:
+            w = width(word, size)
+            if index == active:
+                d.rounded_rectangle(
+                    (x - 4, y - size * 0.59, x + w + 4, y + size * 0.7), 9, GOLD
+                )
+            label(d, (x, y), word, size, INK, "lm")
+            x += w + step
+
+
+CURVES = [
+    [(0, 14), (1, 14)],
+    [(0, 0), (1, 0)],
+    [(0, 24), (0.4, 18), (1, 0)],
+    [(0, 14), (0.48, 27), (1, 4)],
+    [(0, 0), (1, 27)],
+]
+
+
+def trace_path(d, pts, amount, color, thick):
+    distances = [math.dist(a, b) for a, b in itertools.pairwise(pts)]
+    remaining = amount * sum(distances)
+    done = [pts[0]]
+    for a, b, dist in zip(pts, pts[1:], distances):
+        if dist > remaining:
+            done.append(tuple(i + (j - i) * remaining / dist for i, j in zip(a, b)))
+            break
+        done.append(b)
+        remaining -= dist
+    if len(done) > 1:
+        d.line(done, color, thick, joint="curve")
+    dot(d, *done[-1], thick / 2, color)
+    return done[-1]
+
+
+def brush(d, ch, x, y, size, progress, color):
+    paths = STROKES[ch]
+    p = progress * len(paths)
+    nib = None
+    for j, path in enumerate(paths):
+        pts = [
+            (x + (a - 512) * size / 1024, y + (392 - b) * size / 1024) for a, b in path
+        ]
+        trace_path(d, pts, 1, "#DAE0DF", max(4, size // 16))
+        if p > j:
+            nib = trace_path(d, pts, min(1, p - j), color, max(5, size // 15))
+    if nib and progress < 1:
+        u, v = nib
+        dot(d, u, v, 8, INK)
+        d.line((u + 2, v - 2, u + 25, v - 32), INK, 7)
+        dot(d, u + 26, v - 33, 5, GOLD)
+
+
+def vocab(d, p, active, stroke, anim):
+    syllables = SYL[p.hanzi]
+    count = len(syllables)
+    spacing = min(207, 617 // count)
+    for j, (ch, syl) in enumerate(zip(p.hanzi, syllables, strict=True)):
+        x = 394 + (j - (count - 1) / 2) * spacing
+        t = tone(syl)
+        color = TONES[t]
+        if active == j:
+            d.rounded_rectangle(
+                (x - spacing * 0.46, 205, x + spacing * 0.46, 494), 25, "#FFF1C8"
+            )
+        if stroke is None:
+            label(d, (x, 298), ch, min(134, spacing - 28), color)
+        else:
+            side = min(151, spacing - 20)
+            d.rectangle(
+                (x - side / 2, 305 - side / 2, x + side / 2, 305 + side / 2),
+                outline="#E0DCD4",
+                width=2,
+            )
+            brush(d, ch, x, 305, side, max(0, min(1, stroke * count - j)), color)
+        label(d, (x, 415), syl, 43, color, limit=spacing - 10)
+        pts = [(x - 37 + 74 * u, 452 + v) for u, v in CURVES[t]]
+        d.line(pts, "#D6DEDF", 5)
+        trace_path(d, pts, anim if j == active else 1, color, 5)
+        label(
+            d,
+            (x, 517),
+            "TONE " + str(t) if t else "LIGHT",
+            18,
+            color,
+            limit=spacing - 8,
+        )
+    label(d, (394, 579), p.gloss, 40, INK, limit=592)
+
+
+def frame(
+    n,
+    i,
+    line,
+    progress,
+    practice,
+    remain,
+    ratio,
+    active,
+    mouth,
+    blink,
+    stroke,
+    anim,
+    cloud,
+):
+    im = base(n, i).copy()
+    d = ImageDraw.Draw(im)
+    if progress > 0.01:
+        pill(
+            d,
+            52 + i * 99,
+            677,
+            max(10, int(progress * 87)),
+            10,
+            TEAL if i not in (4, 6, 9, 11) else MINT,
+        )
+    mia = line.speaker == "luna" and cloud
+    joy = line.style == "praise" or i == 10
+    if i == 7:
+        place(
+            im,
+            False,
+            902,
+            609,
+            255,
+            0 if mia else mouth,
+            blink,
+            not mia and not practice,
+            mia,
+        )
+        place(
+            im,
+            True,
+            1106,
+            606,
+            238,
+            mouth if mia else 0,
+            blink,
+            mia and not practice,
+            not mia,
+        )
+    else:
+        place(
+            im,
+            mia,
+            998,
+            608,
+            336,
+            mouth,
+            blink,
+            practice or line.style in ("welcome", "question", "praise"),
+            joy and not mouth,
+        )
+    prop(d, n)
+    pill(d, 886, 123, 224, 51, INK)
+    label(
+        d,
+        (998, 146),
+        "YOUR TURN"
+        if practice
+        else "LISTEN"
+        if line.hidden
+        else "MANDARIN"
+        if line.phrase
+        else "MIA"
+        if mia
+        else "ALEX",
+        24,
+        WHITE,
+    )
+    if practice:
+        # Countdown lives on the lesson card, away from the character.
+        d.ellipse((300, 216, 488, 404), fill=INK)
+        d.arc((309, 225, 479, 395), -90, -90 + 360 * ratio, MINT, 12)
+        label(d, (394, 304), str(max(1, math.ceil(remain))), 72, WHITE)
+        label(d, (394, 458), "What did you hear?" if line.hidden else "Your turn!", 45)
+        hint = "Say it in English" if line.hidden else "Speak out loud"
+        if line.style == "question" and not line.hidden:
+            hint = line.text
+        if width(hint, 25) > 590:
+            words = hint.split()
+            cut = min(
+                range(1, len(words)),
+                key=lambda j: max(
+                    width(" ".join(words[:j]), 25), width(" ".join(words[j:]), 25)
+                ),
+                default=1,
+            )
+            label(d, (394, 519), " ".join(words[:cut]), 26, TEAL, limit=585)
+            label(d, (394, 557), " ".join(words[cut:]), 26, TEAL, limit=585)
+        else:
+            label(d, (394, 531), hint, 31, TEAL, limit=585)
+    elif line.hidden:
+        for j in range(21):
+            x = 194 + 20 * j
+            h = 10 + abs(math.sin(j * 0.73 + mouth)) * (68 - abs(10 - j) * 4)
+            pill(d, x, 320 - h, 12, 2 * h, TEAL if j % 3 else CORAL)
+        label(d, (394, 465), "Listen closely", 52)
+        label(d, (394, 541), "Meaning first. No hints.", 29, TEAL)
+    elif line.phrase:
+        vocab(d, line.phrase, active, stroke, anim)
+    else:
+        karaoke(d, line.text, active)
+        label(
+            d,
+            (394, 581),
+            "Answer in Mandarin"
+            if line.style == "question"
+            else "Listen and repeat"
+            if line.gap >= 4
+            else "Mandarin Minutes"
+            if i == 0
+            else LESSONS[n - 1].topic,
+            26,
+            TEAL,
+            limit=594,
+        )
+    return im

@@ -102,13 +102,17 @@ def fit(blocks, n, root):
                     break
                 slots.append([line, dur, 45])
                 count += 1
+        # Retain a spoken voice even for brief intros/outros on faster TTS engines.
+        ordinary_cap = 30
+        if i in (0, 1, 11) and remaining() > sum(30 - x[2] for x in slots):
+            ordinary_cap = 38
         while remaining() > 0:
             for x in slots:
                 if not remaining():
                     break
-                if x[2] < (80 if x[2] >= 40 else 30):
+                if x[2] < (80 if x[2] >= 40 else ordinary_cap):
                     x[2] += 1
-            if all(x[2] >= (80 if x[2] >= 40 else 30) for x in slots):
+            if all(x[2] >= (80 if x[2] >= 40 else ordinary_cap) for x in slots):
                 break
         if remaining():
             raise ValueError(f"section underfill {i} {remaining()}")
@@ -122,80 +126,27 @@ def stamp(t):
     return f"00:{t // 600:02}:{t // 10 % 60:02},{t % 10}00"
 
 
-def visual(path, n, i, t, line, practice):
-    import textwrap
-
-    from PIL import Image, ImageDraw, ImageFont
-
-    im = Image.new("RGB", (1280, 720), "#0a2330")
-    d = ImageDraw.Draw(im)
-    cream = "#fff6de"
-    gold = "#ffcc72"
-    mint = "#82e4c1"
-
-    def draw(x, y, s, size, color=cream, anchor="mm"):
-        while True:
-            font = ImageFont.truetype("NotoSansCJK-Regular.ttc", size, index=2)
-            if d.textlength(s, font=font) < 1100 or size < 20:
-                break
-            size -= 2
-        d.text((x, y), s, color, font=font, anchor=anchor)
-
-    draw(66, 57, CHANNEL.upper(), 26, mint, "lm")
-    draw(1214, 57, f"LESSON   {n:02}", 26, cream, "rm")
-    d.rounded_rectangle((56, 116, 1224, 602), radius=42, fill="#14394a")
-    draw(640, 177, TITLES[i].upper(), 25, gold)
-    if line.hidden:
-        draw(640, 350, "What did you hear?" if practice else "Listen closely", 64)
-        draw(
-            640,
-            490,
-            "Say the meaning in English" if practice else "No hints this time",
-            30,
-            mint,
-        )
-    elif line.phrase:
-        draw(640, 303, line.phrase.hanzi, 104)
-        draw(640, 433, line.phrase.pinyin, 51, gold)
-        draw(640, 533, line.phrase.gloss, 36)
-    else:
-        lines = textwrap.wrap(line.text, 36, break_long_words=False)
-        for j, s in enumerate(lines):
-            draw(640, 366 + (j - (len(lines) - 1) / 2) * 68, s, 51)
-    draw(
-        640,
-        656,
-        "Your turn   •   Speak out loud" if practice else course()[n - 1].topic,
-        29,
-        mint,
-    )
-    d.rectangle((0, 706, 1280 * t / 6000, 720), fill=mint)
-    im.save(path, compress_level=1)
-
-
 def encode(root, out, n, events, cloud=False):
-    cards = []
+    from . import motion
+
     subs = []
     details = []
-
-    def frame(start, stop, section, line, practice=False):
-        pic = root / f"card-{len(cards)}.png"
-        visual(pic, n, section, start, line, practice)
-        if not cards:
-            (out / "cover.png").write_bytes(pic.read_bytes())
-        cards.append((pic.name, stop - start))
 
     def subtitle(start, stop, text):
         subs.append(f"{len(subs) + 1}\n{stamp(start)} --> {stamp(stop)}\n{text}\n")
 
     with wave.open(str(root / "speech.wav"), "wb") as wav:
         wav.setparams((1, 2, RATE, 0, "NONE", ""))
+        prior = -1
+        reveal = False
         for s, t, end, i, line in events:
             data = (root / key(line)).read_bytes()
             inspect_clip(data)
             if not any(data) or len(data) > (t - s) * UNIT * 2:
                 raise ValueError("invalid speech")
-            wav.writeframes(data.ljust((end - s) * UNIT * 2, b"\0"))
+            wav.writeframes(motion.score(data, s, t, end, i, i != prior, reveal))
+            prior = i
+            reveal = end - t >= 40
             practice = end - t >= 40
             caption = (
                 "Listen closely"
@@ -205,10 +156,8 @@ def encode(root, out, n, events, cloud=False):
                 else line.text
             )
             subtitle(s, t, caption)
-            frame(s, t if practice else end, i, line)
             if practice:
                 subtitle(t, end, "Your turn")
-                frame(t, end, i, line, True)
             details.append(
                 {
                     "section": TITLES[i],
@@ -227,52 +176,7 @@ def encode(root, out, n, events, cloud=False):
             )
     (out / "lesson.srt").write_text("\n".join(subs), encoding="utf8")
     (out / "script.json").write_text(json.dumps(details, ensure_ascii=False, indent=2))
-    manifest = []
-    for j, (name, duration) in enumerate(cards):
-        seconds = duration / 10 - (0.04 if j == len(cards) - 1 else 0)
-        manifest.extend([f"file {name}", f"duration {seconds:.3f}"])
-    manifest.append(f"file {cards[-1][0]}")
-    (root / "cards").write_text("\n".join(manifest) + "\n")
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-f",
-            "concat",
-            "-threads",
-            "1",
-            "-i",
-            str(root / "cards"),
-            "-i",
-            str(root / "speech.wav"),
-            "-fps_mode",
-            "vfr",
-            "-c:v",
-            "libx264",
-            "-bf",
-            "0",
-            "-threads",
-            "2",
-            "-preset",
-            "veryfast",
-            "-pix_fmt",
-            "yuv420p",
-            "-af",
-            mastering(root / "speech.wav"),
-            "-ar",
-            str(RATE),
-            "-c:a",
-            "aac",
-            "-b:a",
-            "96k",
-            "-movflags",
-            "+faststart",
-            str(out / "lesson.mp4"),
-        ],
-        check=True,
-        timeout=360,
-    )
+    motion.render(root, out, n, events, key, cloud, mastering(root / "speech.wav"))
     streams = json.loads(
         subprocess.check_output(
             [
@@ -286,8 +190,10 @@ def encode(root, out, n, events, cloud=False):
             ]
         )
     )["streams"]
-    if sorted(x["codec_name"] for x in streams) != ["aac", "h264"] or any(
-        abs(float(x["duration"]) - 600) > 0.05 for x in streams
+    if sorted(x["codec_name"] for x in streams) != ["aac", "h264", "mov_text"] or any(
+        abs(float(x["duration"]) - 600) > 0.05
+        for x in streams
+        if x["codec_type"] != "subtitle"
     ):
         raise ValueError("invalid media")
 

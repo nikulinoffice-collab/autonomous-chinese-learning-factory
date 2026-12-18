@@ -87,11 +87,27 @@ def verify(out, root, events, key, stamp):
     expected = []
     correlations = []
     mandarin = {}
+    import wave
+
+    with wave.open(str(root / "speech.wav"), "rb") as wav:
+        if wav.getnframes() != 600 * RATE:
+            raise ValueError("mix length")
+    mix = np.memmap(
+        root / "speech.wav",
+        dtype="<i2",
+        mode="r",
+        offset=(root / "speech.wav").stat().st_size - 600 * RATE * 2,
+    )
     for start, stop, end, _, line in events:
         a, b, c = (v * (RATE // 10) for v in [start, stop, end])
         x = audio[a:b]
         inspect_clip(x)
-        if np.max(np.abs(audio[b + 1200 : c - 1200].astype(float))) > 128:
+        # Only the planned instrumental score may occupy a response slot.
+        expected_level = envelope(mix[b + 1200 : c - 1200])
+        heard = envelope(audio[b + 1200 : c - 1200])
+        if np.any(heard > expected_level * 1.8 + 100) or (
+            end - stop >= 40 and np.max(heard) > 1100
+        ):
             raise ValueError("speech in pause")
         original = np.fromfile(root / key(line), dtype="<i2")
         if line.phrase:

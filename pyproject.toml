@@ -10,7 +10,7 @@ requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
-directed = ["piper-tts==1.3.0", "onnxruntime>=1.20,<2","numpy>=1.26,<3"]
+directed = ["piper-tts==1.3.0", "onnxruntime>=1.20,<2","numpy>=1.26,<3", "av==16.0.1"]
 test = ["pytest>=8,<10"]
 studio = ["Pillow>=10", "espeakng-loader==0.2.4"]
 voice = ["kokoro>=0.9.4,<1", "misaki[zh]>=0.9.4,<1"]
@@ -27,4 +27,4 @@ pythonpath = ["src"]
 testpaths = ["tests"]
 
 [tool.setuptools.package-data]
-acl_factory = ["voicepack/*.json", "voicepack/*.opus"]
+acl_factory = ["voicepack/*.json", "voicepack/*.opus", "strokes.json", "ARPHICPL.TXT"]

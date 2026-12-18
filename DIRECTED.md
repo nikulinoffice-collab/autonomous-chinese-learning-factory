@@ -34,3 +34,13 @@ Retention runs after each upload and at 03:18 UTC. It keeps three distinct MP4s 
 Workers Free uses @cf/deepgram/aura-2-en. Orpheus teaches, Luna plays the conversation partner and gives listening answers. Yunxi remains the Mandarin voice. Keep the Cloudflare token in Render and apply the Aura quota migration only on Workers Free. The UTC cap is 3400 unique input characters per day including tests and failed batches. It does not account for unrelated Workers AI usage. Disable the aura row before changing plans. No Cloudflare text generation is enabled by this setting.
 
 POST /check-voices with existing cron authentication returns a fixed two-line audio check as base64 MP3. It cannot change the lesson queue. When Aura fails or timing does not fit, the entire English track falls back to local Piper. Review the actual speakers in review.json and script.json.
+
+## Animated edition
+
+The directed renderer draws Alex (fox), Mia (rabbit), classroom cards, topic scenery and the cover offline. Word accents are estimates from syllable length and energy valleys. Mouth opening follows short-term amplitude. These are not phoneme or word timestamps from a recognizer. Pronunciation curves are schematic lexical contours. During listening only the waveform prompt is visible. During recall the answer is held until the countdown ends.
+
+Both profiles use a 25 Hz clock and variable-rate H.264, AAC, optional timed text and fast start. Render and MM_COMPACT=1 use a 1280×720 canvas. The desktop profile encodes that canvas at 1920×1080 with more motion samples. A failed or oversized encode retries once at a lighter setting without calling TTS again. The package includes motion.json, audio-qa.json, the cover and SRT. The private preview is a separate MP4. To audit all lesson layouts install the test, studio and directed extras and fonts-noto-cjk, then run MM_VISUAL_AUDIT=1 python -m pytest.
+
+### Artwork, data and audio
+
+Characters, backdrops, logo, transitions and pentatonic score are drawn or synthesized by this project. Noto Sans CJK is provided by fonts-noto-cjk (SIL Open Font License). The fonts are not embedded in the video. The stroke medians in strokes.json are a reduced selection from hanzi-writer-data 2.0.1 (https://github.com/chanind/hanzi-writer-data), derived from Make Me a Hanzi and Arphic fonts. That separate data file retains the Arphic Public License included as ARPHICPL.TXT. When redistributing the data, keep it and the modification notice available with the license. The program draws simplified centerlines rather than replicating font outlines. Existing voice provider and voice model terms still apply.
