@@ -309,6 +309,22 @@ def generate(n, api):
 def tone(p):
     marks = ("āēīōūǖ", "áéíóúǘ", "ǎěǐǒǔǚ", "àèìòùǜ")
     tones = [i for c in p.pinyin for i, m in enumerate(marks) if c in m]
+    if p.hanzi in {"不是", "不要", "不会"}:
+        return "Before a falling fourth tone, the negative syllable rises."
+    if p.hanzi in {
+        "谢谢",
+        "你呢",
+        "妈妈",
+        "爸爸",
+        "朋友",
+        "喜欢",
+        "哥哥",
+        "晚上",
+        "早上",
+    }:
+        return (
+            "Give the first syllable its tone. Keep the last syllable light and short."
+        )
     if tones[:2] == [2, 2]:
         return "Two third tones meet here. Let the first rise and keep the second low."
     return (

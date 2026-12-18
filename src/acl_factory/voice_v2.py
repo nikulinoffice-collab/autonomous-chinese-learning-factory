@@ -37,34 +37,81 @@ def load_engine():
     )
 
 
-def speech(engine, text, style):
+def direction(text, style):
     length, noise, lift = PROFILES[style]
-    config = SynthesisConfig(length_scale=length, noise_scale=noise, noise_w_scale=0.32)
+    words = re.findall(r"[a-z']+", text.lower())
+    question = text.endswith("?")
+    if question:
+        lift = 0.037
+    if len(words) > 10:
+        length *= 0.97
+    if style in ("answer", "title") or "slow" in words:
+        length *= 1.045
+    elif style == "coach" and len(words) <= 5:
+        length *= 1.035
+    # Prefer the teaching cue, then the last content word. Approximate
+    # its vowel nucleus by syllable weights, refined against speech energy.
+    cues = {
+        "first",
+        "second",
+        "remember",
+        "repeat",
+        "listen",
+        "speak",
+        "pitch",
+        "slowly",
+        "perfect",
+        "excellent",
+        "homework",
+        "challenge",
+        "lesson",
+        "welcome",
+        "again",
+        "try",
+        "voice",
+        "great",
+        "louder",
+        "ready",
+    }
+    weights = [max(1, len(re.findall("[aeiouy]+", w))) for w in words]
+    focus = next((i for i, w in enumerate(words) if w in cues), len(words) - 1)
+    center = (
+        (sum(weights[:focus]) + weights[focus] * 0.55) / sum(weights) if words else 0.5
+    )
+    wh = words and words[0] in {"what", "where", "when", "why", "how", "who", "which"}
+    slope = 0.052 if question and not wh else -0.028 if question else -0.045
+    return length, noise, lift, center, slope
+
+
+def speech(engine, text, style):
     result = []
     for sentence in re.split(r"(?<=[.?!])\s+", text):
-        words = sentence.split()
-        while len(words) > 14:
-            cut = next(
-                (
-                    i + 1
-                    for i in range(10, 4, -1)
-                    if words[i].endswith(",")
-                    or words[i + 1] in ("and", "before", "when", "then", "that")
-                ),
-                9,
+        if result:
+            result.append(
+                bytes(
+                    2
+                    * int(
+                        RATE
+                        * (0.54 if style in ("title", "welcome", "explain") else 0.38)
+                    )
+                )
             )
-            result.extend(
-                [
-                    piece(engine, " ".join(words[:cut]), config, lift),
-                    bytes(2 * RATE // 5),
-                ]
-            )
-            words = words[cut:]
-        result.extend([piece(engine, " ".join(words), config, lift), bytes(RATE)])
-    return b"".join(result[:-1])
+        # Keep natural phrases intact. Split long clauses only at punctuation.
+        clauses = (
+            re.split(r"(?<=[,;])\s+", sentence)
+            if len(sentence.split()) > 14
+            else [sentence]
+        )
+        for j, clause in enumerate(clauses):
+            if j:
+                result.append(bytes(2 * int(RATE * 0.22)))
+            result.append(piece(engine, clause, style))
+    return b"".join(result)
 
 
-def piece(engine, text, config, lift):
+def piece(engine, text, style):
+    length, noise, lift, center, slope = direction(text, style)
+    config = SynthesisConfig(length_scale=length, noise_scale=noise, noise_w_scale=0.29)
     x = np.concatenate(
         [c.audio_float_array for c in engine.synthesize(text, syn_config=config)]
     )
@@ -74,8 +121,17 @@ def piece(engine, text, config, lift):
     x = x[max(0, idx[0] - 900) : idx[-1] + 1700]
     t = np.linspace(0, 1, len(x))
     # A gentle rise for questions, a falling cadence for an explanation. English only.
-    slope = 0.065 if text.endswith("?") else -0.035
-    contour = 1 + lift * np.sin(np.pi * t) + slope * np.clip((t - 0.72) / 0.28, 0, 1)
+    energy = np.mean(x[: len(x) // 220 * 220].reshape(-1, 220) ** 2, axis=1)
+    times = np.linspace(0, 1, len(energy))
+    peak = times[np.argmax(energy * np.exp(-0.5 * ((times - center) / 0.085) ** 2))]
+    accent = np.exp(-0.5 * ((t - peak) / min(0.14, 3100 / len(x))) ** 2)
+    x = x * (1 + (0.20 if style in ("praise", "welcome", "coach") else 0.13) * accent)
+    contour = (
+        1
+        + 0.016 * accent
+        + lift * np.sin(np.pi * t)
+        + slope * np.clip((t - 0.72) / 0.28, 0, 1)
+    )
     grid = np.cumsum(RATE / engine.config.sample_rate / contour)
     y = np.interp(np.arange(grid[-1]), grid, x)
     y *= min(0.108 / np.sqrt(np.mean(y * y)), 0.89 / max(abs(y.max()), abs(y.min())))

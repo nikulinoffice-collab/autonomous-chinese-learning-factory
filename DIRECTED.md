@@ -17,3 +17,14 @@ Apply the lesson_quota migration and deploy lesson-quota using the same bearer d
 GLM-4.7-Flash and openrouter/free (zero price filter) are preferred. Groq GPT OSS 20B and Cloudflare GPT OSS 120B require explicit free-only account confirmation. Set enabled per provider in lesson_private.limits only after verifying no paid overage. Disable before changing plans. Local runs cannot access these two reserve routes in lesson mode.
 
 Authenticated POST /check-lesson builds lesson two in temporary storage and logs the route, review decision and verified archive size. It shares the production lock and quotas but never uploads or advances the course. Use the same bearer authentication as /daily.
+
+## Private previews and speech checks
+
+Apply the preview migration after substituting PROJECT_REF. Deploy lesson-preview with the same worker digest as lesson-store and the SHA-256 digest of the Vault value mandarin_preview_cleanup. JWT verification is handled by the function's separate bearer checks for upload and retention. Keep the bucket private. The authenticated /check-lesson request now saves a test MP4. Daily runs store a playable copy before committing their ZIP. Retries reuse identical MP4 paths. Audio, captions and the file checksum are verified before release.
+
+The owner can open Storage → mandarin-previews → test or daily and create a fresh signed URL for a retained file. To retrieve an automatic seven-day link in the SQL editor, substitute the project reference in the following query. Anyone with a link can watch until it expires or the file is removed. Do not log the URL.
+
+    select path, expires_at, 'https://PROJECT_REF.supabase.co/storage/v1' || signed_path as url
+    from lesson_private.previews where expires_at>now() order by created_at desc;
+
+Retention runs after each upload and at 03:18 UTC. It keeps three distinct MP4s per folder, removes tests after seven days and removes unregistered files after a day. Course ZIPs in mandarin-private are excluded. The renderer measures integrated loudness before encoding, targets -19 LUFS mono with a latency-compensated limiter, and audits the decoded audio against PCM, pause slots and SRT cues. The median pitch difference between original and slow Mandarin is a signal check, not certification of linguistic accuracy. See audio-qa.json inside the daily ZIP.

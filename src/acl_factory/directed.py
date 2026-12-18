@@ -6,6 +6,7 @@ import tempfile
 import wave
 from pathlib import Path
 
+from .audio_qc import contour_error, inspect_clip, mastering, verify
 from .lesson_v2 import CHANNEL, ENDS, TITLES, Line, course, lesson_script, local_copy
 from .studio import RATE, recorded_voice
 
@@ -24,7 +25,14 @@ def prepare(root, n, blocks):
         if path.exists():
             continue
         if line.phrase:
-            path.write_bytes(speak("z", line.text, line.style == "slow"))
+            normal = speak("z", line.text, False)
+            data = normal
+            if line.style == "slow":
+                data = speak("z", line.text, True)
+                if contour_error(normal, data) > 1:
+                    # Use the verified normal take if stretching shifts voiced pitch.
+                    data = normal
+            path.write_bytes(data)
         else:
             inputs[path.name] = (line.text, line.style)
     if inputs:
@@ -46,15 +54,23 @@ def fit(blocks, n, root):
             samples = (root / key(line)).stat().st_size // 2
             slots.append([line, (samples + UNIT - 1) // UNIT, round(line.gap * 10)])
 
+        # Reserve a breath at paragraph boundaries before distributing spare time.
+        if slots[-1][2] < 40:
+            slots[-1][2] = max(slots[-1][2], 19)
+
         def remaining(end=end, pos=pos, slots=slots):
             return end - pos - sum(d + g for _, d, g in slots)
 
         while remaining() < 0 and any(x[0].optional for x in slots):
             slots.pop(max(j for j, x in enumerate(slots) if x[0].optional))
+        if slots[-1][2] < 40:
+            slots[-1][2] = max(slots[-1][2], 15)
         for x in reversed(slots):
             if remaining() >= 0:
                 break
-            x[2] = max(40 if x[2] >= 40 else 6, x[2] + remaining())
+            x[2] = max(
+                40 if x[2] >= 40 else 12 if x is slots[-1] else 6, x[2] + remaining()
+            )
         if remaining() < 0:
             raise ValueError(f"section overflow {i} {remaining()}")
         # Use time left after actual synthesis for additional retrieval or shadowing.
@@ -158,6 +174,7 @@ def encode(root, out, n, events):
         wav.setparams((1, 2, RATE, 0, "NONE", ""))
         for s, t, end, i, line in events:
             data = (root / key(line)).read_bytes()
+            inspect_clip(data)
             if not any(data) or len(data) > (t - s) * UNIT * 2:
                 raise ValueError("invalid speech")
             wav.writeframes(data.ljust((end - s) * UNIT * 2, b"\0"))
@@ -218,6 +235,10 @@ def encode(root, out, n, events):
             "veryfast",
             "-pix_fmt",
             "yuv420p",
+            "-af",
+            mastering(root / "speech.wav"),
+            "-ar",
+            str(RATE),
             "-c:a",
             "aac",
             "-b:a",
@@ -266,6 +287,7 @@ def render_directed(out, n, copy, source, trace):
             events = fit(blocks, n, root)
         out.mkdir()
         encode(root, out, n, events)
+        verify(out, root, events, key, stamp)
     turns = sum(e - t >= 40 for s, t, e, i, l in events)
     if turns < 20 or events[-1][2] != 6000:
         raise ValueError("lesson acceptance")

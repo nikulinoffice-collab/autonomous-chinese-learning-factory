@@ -8,9 +8,10 @@ import re
 import subprocess
 import tempfile
 import threading
+import time
 import zipfile
 from datetime import datetime
-from http.client import HTTPSConnection
+from http.client import HTTPException, HTTPSConnection
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -110,7 +111,7 @@ def build(root, n):
 
 
 class Store:
-    def request(self, method, path, body=None):
+    def request(self, method, path, body=None, *, preview=False):
         host = os.environ["STORAGE_HOST"]
         if not re.fullmatch(r"[a-z0-9]+\.supabase\.co", host):
             raise ValueError("storage host")
@@ -121,12 +122,17 @@ class Store:
         headers = {
             "Authorization": "Bearer " + token,
             "x-upsert": "false",
-            "Content-Type": "application/json"
+            "Content-Type": "video/mp4"
+            if preview
+            else "application/json"
             if path.startswith("list/")
             else "application/zip",
         }
         try:
-            conn.request(method, "/functions/v1/lesson-store/" + path, body, headers)
+            endpoint = "lesson-preview" if preview else "lesson-store"
+            conn.request(
+                method, "/functions/v1/" + endpoint + "/" + path, body, headers
+            )
             response = conn.getresponse()
             data = response.read(16_000_001)
             if response.status not in (200, 201):
@@ -134,6 +140,24 @@ class Store:
             return data
         finally:
             conn.close()
+
+    def preview(self, root, n, kind):
+        if kind not in ("daily", "test") or not 1 <= n <= 30:
+            raise ValueError("preview destination")
+        video = (root / "lesson" / "lesson.mp4").read_bytes()
+        digest = hashlib.sha256(video).hexdigest()
+        path = f"{kind}/{n:02}-{digest}.mp4"
+        for attempt in range(3):
+            try:
+                reply = json.loads(self.request("POST", path, video, preview=True))
+                if not isinstance(reply, dict) or reply.get("sha256") != digest:
+                    raise ValueError("preview receipt")
+                print("private preview verified", kind, n, len(video), flush=True)
+                return
+            except (OSError, RuntimeError, ValueError, HTTPException):
+                if attempt == 2:
+                    raise
+                time.sleep(2**attempt)
 
     def history(self):
         items = json.loads(
@@ -161,6 +185,8 @@ def cycle(store, today, make=build):
     n = len(done) + 1
     with tempfile.TemporaryDirectory() as work:
         data = make(Path(work), n)
+        if (Path(work) / "lesson" / "lesson.mp4").exists():
+            store.preview(Path(work), n, "daily")
         store.put(f"{n:02}.zip", data)
     return f"verified {n}"
 
@@ -173,9 +199,11 @@ def check_lesson():
             return
         with tempfile.TemporaryDirectory() as work:
             package = build(Path(work), 2)
+            Store().preview(Path(work), 2, "test")
             print("diagnostic verified", len(package), flush=True)
     except (
         OSError,
+        HTTPException,
         RuntimeError,
         ValueError,
         KeyError,
@@ -191,6 +219,7 @@ def run():
         print(cycle(Store(), datetime.now(NY).date()), flush=True)
     except (
         OSError,
+        HTTPException,
         RuntimeError,
         ValueError,
         KeyError,
