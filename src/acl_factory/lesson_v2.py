@@ -67,6 +67,7 @@ class Line:
     phrase: object = None
     hidden: bool = False
     optional: bool = False
+    speaker: str = "orpheus"
 
 
 # One usage or grammar anchor per lesson, also used without credentials.
@@ -349,8 +350,8 @@ def lesson_script(n, copy):
     def say(p, slow=False, hidden=False):
         return Line(p.hanzi, "slow" if slow else "model", 1.6, p, hidden)
 
-    def ask(cue, p, seconds=5):
-        return [Line(cue, "question", seconds), say(p)]
+    def ask(cue, p, seconds=5, speaker="orpheus"):
+        return [Line(cue, "question", seconds, speaker=speaker), say(p)]
 
     def extra(text):
         return Line(text, "coach", 1.2, optional=True)
@@ -450,7 +451,7 @@ def lesson_script(n, copy):
         p = pair[j]
         blocks[6] += [
             Line(p.hanzi, "model", 5, p, True),
-            Line("That means " + gloss(p) + ".", "answer"),
+            Line("That means " + gloss(p) + ".", "answer", speaker="luna"),
             say(p),
         ]
     blocks[7] = [
@@ -466,9 +467,12 @@ def lesson_script(n, copy):
                     copy["joke"],
                 )[j],
                 "story",
+                speaker="luna" if j == 2 else "orpheus",
             )
         )
-        blocks[7] += ask(copy["first"], a, 6) + ask(copy["second"], b, 6)
+        blocks[7] += ask(copy["first"], a, 6, "luna") + ask(
+            copy["second"], b, 6, "luna"
+        )
     blocks[7].append(extra(copy["coach"]))
     blocks[8] = [
         Line(

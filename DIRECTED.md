@@ -28,3 +28,9 @@ The owner can open Storage → mandarin-previews → test or daily and create a 
     from lesson_private.previews where expires_at>now() order by created_at desc;
 
 Retention runs after each upload and at 03:18 UTC. It keeps three distinct MP4s per folder, removes tests after seven days and removes unregistered files after a day. Course ZIPs in mandarin-private are excluded. The renderer measures integrated loudness before encoding, targets -19 LUFS mono with a latency-compensated limiter, and audits the decoded audio against PCM, pause slots and SRT cues. The median pitch difference between original and slow Mandarin is a signal check, not certification of linguistic accuracy. See audio-qa.json inside the daily ZIP.
+
+## English voice pair
+
+Workers Free uses @cf/deepgram/aura-2-en. Orpheus teaches, Luna plays the conversation partner and gives listening answers. Yunxi remains the Mandarin voice. Keep the Cloudflare token in Render and apply the Aura quota migration only on Workers Free. The UTC cap is 3400 unique input characters per day including tests and failed batches. It does not account for unrelated Workers AI usage. Disable the aura row before changing plans. No Cloudflare text generation is enabled by this setting.
+
+POST /check-voices with existing cron authentication returns a fixed two-line audio check as base64 MP3. It cannot change the lesson queue. When Aura fails or timing does not fit, the entire English track falls back to local Piper. Review the actual speakers in review.json and script.json.

@@ -240,7 +240,11 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         secret = os.environ["CRON_SECRET"]
-        if self.path not in ("/daily", "/check-lesson") or not hmac.compare_digest(
+        if self.path not in (
+            "/daily",
+            "/check-lesson",
+            "/check-voices",
+        ) or not hmac.compare_digest(
             self.headers.get("Authorization", "").encode(),
             ("Bearer " + secret).encode(),
         ):
@@ -254,6 +258,29 @@ class Handler(BaseHTTPRequestHandler):
             return
         if not lock.acquire(False):
             self.send_error(409)
+            return
+        if self.path == "/check-voices":
+            from . import aura
+
+            try:
+                audio = aura.sample()
+            except aura.FAILURES as exc:
+                print(
+                    "Voice check failed",
+                    str(exc) if isinstance(exc, Denied) else type(exc).__name__,
+                    flush=True,
+                )
+                self.send_error(503)
+                return
+            finally:
+                lock.release()
+            import base64
+
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(base64.b64encode(audio))
             return
         threading.Thread(target=run if self.path == "/daily" else check_lesson).start()
         self.send_response(202)

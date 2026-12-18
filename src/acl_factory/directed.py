@@ -6,6 +6,7 @@ import tempfile
 import wave
 from pathlib import Path
 
+from . import aura
 from .audio_qc import contour_error, inspect_clip, mastering, verify
 from .lesson_v2 import CHANNEL, ENDS, TITLES, Line, course, lesson_script, local_copy
 from .studio import RATE, recorded_voice
@@ -14,10 +15,13 @@ UNIT = RATE // 10
 
 
 def key(line):
-    return hashlib.sha256((line.style + line.text).encode()).hexdigest() + ".pcm"
+    return (
+        hashlib.sha256((line.speaker + line.style + line.text).encode()).hexdigest()
+        + ".pcm"
+    )
 
 
-def prepare(root, n, blocks):
+def prepare(root, n, blocks, *, cloud=True):
     speak = recorded_voice(n)
     inputs = {}
     for line in [v for block in blocks for v in block]:
@@ -34,7 +38,20 @@ def prepare(root, n, blocks):
                     data = normal
             path.write_bytes(data)
         else:
-            inputs[path.name] = (line.text, line.style)
+            inputs[path.name] = line
+    if inputs and cloud:
+        try:
+            clips = aura.synthesize([(v.speaker, v.text) for v in inputs.values()])
+            for filename, v in inputs.items():
+                (root / filename).write_bytes(clips[v.speaker, v.text])
+            return True
+        except aura.FAILURES as exc:
+            print(
+                "Aura offline",
+                str(exc) if isinstance(exc, aura.Denied) else type(exc).__name__,
+                flush=True,
+            )
+    inputs = {k: (v.text, v.style) for k, v in inputs.items()}
     if inputs:
         (root / "input.json").write_text(json.dumps(inputs))
         subprocess.run(
@@ -42,6 +59,7 @@ def prepare(root, n, blocks):
             check=True,
             timeout=650,
         )
+    return False
 
 
 def fit(blocks, n, root):
@@ -155,7 +173,7 @@ def visual(path, n, i, t, line, practice):
     im.save(path, compress_level=1)
 
 
-def encode(root, out, n, events):
+def encode(root, out, n, events, cloud=False):
     cards = []
     subs = []
     details = []
@@ -199,6 +217,11 @@ def encode(root, out, n, events):
                     "pause": (end - t) / 10,
                     "direction": line.style,
                     "spoken": line.text,
+                    "speaker": "zm_yunxi"
+                    if line.phrase
+                    else line.speaker
+                    if cloud
+                    else "en_US-joe-medium",
                     "hidden": line.hidden,
                 }
             )
@@ -274,19 +297,30 @@ def render_directed(out, n, copy, source, trace):
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         blocks = lesson_script(n, copy)
-        prepare(root, n, blocks)
-        try:
-            events = fit(blocks, n, root)
-        except ValueError:
-            if source == "local":
-                raise
-            source = "local"
-            trace.append("timing_rejected")
-            blocks = lesson_script(n, local_copy(n))
-            prepare(root, n, blocks)
-            events = fit(blocks, n, root)
+        cloud = prepare(root, n, blocks)
+        if cloud:
+            try:
+                events = fit(blocks, n, root)
+            except ValueError:
+                trace.append("aura_timing_fallback")
+                for block in blocks:
+                    for line in block:
+                        if not line.phrase:
+                            (root / key(line)).unlink(missing_ok=True)
+                cloud = prepare(root, n, blocks, cloud=False)
+        if not cloud:
+            try:
+                events = fit(blocks, n, root)
+            except ValueError:
+                if source == "local":
+                    raise
+                source = "local"
+                trace.append("timing_rejected")
+                blocks = lesson_script(n, local_copy(n))
+                prepare(root, n, blocks, cloud=False)
+                events = fit(blocks, n, root)
         out.mkdir()
-        encode(root, out, n, events)
+        encode(root, out, n, events, cloud)
         verify(out, root, events, key, stamp)
     turns = sum(e - t >= 40 for s, t, e, i, l in events)
     if turns < 20 or events[-1][2] != 6000:
@@ -296,7 +330,9 @@ def render_directed(out, n, copy, source, trace):
         "title": f"{CHANNEL} | Lesson {n} | {lesson.topic}",
         "description": f"Practice {lesson.topic} with {turns} speaking turns.",
         "voice": "directed",
-        "speakers": ["en_US-joe-medium", "zm_yunxi"],
+        "speakers": ["orpheus", "luna", "zm_yunxi"]
+        if cloud
+        else ["en_US-joe-medium", "zm_yunxi"],
         "status": "needs_approval",
         "sha256": hashlib.sha256((out / "lesson.mp4").read_bytes()).hexdigest(),
     }
