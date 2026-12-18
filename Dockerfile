@@ -3,7 +3,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg fonts-no
 WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY src/ src/
-RUN pip install --no-cache-dir '.[studio]' && useradd --create-home factory
+RUN pip install --no-cache-dir '.[studio,directed]' && useradd --create-home factory
+COPY tools/fetch_joe.py /tmp/fetch_joe.py
+RUN python /tmp/fetch_joe.py
 USER factory
 ENV PYTHONUNBUFFERED=1
 CMD ["python","-m","acl_factory.autonomous"]

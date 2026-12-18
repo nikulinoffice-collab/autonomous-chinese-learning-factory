@@ -46,21 +46,27 @@ def plan(n, gateway):
 
 def build(root, n):
     voice = os.getenv("STUDIO_VOICE", "draft")
-    if voice == "recorded":
-        rows, source = script(n), "kokoro-v1"
-    elif voice in ("draft", "kokoro"):
-        rows, source = plan(n, Budget())
+    if voice == "directed":
+        from .production_team import produce
+
+        package = root / "lesson"
+        source = produce(package, n, datetime.now(NY).date().isoformat())
     else:
-        raise ValueError("voice")
-    package = root / "lesson"
-    try:
-        render(package, n, voice, rows=rows)
-    except ValueError as exc:
-        if source in ("local", "kokoro-v1") or "speech overflow" not in str(exc):
-            raise
-        source = "local"
-        package = root / "retry"
-        render(package, n, voice)
+        if voice == "recorded":
+            rows, source = script(n), "kokoro-v1"
+        elif voice in ("draft", "kokoro"):
+            rows, source = plan(n, Budget())
+        else:
+            raise ValueError("voice")
+        package = root / "lesson"
+        try:
+            render(package, n, voice, rows=rows)
+        except ValueError as exc:
+            if source in ("local", "kokoro-v1") or "speech overflow" not in str(exc):
+                raise
+            source = "local"
+            package = root / "retry"
+            render(package, n, voice)
     video = package / "lesson.mp4"
     subprocess.run(
         [
@@ -80,7 +86,7 @@ def build(root, n):
         timeout=240,
     )
     captions = (package / "lesson.srt").read_text()
-    if captions.count("Your turn") < 28 or not all(
+    if captions.count("Your turn") < (20 if voice == "directed" else 28) or not all(
         p.hanzi in captions for p in course()[n - 1].phrases
     ):
         raise ValueError("missing exercise")

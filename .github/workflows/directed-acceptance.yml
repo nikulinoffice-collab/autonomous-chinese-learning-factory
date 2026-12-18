@@ -1,0 +1,35 @@
+name: Directed speech acceptance
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/directed-acceptance.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  script:
+    if: github.ref == 'refs/heads/main' && vars.FACTORY_PAUSED != 'true'
+    runs-on: ubuntu-latest
+    environment: ai-factory
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check free writing and review routes
+        env:
+          PYTHONPATH: src
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
+        run: |
+          python - <<'PY'
+          from acl_factory.lesson_v2 import write_copy,lesson_script
+          copy,source,trace=write_copy(1,"acceptance")
+          assert len(lesson_script(1,copy))==12
+          print("Source",source,"decisions",trace)
+          if source=="local":
+              print("::warning::Only local copy could be validated")
+          PY

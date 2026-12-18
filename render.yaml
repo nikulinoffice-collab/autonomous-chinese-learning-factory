@@ -14,4 +14,4 @@ services:
       - key: OPENROUTER_API_KEY
         sync: false
       - key: STUDIO_VOICE
-        value: recorded
+        value: directed

@@ -53,7 +53,12 @@ class Budget:
         if reserve > 4000 or self.reserved + reserve > 16000 or sum(self.calls.values()) >= 4:
             raise Denied("run_budget")
         # A second Groq request can cover the writer. Two reservations fit 8K TPM.
-        if self.calls.get(name, 0) >= (2 if name == "groq" else 1):
+        limit_calls = 2 if name == "groq" else 1
+        if getattr(self, "lesson_mode", False):
+            if route not in ("openrouter/free", "glm-4.7-flash"):
+                raise Denied("not_free")
+            limit_calls = 4
+        if self.calls.get(name, 0) >= limit_calls:
             raise Denied("provider_budget")
         token = os.getenv(key, "").strip()
         if not token:
