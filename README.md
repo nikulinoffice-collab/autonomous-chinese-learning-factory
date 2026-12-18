@@ -1,5 +1,8 @@
 # Autonomous Chinese Learning AI Factory
 
+[Autonomous cloud setup](AUTONOMOUS.md) · Daily private review packages on Render and Supabase. Deployment requires separate free accounts.
+
+[Video studio and supervised delivery](STUDIO.md) — standalone 30-lesson renderer. Existing team integration remains a separate smoke test.
 **[Архитектура](docs/ARCHITECTURE.md) · [Дорожная карта](docs/ROADMAP.md) · [Статус](PROJECT_STATE.md)**
 
 Production target — one 10-minute Mandarin lesson every day for US beginners, with male voice-over, playful situations and extensive speaking practice. The weekly workflow still generates Russian demo materials only. It does not publish to YouTube.
@@ -30,4 +33,3 @@ Generated packages remain in `needs_approval`; publishing is intentionally impos
 - no mandatory paid dependency.
 
 See [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [environment audit](docs/ENVIRONMENT_AUDIT.md), and [project state](PROJECT_STATE.md).
-

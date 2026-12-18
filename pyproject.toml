@@ -11,6 +11,9 @@ dependencies = []
 
 [project.optional-dependencies]
 test = ["pytest>=8,<10"]
+studio = ["Pillow>=10", "espeakng-loader==0.2.4"]
+voice = ["kokoro>=0.9.4,<1", "misaki[zh]>=0.9.4,<1"]
+youtube = ["google-api-python-client>=2,<3", "google-auth>=2,<3"]
 
 [project.scripts]
 acl-factory = "acl_factory.cli:main"
@@ -21,4 +24,3 @@ where = ["src"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
-
