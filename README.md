@@ -1,37 +1,42 @@
-# Autonomous Chinese Learning AI Factory
+# Mandarin Minutes
 
-[Neural narration](VOICES.md) — English Michael and Mandarin Yunxi, pre-rendered for the 30-lesson course.
+Автономная фабрика десятиминутных уроков китайского языка с объяснениями на английском. Программа задаёт 30 тем. **Содержание очередного урока создают ИИ-агенты при запуске производства.** В облачном профиле `STUDIO_VOICE=directed` публикация на YouTube отключена.
 
-[Autonomous cloud setup](AUTONOMOUS.md) · Daily private review packages on Render and Supabase. Deployment requires separate free accounts.
+[Статус](PROJECT_STATE.md) · [Архитектура](docs/ARCHITECTURE.md) · [Этапы](docs/ROADMAP.md) · [Развёртывание](AUTONOMOUS.md) · [Просмотр с телефона](docs/CLOUD_PHONE_OPERATION.md)
 
-[Video studio and supervised delivery](STUDIO.md) — standalone 30-lesson renderer. Existing team integration remains a separate smoke test.
-**[Архитектура](docs/ARCHITECTURE.md) · [Дорожная карта](docs/ROADMAP.md) · [Статус](PROJECT_STATE.md)**
+## Как создаётся выпуск
 
-Production target — one 10-minute Mandarin lesson every day for US beginners, with male voice-over, playful situations and extensive speaking practice. The weekly workflow still generates Russian demo materials only. It does not publish to YouTube.
+1. Supabase Cron проверяет очередь в 10:23, 14:23 и 18:23 UTC. Render выбирает следующий номер по архиву. Максимум один новый выпуск за день по Нью-Йорку. Существующие ZIP не перезаписываются.
+2. [Агенты](src/acl_factory/agents.py) получают тему и выборку для повторения из завершённых выпусков. Автор составляет лексику, два диалога, грамматическое объяснение, примеры и практическое домашнее задание. Другая модель проверяет смысл, естественность, пиньинь и соответствие уровню.
+3. [Проверка сценария](src/acl_factory/script_qa.py) контролирует структуру и повторы. Недопустимый ответ можно переработать один раз. Если нет доступной бесплатной модели, независимой проверки или корректного сценария, номер остаётся в очереди.
+4. После одобрения готовятся звук, карточки и монтаж. Голоса английской дорожки — Orpheus и Luna, резервный вариант — Joe. Yunxi произносит китайские реплики локально. Персонажи, цвета, музыкальная тема и переходы STEP 10 сохранены.
+5. ZIP и превью остаются приватными. Внутри ZIP доступны сценарий, субтитры, обложка, отчёты о содержании, фактических голосах и качестве.
 
-Local demo mode creates scripts and sample subtitles without credentials. The separate cloud integration runs a two-turn Mandarin drill with persistent recovery.
+## Целевые показатели STEP 11
 
-The cloud-only production target is described in [cloud and phone operation](docs/CLOUD_PHONE_OPERATION.md).
+| Параметр | Условие приёмки |
+|---|---|
+| Первый китайский фрагмент | До 00:25 |
+| Словарь | 6–8 единиц к 03:10, каждая встречается в контексте |
+| Ситуации | 2 диалога по 4 реплики и ещё 2 грамматических примера |
+| Повторение | Выборка из доступных архивов через 1, 3, 7, 14 и 28 уроков |
+| Одинаковая китайская реплика | До 4 произнесений за урок |
+| Финальная проверка | 4 задания |
+| Длительность | 12 разделов, 600 секунд |
 
-[Cloud Ruflo team](docs/TEAM.md) — 21 registered roles, three model-backed agents, encrypted SQLite checkpoints, daily integration slots and a phone-readable usage report. No video rendering or publication.
+## Проверка без создания контента
 
-## Quick start
+В корне проекта с Python 3.11+ выполните команду для своей среды. Ключи не нужны. Проверяются комплектность, число слотов и контрольные суммы. ИИ, озвучка и монтаж не запускаются.
+
+```bash
+PYTHONPATH=src python -m acl_factory.script_qa
+```
 
 ```powershell
 $env:PYTHONPATH = "src"
-python -m acl_factory.cli приветствие
-python -m pytest
+python -m acl_factory.script_qa
 ```
 
-Generated packages remain in `needs_approval`; publishing is intentionally impossible until a human approves the factual, pedagogical, licensing, and platform-policy checks.
+Тесты с установленными FFmpeg и Noto CJK — `python -m pip install -e '.[test,studio,directed]'`, затем `python -m pytest -q`. Учебные данные в тестах STEP 11 заменены техническими маркерами. Не вызывайте `/daily` или `/check-lesson` для проверки конфигурации. Оба маршрута могут создать видео.
 
-## Current scope
-
-- deterministic, verified HSK1 sample provider;
-- idempotent and retryable job execution;
-- SQLite state that survives restart;
-- JSON, text script, and SRT artifacts;
-- provider boundary ready for LLM/TTS/rendering adapters;
-- no mandatory paid dependency.
-
-See [architecture](docs/ARCHITECTURE.md), [roadmap](docs/ROADMAP.md), [environment audit](docs/ENVIRONMENT_AUDIT.md), and [project state](PROJECT_STATE.md).
+[Рабочий профиль и лимиты](DIRECTED.md) · [Звуковые ресурсы](VOICES.md) · [Старая студия](STUDIO.md) · [Отдельный пилот Ruflo](docs/TEAM.md)

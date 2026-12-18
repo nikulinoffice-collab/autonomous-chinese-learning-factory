@@ -3,6 +3,7 @@
 import itertools
 import json
 import math
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -22,73 +23,20 @@ BLUE = "#315AAB"
 TONES = ["#667182", "#C32D43", "#BB5704", "#008058", "#255BBD"]
 LESSONS = course()
 STROKES = json.loads(Path(__file__).with_name("strokes.json").read_text())
-# Split at syllable boundaries, including the neutral syllables with no mark.
-WORDS = [
-    "nǐ hǎo",
-    "xiè xie",
-    "wǒ jiào",
-    "nǐ ne",
-    "qǐng",
-    "duì bu qǐ",
-    "shì",
-    "bú shì",
-    "wǒ dǒng le",
-    "wǒ bù dǒng",
-    "yī",
-    "èr",
-    "sān",
-    "sì",
-    "wǔ",
-    "liù",
-    "qī",
-    "bā",
-    "jiǔ",
-    "shí",
-    "shuǐ",
-    "chá",
-    "mǐ fàn",
-    "miàn tiáo",
-    "wǒ yào",
-    "bú yào",
-    "duō shao qián",
-    "tài guì le",
-    "mā ma",
-    "bà ba",
-    "péng you",
-    "tóng xué",
-    "jīn tiān",
-    "míng tiān",
-    "zuó tiān",
-    "xiàn zài",
-    "zǎo shang",
-    "wǎn shang",
-    "zhè lǐ",
-    "nà lǐ",
-    "zuǒ bian",
-    "yòu bian",
-    "gōng jiāo chē",
-    "dì tiě",
-    "xià yǔ",
-    "hěn lěng",
-    "hěn gāo xìng",
-    "hěn lèi",
-    "xǐ huan",
-    "bù xǐ huan",
-    "wǒ huì",
-    "wǒ bú huì",
-    "shén me",
-    "shéi",
-    "nǎ lǐ",
-    "shén me shí hou",
-    "qǐng bāng wǒ",
-    "méi guān xi",
-    "zài jiàn",
-    "míng tiān jiàn",
-]
-SYL = {
-    p.hanzi: w.split()
-    for p, w in zip([p for l in LESSONS for p in l.phrases], WORDS, strict=True)
-}
+SYL = {}
+
+
+def register(u):
+    SYL.clear()
+    SYL.update({p.hanzi: p.pinyin.split() for p in u.approved})
+    root = Path(os.environ.get("MANDARIN_ASSETS", "/opt/mandarin"))
+    for p in u.words:
+        for ch in p.hanzi:
+            if ch not in STROKES:
+                path = root / "strokes" / (ch + ".json")
+                STROKES[ch] = json.loads(path.read_text())["medians"]
+
+
 THEMES = [
     "tea",
     "party",
@@ -440,7 +388,7 @@ def poster(n, phase=1, end=False):
     label(
         d,
         (70, 490),
-        "   ·   ".join(p.hanzi for p in lesson.phrases),
+        "   ·   ".join(list(SYL)[:2]) if SYL else lesson.topic,
         60,
         GOLD,
         "lm",
@@ -555,7 +503,7 @@ def vocab(d, p, active, stroke, anim):
                 (x - spacing * 0.46, 205, x + spacing * 0.46, 494), 25, "#FFF1C8"
             )
         if stroke is None:
-            label(d, (x, 298), ch, min(134, spacing - 28), color)
+            label(d, (x, 298), ch, min(134, spacing - 14), color)
         else:
             side = min(151, spacing - 20)
             d.rectangle(
@@ -564,8 +512,8 @@ def vocab(d, p, active, stroke, anim):
                 width=2,
             )
             brush(d, ch, x, 305, side, max(0, min(1, stroke * count - j)), color)
-        label(d, (x, 415), syl, 43, color, limit=spacing - 10)
-        pts = [(x - 37 + 74 * u, 452 + v) for u, v in CURVES[t]]
+        label(d, (x, 415), syl, 43, color, limit=spacing - 6)
+        pts = [(x + min(74, spacing - 12) * (u - 0.5), 452 + v) for u, v in CURVES[t]]
         d.line(pts, "#D6DEDF", 5)
         trace_path(d, pts, anim if j == active else 1, color, 5)
         label(

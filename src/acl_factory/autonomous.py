@@ -87,8 +87,19 @@ def build(root, n):
         timeout=240,
     )
     captions = (package / "lesson.srt").read_text()
-    if captions.count("Your turn") < (20 if voice == "directed" else 28) or not all(
-        p.hanzi in captions for p in course()[n - 1].phrases
+    if voice == "directed":
+        targets = [
+            z
+            for z, _, _ in json.loads((package / "teaching.json").read_text())[
+                "introduced"
+            ]
+        ]
+    else:
+        targets = [p.hanzi for p in course()[n - 1].phrases]
+    if (
+        captions.count("Your turn") < (20 if voice == "directed" else 28)
+        or not targets
+        or not all(z in captions for z in targets)
     ):
         raise ValueError("missing exercise")
     (package / "run.json").write_text(
@@ -290,4 +301,8 @@ class Handler(BaseHTTPRequestHandler):
 if __name__ == "__main__":
     if len(os.environ["CRON_SECRET"]) < 32:
         raise SystemExit("invalid cron secret")
+    if os.getenv("STUDIO_VOICE") == "directed":
+        from .script_qa import preflight
+
+        print("STEP 11 configuration verified, slots", preflight(), flush=True)
     HTTPServer(("0.0.0.0", int(os.getenv("PORT", "8080"))), Handler).serve_forever()

@@ -26,6 +26,7 @@ PROFILES = {
 
 def load_engine():
     path = os.environ.get("PIPER_MODEL", "/opt/joe/en_US-joe-medium.onnx")
+    ort.disable_telemetry_events()
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 1
     opts.inter_op_num_threads = 1

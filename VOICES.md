@@ -1,3 +1,7 @@
+## Active directed profile
+
+See [DIRECTED.md](DIRECTED.md) for production. The image installs the quantized Kokoro ONNX model, tokenizer, Yunxi voice and Hanzi Writer resources with pinned hashes. Mandarin clips are synthesized in a temporary directory after script approval. Orpheus and Luna are the preferred English voices. The older recorded profile below uses separate assets.
+
 # Neural narration
 
 The recorded profile uses Kokoro-82M v1.0, am_michael for American English and zm_yunxi for Mandarin. Clips are generated speech. No real person is being impersonated. Source weights and voice data come from [onnx-community](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231). See [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M) for upstream credits.

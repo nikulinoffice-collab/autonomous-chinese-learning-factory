@@ -5,12 +5,12 @@ import pytest
 
 from acl_factory import aura
 from acl_factory.directed import key
-from acl_factory.lesson_v2 import Line, lesson_script, local_copy
+from acl_factory.lesson_v2 import Line, lesson_script
 
 
-def test_course_roles():
+def test_course_roles(markers):
     for n in range(1, 31):
-        blocks = lesson_script(n, local_copy(n))
+        blocks = lesson_script(n, markers)
         assert blocks[0][0].speaker == "orpheus"
         assert all(x.speaker == "luna" for x in blocks[7] if x.style == "question")
         assert (

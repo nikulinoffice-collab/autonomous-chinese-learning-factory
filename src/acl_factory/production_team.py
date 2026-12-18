@@ -4,43 +4,47 @@ import json
 from hashlib import sha256
 from pathlib import Path
 
+from .agents import OFFSETS, ROUTES
 from .directed import render_directed
-from .lesson_v2 import ENDS, ROUTES, TITLES, course, local_copy, write_copy
+from .lesson_v2 import ENDS, TITLES, course, write_copy
 from .roles import ORDER
 
 
 def produce(out: Path, n: int, day: str):
     state = {}
+    u, source, trace = write_copy(n, day)
     lessons = course()
     lesson = lessons[n - 1]
     if not 1 <= n <= len(lessons):
         raise ValueError("course range")
     state["director"] = {"day": day, "lesson": lesson.lesson_id, "duration": ENDS[-1]}
     state["manager"] = {
-        "previous": [lessons[i - 1].lesson_id for i in lesson.review],
+        "previous": [
+            lessons[i - 1].lesson_id for i in (n - d for d in OFFSETS if n > d)
+        ],
         "next": lessons[n].topic if n < len(lessons) else None,
     }
     state["resources"] = {"allow": list(ROUTES), "max_calls": 4}
-    state["recovery"] = {"fallback": local_copy(n), "max_attempts": 2}
-    state["research"] = {p.hanzi: [p.pinyin, p.gloss] for p in lesson.phrases}
-    if len(state["research"]) != 2 or not all(
+    state["recovery"] = {"fallback": "defer", "max_attempts": 2}
+    state["research"] = {p.hanzi: [p.pinyin, p.gloss] for p in u.words}
+    if not 6 <= len(state["research"]) <= 8 or not all(
         all(x) for x in state["research"].values()
     ):
         raise ValueError("source")
     state["strategy"] = {"topic": lesson.topic, "sections": TITLES}
     state["teacher"] = {
-        "targets": [p.gloss for p in lesson.phrases],
-        "prior": lesson.review,
+        "targets": [p.gloss for p in u.words],
+        "prior": [p.hanzi for p in u.review],
     }
     state["pedagogy"] = {"min_turns": 20, "listening": "hide until response"}
-    copy, source, trace = write_copy(n, day)
+
     trace = list(trace)
     print("script", n, "source", source, "decisions", trace, flush=True)
-    source = render_directed(out, n, copy, source, trace)
+    source = render_directed(out, n, u, source, trace)
     print("lesson", n, "source", source, "decisions", trace, flush=True)
     state["writer"] = {
         "source": source,
-        "story": copy if source != "local" else state["recovery"]["fallback"],
+        "story": u.scene,
     }
     script = json.loads((out / "script.json").read_text())
     info = json.loads((out / "review.json").read_text())
@@ -58,7 +62,7 @@ def produce(out: Path, n: int, day: str):
     state["facts"] = sorted(
         {x["spoken"] for x in script if x["direction"] in ("model", "slow")}
     )
-    allowed = {p.hanzi for i in (n, *lesson.review) for p in lessons[i - 1].phrases}
+    allowed = {p.hanzi for p in u.approved}
     if not set(state["research"]) <= set(state["facts"]) <= allowed:
         raise ValueError("unreviewed phrase")
     state["voice"] = {

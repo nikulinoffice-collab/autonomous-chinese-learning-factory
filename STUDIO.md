@@ -1,3 +1,7 @@
+## Active directed profile
+
+See [DIRECTED.md](DIRECTED.md) for production. The image installs the quantized Kokoro ONNX model, tokenizer, Yunxi voice and Hanzi Writer resources with pinned hashes. Mandarin clips are synthesized in a temporary directory after script approval. Orpheus and Luna are the preferred English voices. The older recorded profile below uses separate assets.
+
 # Supervised Mandarin studio
 
 Run on a private Linux host with Python 3.11 or 3.12, FFmpeg (libx264, AAC), ffprobe and fonts-noto-cjk. No credentials are needed for a synthetic draft.

@@ -8,8 +8,9 @@ from pathlib import Path
 
 from . import aura
 from .audio_qc import contour_error, inspect_clip, mastering, verify
-from .lesson_v2 import CHANNEL, ENDS, TITLES, Line, course, lesson_script, local_copy
-from .studio import RATE, recorded_voice
+from .lesson_v2 import CHANNEL, ENDS, TITLES, course, lesson_script
+from .script_qa import evidence
+from .studio import RATE
 
 UNIT = RATE // 10
 
@@ -22,7 +23,9 @@ def key(line):
 
 
 def prepare(root, n, blocks, *, cloud=True):
-    speak = recorded_voice(n)
+    from .yunxi import prepare_audio
+
+    speak = prepare_audio(root, blocks)
     inputs = {}
     for line in [v for block in blocks for v in block]:
         path = root / key(line)
@@ -91,17 +94,6 @@ def fit(blocks, n, root):
             )
         if remaining() < 0:
             raise ValueError(f"section overflow {i} {remaining()}")
-        # Use time left after actual synthesis for additional retrieval or shadowing.
-        if i in (2, 3, 4, 5, 7, 8, 9, 10):
-            count = 0
-            while remaining() >= 45:
-                p = course()[n - 1].phrases[(count + i) % 2]
-                line = Line(p.hanzi, "slow" if count % 2 else "model", 4, p)
-                dur = ((root / key(line)).stat().st_size // 2 + UNIT - 1) // UNIT
-                if dur + 45 > remaining():
-                    break
-                slots.append([line, dur, 45])
-                count += 1
         # Retain a spoken voice even for brief intros/outros on faster TTS engines.
         ordinary_cap = 30
         if i in (0, 1, 11) and remaining() > sum(30 - x[2] for x in slots):
@@ -215,17 +207,15 @@ def render_directed(out, n, copy, source, trace):
                             (root / key(line)).unlink(missing_ok=True)
                 cloud = prepare(root, n, blocks, cloud=False)
         if not cloud:
-            try:
-                events = fit(blocks, n, root)
-            except ValueError:
-                if source == "local":
-                    raise
-                source = "local"
-                trace.append("timing_rejected")
-                blocks = lesson_script(n, local_copy(n))
-                prepare(root, n, blocks, cloud=False)
-                events = fit(blocks, n, root)
+            events = fit(blocks, n, root)
+        report = evidence(n, events, copy)
+        from .art import register
+
+        register(copy)
         out.mkdir()
+        (out / "teaching.json").write_text(
+            json.dumps(report, ensure_ascii=False, indent=2)
+        )
         encode(root, out, n, events, cloud)
         verify(out, root, events, key, stamp)
     turns = sum(e - t >= 40 for s, t, e, i, l in events)
