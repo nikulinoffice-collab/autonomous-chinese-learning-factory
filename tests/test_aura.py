@@ -12,7 +12,8 @@ def test_course_roles(markers):
     for n in range(1, 31):
         blocks = lesson_script(n, markers)
         assert blocks[0][0].speaker == "orpheus"
-        assert all(x.speaker == "luna" for x in blocks[7] if x.style == "question")
+        questions = [x for x in blocks[8] if x.style == "question"]
+        assert questions and all(x.speaker == "luna" for x in questions)
         assert (
             sum(
                 len(t)

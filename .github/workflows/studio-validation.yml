@@ -1,10 +1,5 @@
 name: Seven-day studio acceptance
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/studio-validation.yml']
-  schedule:
-    - cron: '41 11 19-25 12 *'
   workflow_dispatch:
 permissions:
   contents: read

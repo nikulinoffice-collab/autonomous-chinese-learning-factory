@@ -78,7 +78,14 @@ def accounts(monkeypatch):
 
 
 def answer(model, text):
-    return 200, {"model": model, "choices": [{"message": {"content": text}}]}, {}
+    return (
+        200,
+        {
+            "model": model,
+            "choices": [{"finish_reason": "stop", "message": {"content": text}}],
+        },
+        {},
+    )
 
 
 @pytest.fixture

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "autonomous-chinese-learning-factory"
-version = "0.11.0"
+version = "0.12.0"
 description = "Free-first, provider-driven pipeline for Chinese-learning video production"
 requires-python = ">=3.11"
 dependencies = []
@@ -28,4 +28,4 @@ pythonpath = ["src"]
 testpaths = ["tests"]
 
 [tool.setuptools.package-data]
-acl_factory = ["voicepack/*.json", "voicepack/*.opus", "strokes.json", "standard.json", "ARPHICPL.TXT"]
+acl_factory = ["monitor.html","voicepack/*.json", "voicepack/*.opus", "strokes.json", "standard.json", "ARPHICPL.TXT"]

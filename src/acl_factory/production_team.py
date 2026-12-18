@@ -12,7 +12,11 @@ from .roles import ORDER
 
 def produce(out: Path, n: int, day: str):
     state = {}
-    u, source, trace = write_copy(n, day)
+    from .memory import approved
+    from .recovery import current
+
+    job = current.get()
+    u, source, trace = approved(job) if job else write_copy(n, day)
     lessons = course()
     lesson = lessons[n - 1]
     if not 1 <= n <= len(lessons):

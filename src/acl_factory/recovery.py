@@ -1,0 +1,224 @@
+"""One private course, one fenced writer. Nothing here invokes an AI service."""
+
+import base64
+import io
+import json
+import tempfile
+import zipfile
+from contextvars import ContextVar
+from hashlib import sha256
+from pathlib import Path
+from .studio import course
+
+current = ContextVar("production", default=None)
+BASE = {"lesson.mp4", "lesson.srt", "cover.png", "review.json", "run.json"}
+FILES = BASE | {
+    "motion.json",
+    "ARPHICPL.TXT",
+    "teaching.json",
+    "audio-qa.json",
+    "roles.json",
+    "script.json",
+}
+CHUNK = 1000000
+
+
+def digest(data):
+    return sha256(data).hexdigest()
+
+
+def validate(blob, n, legacy=False):
+    if not 0 < len(blob) <= 16000000:
+        raise ValueError("archive size")
+    with zipfile.ZipFile(io.BytesIO(blob)) as z:
+        names = z.namelist()
+        if (
+            len(names) != len(set(names))
+            or set(names) != (BASE if legacy else FILES)
+            or sum(i.file_size for i in z.infolist()) > 18000000
+            or any(i.file_size <= 0 for i in z.infolist())
+            or z.testzip()
+        ):
+            raise ValueError("package members")
+        run = json.loads(z.read("run.json"))
+        meta = json.loads(z.read("review.json"))
+        lesson = course()[n - 1]
+        if (
+            run["number"] != n
+            or run["publication"] is not False
+            or meta["lesson"] != lesson.lesson_id
+            or meta["sha256"] != digest(z.read("lesson.mp4"))
+            or meta["status"] != "needs_approval"
+        ):
+            raise ValueError("package identity")
+        if legacy:
+            from .agents import reading
+
+            if n != 1 or meta["voice"] == "directed":
+                raise ValueError("legacy")
+            return {
+                "introduced": [
+                    [
+                        p.hanzi,
+                        " ".join(p.pinyin.split())
+                        if len(p.pinyin.split()) == len(p.hanzi)
+                        else reading(p.hanzi),
+                        p.gloss,
+                    ]
+                    for p in lesson.phrases
+                ],
+                "active": [],
+                "review": [],
+            }
+        t = json.loads(z.read("teaching.json"))
+        if (
+            run.get("format") != 12
+            or meta["speakers"] != ["orpheus", "luna", "zm_yunxi"]
+            or t["lesson"] != n
+            or t["topic"] != lesson.topic
+            or t["seconds"] != 600
+            or not 6 <= len(t["introduced"]) <= 8
+            or len({x[0] for x in t["introduced"]}) != len(t["introduced"])
+        ):
+            raise ValueError("teaching identity")
+        return {k: t[k] for k in ("introduced", "review", "active", "contextual")}
+
+
+def request(store, op, **kw):
+    return json.loads(
+        store.request("POST", "job", json.dumps(dict(op=op, **kw)).encode())
+    )
+
+
+class Job:
+    def __init__(self, store, state):
+        self.store = store
+        self.state = state
+        self.history = state["history"]
+        self.n = len(self.history) + 1
+        self.stage = "reconcile"
+        self.keys = set(state["keys"])
+
+    def call(self, op, **kw):
+        return request(self.store, op, token=self.state["token"], **kw)
+
+    def mark(self, stage):
+        self.stage = stage
+        self.call("stage", value=stage)
+
+    def save(self, key, data):
+        self.call("part", key=key, data=digest(data) + base64.b64encode(data).decode())
+        self.keys.add(key)
+
+    def load(self, key):
+        if key not in self.keys:
+            return None
+        raw = self.call("get", key=key)["data"]
+        data = base64.b64decode(raw[64:], validate=True)
+        if digest(data) != raw[:64]:
+            raise ValueError("checkpoint checksum")
+        return data
+
+    def read(self, n):
+        return self.store.request("GET", f"authenticated/mandarin-private/{n:02}.zip")
+
+    def preview(self, n, expected):
+        try:
+            blob = self.read(n)
+            if digest(blob) != expected:
+                raise ValueError("preview source")
+            with (
+                tempfile.TemporaryDirectory() as path,
+                zipfile.ZipFile(io.BytesIO(blob)) as z,
+            ):
+                z.extract("lesson.mp4", Path(path) / "lesson")
+                self.store.preview(Path(path), n, "daily")
+            self.call("preview", number=n)
+        except Exception as exc:
+            print("preview queued", n, type(exc).__name__, flush=True)
+
+    def run(self, make):
+        items = self.store.history()
+        n = self.n
+        if not len(self.history) <= len(items) <= min(30, n):
+            raise ValueError("missing or extra archive")
+        for i, (name, day) in enumerate(items, 1):
+            if name != f"{i:02}.zip" or (
+                i < n and self.history[i - 1]["day"] != str(day)
+            ):
+                raise ValueError("archive sequence")
+        for i in self.state["previews"]:
+            self.preview(i, self.history[i - 1]["sha"])
+        pending = self.state["pending"]
+        if len(items) == n:
+            data = self.read(n)
+            if not pending and n != 1:
+                raise ValueError("unregistered archive")
+        else:
+            if n > 30 or (items and str(items[-1][1]) >= self.state["day"]):
+                return "idle"
+            if make is None:
+                return "idle"
+            if pending:
+                data = b"".join(
+                    self.load(k) for k in sorted(self.keys) if k.startswith("zip-")
+                )
+                if digest(data) != pending:
+                    raise ValueError("staged ZIP")
+            else:
+                self.mark("script")
+                with tempfile.TemporaryDirectory() as root:
+                    data = make(Path(root), n)
+                validate(data, n)
+                self.mark("staging")
+                for i in range(0, len(data), CHUNK):
+                    self.save(f"zip-{i // CHUNK:02}", data[i : i + CHUNK])
+                pending = digest(data)
+                self.call("pending", sha=pending)
+            self.stage = "upload"
+            self.store.lease = self.state["token"]
+            self.store.put(f"{n:02}.zip", data)
+        if pending and digest(data) != pending:
+            raise ValueError("readback")
+        record = validate(data, n, legacy=not pending)
+        self.call("verify", number=n, sha=digest(data), record=record)
+        if pending:
+            self.preview(n, pending)
+        return f"verified {n}"
+
+
+def bootstrap(store):
+    state = request(store, "claim")
+    if state.get("busy"):
+        return "busy"
+    job = Job(store, state)
+    try:
+        if job.n == 1 and not state["pending"] and store.history():
+            return job.run(None)
+        return "ready"
+    except Exception as exc:
+        job.mark("failed/bootstrap/" + type(exc).__name__)
+        raise
+    finally:
+        job.call("release")
+
+
+def process(store, make):
+    # Bootstrap the single pinned legacy package before scheduling today's work.
+    for _ in range(2):
+        state = request(store, "claim")
+        if state.get("busy"):
+            return "busy"
+        job = Job(store, state)
+        token = current.set(job)
+        try:
+            result = job.run(make)
+        except Exception as exc:
+            job.mark("failed/" + job.stage + "/" + type(exc).__name__)
+            raise
+        finally:
+            current.reset(token)
+            job.call("release")
+        if result != "verified 1" or job.stage != "reconcile":
+            return result
+    return result

@@ -1,0 +1,99 @@
+"""Rebuild exposure counts from verified evidence. No prospective content."""
+
+import json
+from hashlib import sha256
+from pathlib import Path
+from .agents import OFFSETS, parse, generate, writer_prompt
+from .curriculum import Phrase
+from .gateway import Budget
+from .lesson_budget import lesson_ledger
+
+
+def index(history):
+    result = {}
+    for i, item in enumerate(history, 1):
+        row = item["record"]
+        for z, py, g in row["introduced"]:
+            result.setdefault(
+                z, dict(phrase=Phrase(z, py, g), first=i, active=[], seen=[])
+            )
+        for z in set(row["review"] + row.get("contextual", [])):
+            if z in result:
+                result[z]["seen"].append(i)
+        for z in row["active"]:
+            if z in result:
+                result[z]["active"].append(i)
+    return result
+
+
+def select(n, mem):
+    def rank(r):
+        due = r["first"] + OFFSETS[min(len(r["active"]), len(OFFSETS) - 1)]
+        return (due > n, len(r["active"]), len(r["seen"]), due, r["phrase"].hanzi)
+
+    ranked = sorted(mem.values(), key=rank)
+    # Reserve one active slot for a recent item and one for a longer interval.
+    picks = []
+    for group in (
+        [r for r in ranked if r["first"] == n - 1],
+        [r for r in ranked if r["active"] and not rank(r)[0]],
+        ranked,
+    ):
+        for r in group:
+            if r not in picks:
+                picks.append(r)
+            if group is not ranked or len(picks) >= 5:
+                break
+    if len(picks) == 5:
+        picks.insert(2, picks.pop())
+    return tuple(r["phrase"] for r in picks)
+
+
+def payload(u):
+    def rows(values):
+        return [[p.hanzi, p.gloss] for p in values]
+
+    return dict(
+        words=rows(u.words),
+        dialogs=rows(u.sentences[:8]),
+        examples=rows(u.examples),
+        grammar=u.rule,
+        scene=u.scene,
+        homework=u.task,
+    )
+
+
+def approved(job):
+    n = job.n
+    mem = index(job.history)
+    review = select(n, mem)
+    # Pin approvals to validated inputs, policy and the media standard.
+    root = Path(__file__).parent
+    version = sha256(
+        json.dumps(
+            [n, writer_prompt(n, review), [x["sha"] for x in job.history]]
+        ).encode()
+        + b"".join(
+            (root / file).read_bytes()
+            for file in (
+                "agents.py",
+                "lesson_v2.py",
+                "standard.json",
+                "script_qa.py",
+                "memory.py",
+            )
+        )
+    ).hexdigest()
+    d = job.state["draft"]
+    if d:
+        if d["version"] != version or not d["trace"][-1].startswith("reviewed by "):
+            raise ValueError("stale approval")
+        return parse(json.dumps(d["body"]), review), d["source"], d["trace"]
+    api = Budget(ledger=lesson_ledger())
+    api.history = mem
+    u, source, trace = generate(n, api, review)
+    job.call(
+        "approve",
+        value=dict(version=version, body=payload(u), source=source, trace=trace),
+    )
+    return u, source, trace

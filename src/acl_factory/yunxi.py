@@ -61,25 +61,10 @@ def tokens(py, vocab):
     from misaki.transcription import pinyin_to_ipa
     from pypinyin.contrib.tone_convert import to_normal
 
+    from .tones import pronounced
+
     syllables = py.split()
-    tones = [
-        next(
-            (
-                i
-                for i, marks in enumerate(("āēīōūǖ", "áéíóúǘ", "ǎěǐǒǔǚ", "àèìòùǜ"), 1)
-                if set(s) & set(marks)
-            ),
-            5,
-        )
-        for s in syllables
-    ]
-    for i in range(len(tones) - 1):
-        if tones[i] == tones[i + 1] == 3:
-            tones[i] = 2
-        if syllables[i] == "bù" and tones[i + 1] == 4:
-            tones[i] = 2
-        if syllables[i] == "yī" and tones[i + 1] != 5:
-            tones[i] = 2 if tones[i + 1] == 4 else 4
+    tones = pronounced(py)
     ipa = "".join(
         "".join(pinyin_to_ipa(to_normal(s) + str(t))[0])
         for s, t in zip(syllables, tones, strict=True)

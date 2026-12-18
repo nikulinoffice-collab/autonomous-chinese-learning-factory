@@ -78,19 +78,36 @@ def decode(data):
 
 
 def synthesize(lines):
+    from .recovery import current, digest
+
+    job = current.get()
+
+    def cache(v, t):
+        return "pcm-" + digest(("aura2/" + v + "/" + t).encode())
+
     account, token = credentials()
     unique = list(dict.fromkeys(lines))
     if not unique or any(
         v not in SPEAKERS or not t.strip() or len(t) > 300 for v, t in unique
     ):
         raise Denied("input")
+    clips = {}
+    if job:
+        for v, t in unique:
+            saved = job.load(cache(v, t))
+            if saved is not None:
+                inspect_clip(saved)
+                clips[v, t] = saved
+        unique = [key for key in unique if key not in clips]
+        if not unique:
+            return clips
     units = sum(len(t) for _, t in unique)
     if units > LIMIT:
         raise Denied("budget")
     ledger = RemoteLedger()
     ledger.reserve("aura", units)
-    deadline = time.monotonic() + 240
-    clips = {}
+    deadline = time.monotonic() + 600
+
     conn = http.client.HTTPSConnection(HOST, timeout=20)
     status = 503
     headers = {}
@@ -121,6 +138,8 @@ def synthesize(lines):
             if len(data) > 1500000:
                 raise Denied("oversize")
             clips[voice, text] = decode(data)
+            if job:
+                job.save(cache(voice, text), clips[voice, text])
         status = 200
         print("Aura verified", len(clips), "clips", units, "characters", flush=True)
         return clips

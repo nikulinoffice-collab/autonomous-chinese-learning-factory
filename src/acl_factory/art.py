@@ -11,6 +11,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .lesson_v2 import TITLES
 from .studio import course
+from .tones import tone
 
 INK = "#18294A"
 PAPER = "#FFF6E5"
@@ -69,17 +70,6 @@ THEMES = [
     "hotel",
     "tea",
 ]
-
-
-def tone(s):
-    return next(
-        (
-            i
-            for i, marks in enumerate(("", "āēīōū", "áéíóú", "ǎěǐǒǔ", "àèìòù"))
-            if set(marks) & set(s)
-        ),
-        0,
-    )
 
 
 @lru_cache(60)

@@ -21,8 +21,7 @@ select cron.schedule('mandarin-daily','23 10,14,18 * * *',$job$
     headers := jsonb_build_object('Authorization','Bearer '||
       (select decrypted_secret from vault.decrypted_secrets where name='mandarin_secret')),
     body := '{}'::jsonb, timeout_milliseconds := 120000)
-  where (select count(*) from storage.objects where bucket_id='mandarin-private') < 30
-    and not exists (select from storage.objects where bucket_id='mandarin-private'
-        and (created_at at time zone 'America/New_York')::date >=
-            (now() at time zone 'America/New_York')::date);
+  where exists(select from lesson_private.factory where cardinality(previews)>0
+    or pending is not null or (jsonb_array_length(history)<30 and
+      coalesce((history->-1->>'day')::date,date '1970-01-01') < (now() at time zone 'America/New_York')::date));
 $job$);

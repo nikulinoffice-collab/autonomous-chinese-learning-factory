@@ -44,7 +44,8 @@ def write_copy(n, day):
 
 
 def tone(p):
-    marks = ("āēīōūǖ", "áéíóúǘ", "ǎěǐǒǔǚ", "àèìòùǜ")
+    from .tones import MARKS as marks, pronounced
+
     tones = [i for c in p.pinyin for i, m in enumerate(marks) if c in m]
     if (
         len(p.pinyin.split()) == 2
@@ -56,6 +57,12 @@ def tone(p):
         return "Keep the last syllable light and short."
     if p.pinyin.startswith(("bú ", "bù ")) and tones[1:2] == [3]:
         return "The first syllable rises before a falling tone."
+    if p.pinyin.startswith("yī ") and pronounced(p.pinyin)[0] in (2, 4):
+        return (
+            "Let the first syllable rise."
+            if pronounced(p.pinyin)[0] == 2
+            else "Drop the pitch on the first syllable."
+        )
     if tones[:2] == [2, 2]:
         return "Two third tones meet here. Let the first rise and keep the second low."
     if not tones or not any(c in m for m in marks for c in p.pinyin.split()[0]):
@@ -124,8 +131,8 @@ def lesson_script(n, u):
         extra("Which words did you recognize?"),
     ]
     if u.review:
-        blocks[2] = [Line(f"{copy['warmup']} Back to lesson {n - 1}.")]
-        for j, p in enumerate(u.review):
+        blocks[2] = [Line(copy["warmup"] + " Recall earlier lessons.")]
+        for j, p in enumerate(u.review[:3]):
             blocks[2].extend(
                 ask("Translate. " + p.gloss, p)
                 if j < 2
@@ -147,7 +154,11 @@ def lesson_script(n, u):
     previous_tip = None
     for j, p in enumerate(u.words):
         blocks[3] += [
-            Line(p.gloss.capitalize() + ".", "answer", speaker="luna"),
+            Line(
+                p.gloss[0].upper() + p.gloss[1:].rstrip(".!?") + ".",
+                "answer",
+                speaker="luna",
+            ),
             say(p, 4.5, slow=True),
         ]
         if j < 4 and p.hanzi not in {x.hanzi for x in u.sentences}:
@@ -193,7 +204,11 @@ def lesson_script(n, u):
     for p in samples[:3]:
         blocks[6] += [
             say(p, 5, hidden=True),
-            Line(p.gloss.capitalize() + ".", "answer", speaker="luna"),
+            Line(
+                p.gloss[0].upper() + p.gloss[1:].rstrip(".!?") + ".",
+                "answer",
+                speaker="luna",
+            ),
             say(p),
         ]
     blocks[6].append(Line("Now listen for two complete sentences."))
@@ -216,7 +231,7 @@ def lesson_script(n, u):
             )
     used = Counter(x.text for block in blocks for x in block if x.phrase)
     pool = [p for p in responses + context + list(u.words) if used[p.hanzi] < 4]
-    picks = list({p.hanzi: p for p in pool}.values())
+    picks = list(u.review[3:5]) + list({p.hanzi: p for p in pool}.values())
     blocks[9] = [
         Line("Four answers, no hints.", "coach"),
         *ask(copy["quiz_a"], u.examples[0]),

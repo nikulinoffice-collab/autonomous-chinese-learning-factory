@@ -141,19 +141,50 @@ class Budget:
             body["reasoning_effort"] = "low"
         if name == "zai":
             body["thinking"] = {"type": "disabled"}
-            if getattr(self, "lesson_mode", False) and prompt.startswith(
-                "Write the narrative"
+            if (
+                getattr(self, "lesson_mode", False)
+                and getattr(self, "role", "") == "writer"
             ):
                 body["response_format"] = {"type": "json_object"}
         if name == "openrouter":
             if getattr(self, "lesson_mode", False):
                 body["reasoning"] = {"enabled": False}
-                if prompt.startswith("Write the narrative"):
+                if getattr(self, "role", "") == "writer":
                     body["response_format"] = {"type": "json_object"}
             body["provider"] = {"max_price": {"prompt": 0, "completion": 0}}
         start = time.monotonic()
         try:
-            status, data, *headers = self.transport(host, path, token, body)
+            from .recovery import current
+
+            job = current.get()
+            status, data = 0, {}
+            try:
+                status, data, *headers = self.transport(host, path, token, body)
+            finally:
+                if job:
+                    usage = data.get("usage") if isinstance(data, dict) else None
+                    job.call(
+                        "usage",
+                        value=dict(
+                            role=self.role,
+                            route=route,
+                            status=status,
+                            reserve=reserve,
+                            tokens={
+                                k: v
+                                for k, v in (
+                                    usage if isinstance(usage, dict) else {}
+                                ).items()
+                                if k
+                                in (
+                                    "prompt_tokens",
+                                    "completion_tokens",
+                                    "total_tokens",
+                                )
+                                and type(v) == int
+                            },
+                        ),
+                    )
             if self.ledger is not None:
                 self.ledger.observe(name, status, headers[0] if headers else {})
             print(
@@ -174,6 +205,11 @@ class Budget:
                 r"[a-zA-Z0-9@_:./-]{1,120}", actual
             ):
                 raise Denied("model")
+            if getattr(self, "lesson_mode", False) and (
+                not data.get("model")
+                or data["choices"][0].get("finish_reason") != "stop"
+            ):
+                raise Denied("incomplete")
             self.models[route] = actual
             answer = data["choices"][0]["message"]["content"]
             if not isinstance(answer, str) or not answer.strip() or len(answer) > 5000:

@@ -90,6 +90,16 @@ def evidence(n, events, u):
     )
     result["spoken_counts"] = dict(Counter(x.text for *_, x in events if x.phrase))
     result["introduced"] = [[p.hanzi, p.pinyin, p.gloss] for p in u.words]
+    result["active"] = [p.hanzi for p in u.review[:2] + u.review[3:5]]
+    from .recovery import current
+    from .memory import index
+
+    job = current.get()
+    result["contextual"] = (
+        [z for z in index(job.history) if any(z in p.hanzi for p in u.sentences)]
+        if job
+        else []
+    )
     result["usage"] = {}
     for p in u.words + u.review:
         uses = [

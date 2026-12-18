@@ -14,7 +14,8 @@ Deno.serve(async (req: Request) => {
   const list = path === "list/" + bucket && req.method === "POST";
   const get = path.startsWith("authenticated/") && route.test(path.slice(14)) && req.method === "GET";
   const write = route.test(path) && req.method === "POST";
-  if (!list && !get && !write) return new Response(null, {status: 404});
+  const job = path === "job" && req.method === "POST";
+  if (!list && !get && !write && !job) return new Response(null, {status: 404});
   const length = Number(req.headers.get("content-length"));
   if (write && !(length > 0 && length <= 16000000)) return new Response(null, {status: 413});
 
@@ -24,9 +25,34 @@ Deno.serve(async (req: Request) => {
   const headers = new Headers({"apikey":key, "x-upsert":"false",
       "content-type":list ? "application/json" : "application/zip"});
   if (key.startsWith("eyJ")) headers.set("Authorization", "Bearer " + key);
+  const rpc = async (p: unknown) => {
+    const h = new Headers(headers);
+    h.set("content-type", "application/json");
+    return fetch(Deno.env.get("SUPABASE_URL") + "/rest/v1/rpc/mm12", {
+      method:"POST", headers:h, redirect:"error", body:JSON.stringify({p})
+    });
+  };
+  if (job) {
+    if (!(length > 0 && length < 1600000)) return new Response(null,{status:413});
+    const p = await req.json();
+    if (p?.op === "authorize") return new Response(null,{status:403});
+    const r = await rpc(p);
+    return new Response(r.ok ? r.body : null,{status:r.ok ? 200 : 409,
+      headers:{"content-type":"application/json","cache-control":"no-store"}});
+  }
+  let bytes;
+  if (write) {
+    const token = req.headers.get("x-lease");
+    if (!token) return new Response(null,{status:403});
+    bytes = await req.arrayBuffer();
+    const hash = await crypto.subtle.digest("SHA-256",bytes);
+    const sha = Array.from(new Uint8Array(hash), b=>b.toString(16).padStart(2,"0")).join("");
+    const check = await rpc({op:"authorize",token,sha,number:Number(path.slice(-6,-4))});
+    if (!check.ok || (await check.json()).ok !== true) return new Response(null,{status:409});
+  }
   const response = await fetch(Deno.env.get("SUPABASE_URL") + "/storage/v1/object/" + path, {
     method:req.method, headers, redirect:"error",
-    body:list ? JSON.stringify({prefix:"",limit:100}) : write ? await req.arrayBuffer() : undefined
+    body:list ? JSON.stringify({prefix:"",limit:100}) : write ? bytes : undefined
   });
   return new Response(response.ok ? response.body : null, {status:response.status,
     headers:{"content-type":get ? "application/zip" : "application/json","cache-control":"no-store"}});

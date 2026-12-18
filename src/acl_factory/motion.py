@@ -188,7 +188,11 @@ def shots(root, n, events, key, cloud, lean):
             begin = ENDS[i - 1] if i else 0
             frac = (k / FPS - begin) / (ENDS[i] - begin)
             stroke = (
-                min(1, (k - start + 1) / max(1, (finish - start) * 0.87))
+                min(
+                    1,
+                    (k - start + 1)
+                    / max(1, ((stop if practice else finish) - start) * 0.82),
+                )
                 if ink
                 else None
             )

@@ -1,7 +1,6 @@
 import hashlib
 import json
 import subprocess
-import sys
 import tempfile
 import wave
 from pathlib import Path
@@ -25,7 +24,34 @@ def key(line):
 def prepare(root, n, blocks, *, cloud=True):
     from .yunxi import prepare_audio
 
+    from .recovery import current, digest
+    from .yunxi import path_for
+
+    if not cloud:
+        raise ValueError("voice profile")
+    job = current.get()
+    chinese = {
+        line.text: line.phrase.pinyin
+        for block in blocks
+        for line in block
+        if line.phrase
+    }
+    missing = {}
+    if job:
+        job.mark("yunxi")
+        for text, py in chinese.items():
+            cache = "pcm-" + digest(("yunxi/" + text + "/" + py).encode())
+            saved = job.load(cache)
+            if saved is None:
+                missing[text] = cache
+            else:
+                inspect_clip(saved)
+                path_for(root, text).write_bytes(saved)
     speak = prepare_audio(root, blocks)
+    for text, cache in missing.items():
+        data = path_for(root, text).read_bytes()
+        inspect_clip(data)
+        job.save(cache, data)
     inputs = {}
     for line in [v for block in blocks for v in block]:
         path = root / key(line)
@@ -42,27 +68,25 @@ def prepare(root, n, blocks, *, cloud=True):
             path.write_bytes(data)
         else:
             inputs[path.name] = line
-    if inputs and cloud:
-        try:
-            clips = aura.synthesize([(v.speaker, v.text) for v in inputs.values()])
-            for filename, v in inputs.items():
-                (root / filename).write_bytes(clips[v.speaker, v.text])
-            return True
-        except aura.FAILURES as exc:
-            print(
-                "Aura offline",
-                str(exc) if isinstance(exc, aura.Denied) else type(exc).__name__,
-                flush=True,
-            )
-    inputs = {k: (v.text, v.style) for k, v in inputs.items()}
-    if inputs:
-        (root / "input.json").write_text(json.dumps(inputs))
-        subprocess.run(
-            [sys.executable, "-m", "acl_factory.voice_v2", str(root)],
-            check=True,
-            timeout=650,
+    if job:
+        job.mark("aura")
+    clips = aura.synthesize([(v.speaker, v.text) for v in inputs.values()])
+    for filename, v in inputs.items():
+        (root / filename).write_bytes(clips[v.speaker, v.text])
+    return True
+
+
+def estimate(blocks):
+    # Reject impossible schedules before reserving TTS. Exact PCM durations govern fit.
+    for i, block in enumerate(blocks):
+        floor = sum(
+            (max(0.35, len(x.text) * 0.20) if x.phrase else len(x.text.split()) / 4.0)
+            + (4 if x.gap >= 4 else 0.6)
+            for x in block
+            if not x.optional
         )
-    return False
+        if floor > ENDS[i] - (ENDS[i - 1] if i else 0):
+            raise ValueError(f"timing estimate {i}")
 
 
 def fit(blocks, n, root):
@@ -118,7 +142,9 @@ def stamp(t):
     return f"00:{t // 600:02}:{t // 10 % 60:02},{t % 10}00"
 
 
-def encode(root, out, n, events, cloud=False):
+def encode(root, out, n, events, cloud=True):
+    if not cloud:
+        raise ValueError("voice profile")
     from . import motion
 
     subs = []
@@ -158,11 +184,7 @@ def encode(root, out, n, events, cloud=False):
                     "pause": (end - t) / 10,
                     "direction": line.style,
                     "spoken": line.text,
-                    "speaker": "zm_yunxi"
-                    if line.phrase
-                    else line.speaker
-                    if cloud
-                    else "en_US-joe-medium",
+                    "speaker": "zm_yunxi" if line.phrase else line.speaker,
                     "hidden": line.hidden,
                 }
             )
@@ -195,23 +217,20 @@ def render_directed(out, n, copy, source, trace):
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         blocks = lesson_script(n, copy)
-        cloud = prepare(root, n, blocks)
-        if cloud:
-            try:
-                events = fit(blocks, n, root)
-            except ValueError:
-                trace.append("aura_timing_fallback")
-                for block in blocks:
-                    for line in block:
-                        if not line.phrase:
-                            (root / key(line)).unlink(missing_ok=True)
-                cloud = prepare(root, n, blocks, cloud=False)
-        if not cloud:
-            events = fit(blocks, n, root)
-        report = evidence(n, events, copy)
         from .art import register
+        from .recovery import current
 
+        estimate(blocks)
         register(copy)
+        cloud = prepare(root, n, blocks)
+        if not cloud:
+            raise ValueError("unapproved voices")
+        if current.get():
+            current.get().mark("timing")
+        events = fit(blocks, n, root)
+        report = evidence(n, events, copy)
+        if current.get():
+            current.get().mark("render")
         out.mkdir()
         (out / "teaching.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2)
@@ -226,9 +245,7 @@ def render_directed(out, n, copy, source, trace):
         "title": f"{CHANNEL} | Lesson {n} | {lesson.topic}",
         "description": f"Practice {lesson.topic} with {turns} speaking turns.",
         "voice": "directed",
-        "speakers": ["orpheus", "luna", "zm_yunxi"]
-        if cloud
-        else ["en_US-joe-medium", "zm_yunxi"],
+        "speakers": ["orpheus", "luna", "zm_yunxi"],
         "status": "needs_approval",
         "sha256": hashlib.sha256((out / "lesson.mp4").read_bytes()).hexdigest(),
     }
