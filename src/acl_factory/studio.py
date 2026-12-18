@@ -238,7 +238,7 @@ def card(path, section, label, phrase, start, number, preview):
     img.save(path)
 
 
-def render(out, number, voice):
+def render(out, number, voice, *, rows=None):
     import tempfile
 
     out = Path(out)
@@ -251,7 +251,7 @@ def render(out, number, voice):
     ):
         wav.setparams((1, 2, RATE, 0, "NONE", ""))
         for n, (s, t, i, label, p, data) in enumerate(
-            timeline(script(number), speak), 1
+            timeline(rows if rows is not None else script(number), speak), 1
         ):
             file = Path(tmp) / f"{n}.png"
             card(file, i, label, p, s, number, voice == "draft")
@@ -271,6 +271,8 @@ def render(out, number, voice):
                 "error",
                 "-f",
                 "concat",
+                "-threads",
+                "1",
                 "-i",
                 str(Path(tmp) / "cards"),
                 "-i",
@@ -282,7 +284,7 @@ def render(out, number, voice):
                 "-c:v",
                 "libx264",
                 "-threads",
-                "4",
+                "2",
                 "-preset",
                 "veryfast",
                 "-pix_fmt",

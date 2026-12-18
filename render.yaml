@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: mandarin-studio
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: CRON_SECRET
+        generateValue: true
+      - key: STORAGE_HOST
+        sync: false
+      - key: STORAGE_SERVICE_ROLE_JWT
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: STUDIO_VOICE
+        value: draft
