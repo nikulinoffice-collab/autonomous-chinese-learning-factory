@@ -1,4 +1,4 @@
-name: Directed narrative and review acceptance
+name: Verify free lesson writing with bounded latency
 on:
   push:
     branches: [main]

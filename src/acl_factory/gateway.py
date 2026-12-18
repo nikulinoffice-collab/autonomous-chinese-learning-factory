@@ -21,7 +21,7 @@ ROUTES = {
 
 
 def post(host, path, token, body):
-    connection = http.client.HTTPSConnection(host, timeout=40)
+    connection = http.client.HTTPSConnection(host, timeout=85 if host=="api.z.ai" else 40)
     try:
         connection.request("POST", path, json.dumps(body).encode(), {
             "Authorization": "Bearer " + token, "Content-Type": "application/json",
@@ -81,6 +81,8 @@ class Budget:
             if getattr(self, "lesson_mode", False) and prompt.startswith("Write the narrative"):
                 body["response_format"] = {"type": "json_object"}
         if name == "openrouter":
+            if getattr(self, "lesson_mode", False):
+                body["reasoning"] = {"enabled": False}
             body["provider"] = {"max_price": {"prompt": 0, "completion": 0}}
         start = time.monotonic()
         try:
