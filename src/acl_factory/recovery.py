@@ -27,6 +27,25 @@ def digest(data):
     return sha256(data).hexdigest()
 
 
+def legacy_reading(phrase):
+    """Keep the original neutral tones, deriving only syllable boundaries."""
+    from .agents import reading
+    from .tones import MARKS
+
+    if len(phrase.pinyin.split()) == len(phrase.hanzi):
+        return " ".join(phrase.pinyin.split())
+    plain = str.maketrans("".join(MARKS), "aeiouü" * 4)
+    compact = "".join(phrase.pinyin.split())
+    parts = reading(phrase.hanzi).split()
+    if compact.translate(plain) != "".join(parts).translate(plain):
+        raise ValueError("ambiguous legacy reading")
+    result = []
+    for part in parts:
+        result.append(compact[: len(part)])
+        compact = compact[len(part) :]
+    return " ".join(result)
+
+
 def validate(blob, n, legacy=False):
     if not 0 < len(blob) <= 16000000:
         raise ValueError("archive size")
@@ -52,17 +71,13 @@ def validate(blob, n, legacy=False):
         ):
             raise ValueError("package identity")
         if legacy:
-            from .agents import reading
-
             if n != 1 or meta["voice"] == "directed":
                 raise ValueError("legacy")
             return {
                 "introduced": [
                     [
                         p.hanzi,
-                        " ".join(p.pinyin.split())
-                        if len(p.pinyin.split()) == len(p.hanzi)
-                        else reading(p.hanzi),
+                        legacy_reading(p),
                         p.gloss,
                     ]
                     for p in lesson.phrases

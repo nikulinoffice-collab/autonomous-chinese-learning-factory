@@ -241,3 +241,21 @@ def test_tones_and_schedule(markers):
     b[0] *= 10
     with pytest.raises(ValueError, match="timing"):
         directed.estimate(b)
+
+
+def test_legacy_boundaries():
+    for p in course()[0].phrases:
+        normalized = r.legacy_reading(p)
+        assert len(normalized.split()) == len(p.hanzi)
+        assert normalized.replace(" ", "") == p.pinyin.replace(" ", "")
+
+
+def test_standard_voices_only(tmp_path, markers, monkeypatch):
+    from acl_factory import art
+
+    monkeypatch.setattr(art, "register", Mock())
+    monkeypatch.setattr(directed, "prepare", Mock(return_value=False))
+    monkeypatch.setattr(directed, "encode", Mock(side_effect=AssertionError))
+    with pytest.raises(ValueError, match="unapproved voices"):
+        directed.render_directed(tmp_path, 2, markers, "X", [])
+    directed.encode.assert_not_called()
