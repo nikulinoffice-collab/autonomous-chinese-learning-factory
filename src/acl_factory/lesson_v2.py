@@ -331,6 +331,7 @@ def lesson_script(n, copy):
         Line(f"{copy['greeting']} And welcome to {CHANNEL}!", "welcome", 1.5),
         Line(f"This is lesson {n}.", "title", 1.3),
         Line(f"Our topic today is {lesson.topic}.", "title", 1.7),
+        extra("Find a quiet spot and speak out loud."),
         extra("Take a breath. You can do this!"),
     ]
     blocks[1] = [
@@ -482,6 +483,7 @@ def lesson_script(n, copy):
             else copy["preview"],
             "story",
         ),
+        extra("Keep practicing a little every day."),
         Line(copy["goodbye"], "welcome"),
     ]
     return blocks
