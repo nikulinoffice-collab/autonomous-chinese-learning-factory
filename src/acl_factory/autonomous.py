@@ -105,18 +105,19 @@ class Store:
         host = os.environ["STORAGE_HOST"]
         if not re.fullmatch(r"[a-z0-9]+\.supabase\.co", host):
             raise ValueError("storage host")
-        token = os.environ["STORAGE_SERVICE_ROLE_JWT"]
+        token = os.environ["STORAGE_WORKER_TOKEN"]
+        if not re.fullmatch(r"[a-f0-9]{64}", token):
+            raise ValueError("storage worker token")
         conn = HTTPSConnection(host, timeout=100)
         headers = {
             "Authorization": "Bearer " + token,
-            "apikey": token,
             "x-upsert": "false",
             "Content-Type": "application/json"
             if path.startswith("list/")
             else "application/zip",
         }
         try:
-            conn.request(method, "/storage/v1/object/" + path, body, headers)
+            conn.request(method, "/functions/v1/lesson-store/" + path, body, headers)
             response = conn.getresponse()
             data = response.read(16_000_001)
             if response.status not in (200, 201):
@@ -158,7 +159,13 @@ def cycle(store, today, make=build):
 def run():
     try:
         print(cycle(Store(), datetime.now(NY).date()), flush=True)
-    except (OSError, RuntimeError, ValueError, KeyError, subprocess.SubprocessError) as exc:
+    except (
+        OSError,
+        RuntimeError,
+        ValueError,
+        KeyError,
+        subprocess.SubprocessError,
+    ) as exc:
         print("failed", type(exc).__name__, flush=True)
     finally:
         lock.release()
@@ -181,6 +188,9 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(403)
             return
         if os.getenv("PAUSED") == "true":
+            self.send_error(503)
+            return
+        if not all(os.getenv(k) for k in ("STORAGE_HOST", "STORAGE_WORKER_TOKEN")):
             self.send_error(503)
             return
         if not lock.acquire(False):

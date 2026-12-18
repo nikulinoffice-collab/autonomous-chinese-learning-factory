@@ -9,7 +9,7 @@ services:
         generateValue: true
       - key: STORAGE_HOST
         sync: false
-      - key: STORAGE_SERVICE_ROLE_JWT
+      - key: STORAGE_WORKER_TOKEN
         sync: false
       - key: OPENROUTER_API_KEY
         sync: false
