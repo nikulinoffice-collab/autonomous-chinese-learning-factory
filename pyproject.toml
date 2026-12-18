@@ -24,3 +24,6 @@ where = ["src"]
 [tool.pytest.ini_options]
 pythonpath = ["src"]
 testpaths = ["tests"]
+
+[tool.setuptools.package-data]
+acl_factory = ["voicepack/*.json", "voicepack/*.opus"]

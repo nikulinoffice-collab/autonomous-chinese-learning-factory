@@ -153,6 +153,35 @@ def preview_voice():
     return speak
 
 
+def recorded_voice(number, root=None):
+    """Load one Kokoro lesson. Never mix a missing clip with a draft voice."""
+    root = Path(root) if root else Path(__file__).resolve().parent / "voicepack"
+    path = root / f"{number:02}.opus"
+    meta = json.loads(path.with_suffix(".json").read_text(encoding="utf-8"))
+    data = path.read_bytes()
+    if hashlib.sha256(data).hexdigest() != meta["sha256"]:
+        raise ValueError("voice pack integrity")
+    pcm = subprocess.check_output(
+        ["ffmpeg", "-v", "error", "-xerror", "-i", "-", "-ar", str(RATE),
+         "-ac", "1", "-f", "s16le", "-"], input=data, timeout=30
+    )
+
+    def speak(lang, text, slow):
+        offset, size = meta["clips"][text]
+        if offset < 0 or size < 8000 or (offset | size) % 2 or offset + size > len(pcm):
+            raise ValueError("voice clip boundary")
+        clip = pcm[offset:offset+size]
+        if slow:
+            clip = subprocess.check_output(
+                ["ffmpeg", "-v", "error", "-f", "s16le", "-ar", str(RATE), "-ac", "1",
+                 "-i", "-", "-af", "atempo=0.82", "-f", "s16le", "-"],
+                input=clip, timeout=15
+            )
+        return clip
+
+    return speak
+
+
 def kokoro_voice():
     import numpy as np
     from kokoro import KPipeline
@@ -243,7 +272,15 @@ def render(out, number, voice, *, rows=None):
 
     out = Path(out)
     out.mkdir(parents=True, exist_ok=False)
-    speak = lru_cache(None)(preview_voice() if voice == "draft" else kokoro_voice())
+    if voice == "recorded":
+        engine = recorded_voice(number)
+    elif voice == "draft":
+        engine = preview_voice()
+    elif voice == "kokoro":
+        engine = kokoro_voice()
+    else:
+        raise ValueError("voice")
+    speak = lru_cache(None)(engine)
     frames, subtitles = [], []
     with (
         tempfile.TemporaryDirectory(dir=out) as tmp,
@@ -291,6 +328,8 @@ def render(out, number, voice, *, rows=None):
                 "yuv420p",
                 "-c:a",
                 "aac",
+                "-b:a",
+                "96k",
                 "-movflags",
                 "+faststart",
                 str(out / "lesson.mp4"),
@@ -321,6 +360,7 @@ def render(out, number, voice, *, rows=None):
         "title": f"Mandarin {number:02} | {lesson.topic}",
         "description": "Practice aloud: " + ", ".join(p.gloss for p in lesson.phrases),
         "voice": voice,
+        "speakers": ["am_michael", "zm_yunxi"] if voice != "draft" else ["eSpeak NG"],
         "status": "needs_approval",
         "sha256": hashlib.sha256((out / "lesson.mp4").read_bytes()).hexdigest(),
     }
@@ -331,6 +371,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("number", type=int)
     parser.add_argument("out")
-    parser.add_argument("--voice", choices=["draft", "kokoro"], default="draft")
+    parser.add_argument("--voice", choices=["draft", "kokoro", "recorded"], default="draft")
     args = parser.parse_args()
     render(args.out, args.number, args.voice)

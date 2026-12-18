@@ -45,15 +45,18 @@ def plan(n, gateway):
 
 
 def build(root, n):
-    rows, source = plan(n, Budget())
     voice = os.getenv("STUDIO_VOICE", "draft")
-    if voice not in ("draft", "kokoro"):
+    if voice == "recorded":
+        rows, source = script(n), "kokoro-v1"
+    elif voice in ("draft", "kokoro"):
+        rows, source = plan(n, Budget())
+    else:
         raise ValueError("voice")
     package = root / "lesson"
     try:
         render(package, n, voice, rows=rows)
     except ValueError as exc:
-        if source == "local" or "speech overflow" not in str(exc):
+        if source in ("local", "kokoro-v1") or "speech overflow" not in str(exc):
             raise
         source = "local"
         package = root / "retry"

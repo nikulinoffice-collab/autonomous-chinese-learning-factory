@@ -1,5 +1,7 @@
 # Autonomous Chinese Learning AI Factory
 
+[Neural narration](VOICES.md) — English Michael and Mandarin Yunxi, pre-rendered for the 30-lesson course.
+
 [Autonomous cloud setup](AUTONOMOUS.md) · Daily private review packages on Render and Supabase. Deployment requires separate free accounts.
 
 [Video studio and supervised delivery](STUDIO.md) — standalone 30-lesson renderer. Existing team integration remains a separate smoke test.
