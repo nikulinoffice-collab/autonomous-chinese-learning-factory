@@ -150,3 +150,25 @@ def test_overflow(tmp_path):
             f.truncate(48000 * 15)
     with pytest.raises(ValueError, match="overflow"):
         fit(blocks, 1, tmp_path)
+
+
+def test_free_router_requires_distinct_models(accounts, monkeypatch):
+    for k in ("GROQ_API_KEY", "CLOUDFLARE_API_TOKEN", "ZAI_API_KEY"):
+        monkeypatch.delenv(k)
+    for model, expected in [
+        ("example/author:free", "local"),
+        ("example/critic:free", "openrouter/free"),
+    ]:
+        api = Budget(
+            transport=Mock(
+                side_effect=[
+                    answer("example/author:free", json.dumps(draft())),
+                    answer(model, "PASS"),
+                ]
+            ),
+            ledger=accounts,
+        )
+        assert generate(1, api)[1] == expected
+        assert api.transport.call_args_list[0].args[3]["response_format"] == {
+            "type": "json_object"
+        }

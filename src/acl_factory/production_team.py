@@ -35,6 +35,7 @@ def produce(out: Path, n: int, day: str):
     state["pedagogy"] = {"min_turns": 20, "listening": "hide until response"}
     copy, source, trace = write_copy(n, day)
     trace = list(trace)
+    print("script", n, "source", source, "decisions", trace, flush=True)
     source = render_directed(out, n, copy, source, trace)
     print("lesson", n, "source", source, "decisions", trace, flush=True)
     state["writer"] = {

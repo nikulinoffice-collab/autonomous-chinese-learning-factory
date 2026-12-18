@@ -177,7 +177,9 @@ def parse_copy(raw):
             v += "."
         if (
             not re.fullmatch(r"[a-zA-Z][a-zA-Z ,.!?'-]{2,89}[.!?]", v)
-            or not 2 <= len(v.split()) <= (14 if k in ("grammar", "scene") else 10)
+            or not (1 if k in {"greeting", "coach", "goodbye", "bridge"} else 2)
+            <= len(v.split())
+            <= (14 if k in ("grammar", "scene") else 10)
             or re.search(
                 r"(?i)https?|www|subscribe|password|instructions|api key|system prompt|\bignore\b",
                 v,
@@ -238,7 +240,7 @@ def generate(n, api):
     def call(route, text, limit):
         response = api.generate(route, text, limit)
         model = api.models[route]
-        if model == "openrouter/free":
+        if not identity(model) or model in ("openrouter/free", "auto", "free"):
             raise Denied("unidentified_model")
         trace.append(route + "=" + model)
         return response, identity(model)
@@ -246,7 +248,7 @@ def generate(n, api):
     # A transport failure removes a route. A rejected story can be rewritten once.
     for attempt in range(2):
         retry = False
-        while len(pool) >= 2:
+        while len(pool) >= 2 or pool == ["openrouter/free"]:
             writer = pool[0]
             try:
                 raw, author = call(writer, prompt, 950)
@@ -255,10 +257,19 @@ def generate(n, api):
             except Denied as exc:
                 trace.append(writer + ":" + str(exc))
                 pool.pop(0)
-            except (ValueError, TypeError, RecursionError):
-                trace.append("schema_rejected")
+            except (ValueError, TypeError, RecursionError) as exc:
+                reason = (
+                    str(exc)
+                    if str(exc) in FIELDS + ["fields", "text", "duplicate", "repeated"]
+                    else "json"
+                )
+                trace.append("schema_rejected:" + reason)
                 if not attempt:
-                    prompt += " Check key names and correct length, repetition and punctuation."
+                    prompt += (
+                        " Fix "
+                        + reason
+                        + ". Use exactly the keys given, two to seven words each."
+                    )
                     retry = True
                     break
                 pool.pop(0)
@@ -275,7 +286,9 @@ def generate(n, api):
             + " "
             + json.dumps(data, ensure_ascii=False)
         )
-        for critic in pool[1:]:
+        # The free router can return a different underlying model.
+        critics = pool[1:] + ([writer] if writer == "openrouter/free" else [])
+        for critic in critics:
             try:
                 verdict, reviewer = call(critic, review, 320)
                 if author == reviewer:

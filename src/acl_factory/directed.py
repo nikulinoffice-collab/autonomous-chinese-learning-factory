@@ -60,7 +60,7 @@ def fit(blocks, n, root):
         # Use time left after actual synthesis for additional retrieval or shadowing.
         if i in (2, 3, 4, 5, 7, 8, 9, 10):
             count = 0
-            while remaining() >= 75:
+            while remaining() >= 45:
                 p = course()[n - 1].phrases[(count + i) % 2]
                 line = Line(p.hanzi, "slow" if count % 2 else "model", 4, p)
                 dur = ((root / key(line)).stat().st_size // 2 + UNIT - 1) // UNIT
@@ -72,9 +72,9 @@ def fit(blocks, n, root):
             for x in slots:
                 if not remaining():
                     break
-                if x[2] < (80 if x[2] >= 40 else 25):
+                if x[2] < (80 if x[2] >= 40 else 30):
                     x[2] += 1
-            if all(x[2] >= (80 if x[2] >= 40 else 25) for x in slots):
+            if all(x[2] >= (80 if x[2] >= 40 else 30) for x in slots):
                 break
         if remaining():
             raise ValueError(f"section underfill {i} {remaining()}")

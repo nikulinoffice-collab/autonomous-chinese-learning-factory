@@ -65,6 +65,13 @@ def post(host, path, token, body):
         )
         response = connection.getresponse()
         if response.status != 200:
+            if host == "api.z.ai":
+                try:
+                    code = json.loads(response.read(4096))["error"]["code"]
+                    if re.fullmatch("[0-9]{3,5}", str(code)):
+                        print("ZAI response code", code, flush=True)
+                except (KeyError, TypeError, ValueError):
+                    pass
             return response.status, {}, response.headers
         return 200, json.loads(response.read(256000)), response.headers
     finally:
@@ -141,6 +148,8 @@ class Budget:
         if name == "openrouter":
             if getattr(self, "lesson_mode", False):
                 body["reasoning"] = {"enabled": False}
+                if prompt.startswith("Write the narrative"):
+                    body["response_format"] = {"type": "json_object"}
             body["provider"] = {"max_price": {"prompt": 0, "completion": 0}}
         start = time.monotonic()
         try:
