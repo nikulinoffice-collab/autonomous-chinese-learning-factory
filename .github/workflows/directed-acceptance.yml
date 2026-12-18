@@ -1,4 +1,4 @@
-name: Directed speech acceptance
+name: Directed narrative and review acceptance
 on:
   push:
     branches: [main]

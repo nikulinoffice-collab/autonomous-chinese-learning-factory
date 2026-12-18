@@ -78,6 +78,8 @@ class Budget:
             body["reasoning_effort"] = "low"
         if name == "zai":
             body["thinking"] = {"type": "disabled"}
+            if getattr(self, "lesson_mode", False) and prompt.startswith("Write the narrative"):
+                body["response_format"] = {"type": "json_object"}
         if name == "openrouter":
             body["provider"] = {"max_price": {"prompt": 0, "completion": 0}}
         start = time.monotonic()
