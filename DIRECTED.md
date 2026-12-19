@@ -42,3 +42,9 @@ Both profiles use a 25 Hz clock and variable-rate H.264, AAC, optional timed tex
 Characters, backdrops, logo, transitions and pentatonic score are drawn or synthesized by this project. Noto Sans CJK is provided by fonts-noto-cjk (SIL Open Font License). The fonts are not embedded in the video. The stroke medians in strokes.json are a reduced selection from hanzi-writer-data 2.0.1 (https://github.com/chanind/hanzi-writer-data), derived from Make Me a Hanzi and Arphic fonts. That separate data file retains the Arphic Public License included as ARPHICPL.TXT. When redistributing the data, keep it and the modification notice available with the license. The program draws simplified centerlines rather than replicating font outlines. Existing voice provider and voice model terms still apply.
 
 [Telegram operations and acceptance](docs/STEP13.md). OpenRouter has production priority when capacity permits.
+
+### Character continuity across lessons
+
+Alex keeps the original orange silhouette, glasses, light muzzle and teal jacket. Mia keeps her long ears, cream fur, coral bow and purple jacket. The same artwork is used on covers, in solo shots, in conversations and in the closing scene. Lesson themes may affect the background and props. Only performance cues such as blinking, speaking, smiling and waving affect the pose.
+
+The production preflight checks art.py against standard.json. The separate test_character_continuity.py locks the approved drawing functions and palette independently. It compares transparent character layers, positions, sizes and speaker assignments across all 30 lessons without encoding video. Do not refresh this reference when changing lesson themes or scripts.
