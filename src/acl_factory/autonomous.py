@@ -1,4 +1,4 @@
-"""Private 30-day production worker. No paid model, uploader or operator session."""
+"""Continuous private production worker. No paid model, uploader or operator session."""
 
 import hashlib
 import hmac
@@ -159,7 +159,7 @@ class Store:
             conn.close()
 
     def preview(self, root, n, kind):
-        if kind not in ("daily", "test") or not 1 <= n <= 30:
+        if kind not in ("daily", "test") or n < 1:
             raise ValueError("preview destination")
         video = (root / "lesson" / "lesson.mp4").read_bytes()
         digest = hashlib.sha256(video).hexdigest()
@@ -177,13 +177,23 @@ class Store:
                 time.sleep(2**attempt)
 
     def history(self):
-        items = json.loads(
-            self.request("POST", "list/" + BUCKET, b'{"prefix":"","limit":100}')
-        )
-        return sorted(
-            (x["name"], datetime.fromisoformat(x["created_at"]).astimezone(NY).date())
-            for x in items
-        )
+        items = {}
+        while True:
+            body = json.dumps({"offset": len(items)}).encode()
+            page = json.loads(self.request("POST", "list/" + BUCKET, body))
+            if not isinstance(page, list) or len(page) > 100:
+                raise ValueError("archive page")
+            for x in page:
+                name = x["name"]
+                if name in items or not re.fullmatch(
+                    r"(?:0[1-9]|[1-9][0-9]+)\.zip", name
+                ):
+                    raise ValueError("archive name")
+                items[name] = (
+                    datetime.fromisoformat(x["created_at"]).astimezone(NY).date()
+                )
+            if len(page) < 100:
+                return sorted(items.items(), key=lambda pair: int(pair[0][:-4]))
 
     def put(self, name, data):
         self.request("POST", BUCKET + "/" + name, data)
@@ -197,7 +207,7 @@ def cycle(store, today, make=build):
     for i, (name, day) in enumerate(done, 1):
         if name != f"{i:02}.zip" or (i > 1 and day <= done[i - 2][1]):
             raise ValueError("inconsistent archive")
-    if len(done) >= len(course()) or (done and done[-1][1] >= today):
+    if done and done[-1][1] >= today:
         return "idle"
     n = len(done) + 1
     with tempfile.TemporaryDirectory() as work:

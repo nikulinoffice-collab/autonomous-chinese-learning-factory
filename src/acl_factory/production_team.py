@@ -6,7 +6,8 @@ from pathlib import Path
 
 from .agents import OFFSETS, ROUTES
 from .directed import render_directed
-from .lesson_v2 import ENDS, TITLES, course, write_copy
+from .pathway import lesson_at
+from .lesson_v2 import ENDS, TITLES, write_copy
 from .roles import ORDER
 
 
@@ -16,19 +17,14 @@ def produce(out: Path, n: int, day: str):
     from .recovery import current
 
     job = current.get()
-    if not 1 <= n <= 30:
+    if n < 1:
         raise ValueError("course range")
     u, source, trace = approved(job) if job else write_copy(n, day)
-    lessons = course()
-    lesson = lessons[n - 1]
-    if not 1 <= n <= len(lessons):
-        raise ValueError("course range")
+    lesson = lesson_at(n)
     state["director"] = {"day": day, "lesson": lesson.lesson_id, "duration": ENDS[-1]}
     state["manager"] = {
-        "previous": [
-            lessons[i - 1].lesson_id for i in (n - d for d in OFFSETS if n > d)
-        ],
-        "next": lessons[n].topic if n < len(lessons) else None,
+        "previous": [lesson_at(i).lesson_id for i in (n - d for d in OFFSETS if n > d)],
+        "next": lesson_at(n + 1).topic,
     }
     state["resources"] = {
         "allow": [r for r in ROUTES if not r.startswith("cf/")],
@@ -37,7 +33,7 @@ def produce(out: Path, n: int, day: str):
     if job:
         sources = {p.hanzi for p in u.review}
         state["manager"]["previous"] = [
-            lessons[i].lesson_id
+            lesson_at(i + 1).lesson_id
             for i, x in enumerate(job.history)
             if sources.intersection(row[0] for row in x["record"]["introduced"])
         ]

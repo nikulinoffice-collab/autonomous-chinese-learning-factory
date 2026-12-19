@@ -1,6 +1,6 @@
 # Mandarin Minutes
 
-The directed profile is a 30-lesson private course. It uses twelve timed sections and the existing 21 registry identities. production_team.py records the evidence for each role in roles.json. Roles are ordinary Python functions and checks sharing a process, not 21 independent model sessions. The separate Ruflo integration still exercises a two-turn scenario.
+The directed profile is a continuous private series with a rotating 30-topic catalogue. It uses twelve timed sections and the existing 21 registry identities. production_team.py records the evidence for each role in roles.json. Roles are ordinary Python functions and checks sharing a process, not 21 independent model sessions. The separate Ruflo integration still exercises a two-turn scenario.
 
 Set STUDIO_VOICE=directed on the Docker service. Only Orpheus and Luna are used for English. Mandarin is synthesized from approved readings by the isolated Yunxi worker. Install generic resources with tools/fetch_mandarin.py. Set MANDARIN_ASSETS to a writable installation directory for local setup. The English contours are deliberately small. No pitch shifting is applied to Mandarin.
 
@@ -23,7 +23,7 @@ The owner can open Storage → mandarin-previews → test or daily and create a 
     select path, expires_at, 'https://PROJECT_REF.supabase.co/storage/v1' || signed_path as url
     from lesson_private.previews where expires_at>now() order by created_at desc;
 
-Retention runs after each upload and at 03:18 UTC. It keeps three distinct MP4s per folder, removes tests after seven days and removes unregistered files after a day. Course ZIPs in mandarin-private are excluded. The renderer measures integrated loudness before encoding, targets -19 LUFS mono with a latency-compensated limiter, and audits the decoded audio against PCM, pause slots and SRT cues. The median pitch difference between original and slow Mandarin is a signal check, not certification of linguistic accuracy. See audio-qa.json inside the daily ZIP.
+Retention runs only via the separate scheduled route at 03:18 UTC. Uploads do not delete objects. It keeps three distinct MP4s per folder, removes tests after seven days and removes unregistered files after a day. Course ZIPs in mandarin-private are excluded. The renderer measures integrated loudness before encoding, targets -19 LUFS mono with a latency-compensated limiter, and audits the decoded audio against PCM, pause slots and SRT cues. The median pitch difference between original and slow Mandarin is a signal check, not certification of linguistic accuracy. See audio-qa.json inside the daily ZIP.
 
 ## English voice pair
 

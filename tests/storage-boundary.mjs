@@ -21,16 +21,32 @@ await import("data:text/javascript,"+encodeURIComponent(stripTypeScriptTypes(sou
 async function check(method,path,status,key=token) {
   const request = new Request("https://stub.invalid/functions/v1/lesson-store/"+path,{
     method,headers:{authorization:"Bearer "+key,"content-length":"3"},
-    body:method==="POST"?"abc":undefined});
+    body:method==="POST"?path.startsWith("list/")?"{}":"abc":undefined});
   assert.equal((await handler(request)).status,status);
 }
 const item="mandarin-private/01.zip";
 await check("POST",item,403,"0".repeat(64));
 await check("DELETE",item,404);
-await check("POST","mandarin-private/31.zip",404);
+await check("POST","mandarin-private/31.zip",403);
 await check("POST","another/01.zip",404);
 await check("POST","list/mandarin-private",200);
 await check("POST",item,403);
 await check("GET","authenticated/"+item,200);
 assert.equal(calls.length,2);
-console.log("7 storage checks passed");
+await check("POST","mandarin-private/031.zip",404);
+await check("POST","mandarin-private/00.zip",404);
+let authorized;
+globalThis.fetch = async (url, opts) => {
+  if(url.endsWith("/mm12")){
+    authorized=JSON.parse(opts.body).p.number;
+    return Response.json({ok:true});
+  }
+  return new Response("ok");
+};
+for (const n of [31,100,1000]) {
+  const request = new Request("https://stub.invalid/functions/v1/lesson-store/mandarin-private/"+n+".zip",{
+    method:"POST",headers:{authorization:"Bearer "+token,"x-lease":"stub","content-length":"3"},body:"abc"});
+  assert.equal((await handler(request)).status,200);
+  assert.equal(authorized,n);
+}
+console.log("Storage checks passed");

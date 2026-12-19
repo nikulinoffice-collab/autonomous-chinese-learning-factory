@@ -1,7 +1,7 @@
 // Replace only the digest at deployment. The bearer secret stays on the worker.
 const expected = "WORKER_SHA256";
 const bucket = "mandarin-private";
-const route = /^mandarin-private\/(0[1-9]|[12][0-9]|30)\.zip$/;
+const route = /^mandarin-private\/(0[1-9]|[1-9][0-9]+)\.zip$/;
 
 Deno.serve(async (req: Request) => {
   const credential = req.headers.get("authorization") || "";
@@ -40,6 +40,13 @@ Deno.serve(async (req: Request) => {
     return new Response(r.ok ? r.body : null,{status:r.ok ? 200 : 409,
       headers:{"content-type":"application/json","cache-control":"no-store"}});
   }
+  let offset = 0;
+  if (list) {
+    const page = await req.json().catch(() => null);
+    if (!page || typeof page !== "object") return new Response(null,{status:400});
+    offset = page.offset ?? 0;
+    if (!Number.isSafeInteger(offset) || offset < 0) return new Response(null,{status:400});
+  }
   let bytes;
   if (write) {
     const token = req.headers.get("x-lease");
@@ -47,12 +54,12 @@ Deno.serve(async (req: Request) => {
     bytes = await req.arrayBuffer();
     const hash = await crypto.subtle.digest("SHA-256",bytes);
     const sha = Array.from(new Uint8Array(hash), b=>b.toString(16).padStart(2,"0")).join("");
-    const check = await rpc({op:"authorize",token,sha,number:Number(path.slice(-6,-4))});
+    const check = await rpc({op:"authorize",token,sha,number:Number(path.slice(bucket.length+1,-4))});
     if (!check.ok || (await check.json()).ok !== true) return new Response(null,{status:409});
   }
   const response = await fetch(Deno.env.get("SUPABASE_URL") + "/storage/v1/object/" + path, {
     method:req.method, headers, redirect:"error",
-    body:list ? JSON.stringify({prefix:"",limit:100}) : write ? bytes : undefined
+    body:list ? JSON.stringify({prefix:"",limit:100,offset,sortBy:{column:"name",order:"asc"}}) : write ? bytes : undefined
   });
   return new Response(response.ok ? response.body : null, {status:response.status,
     headers:{"content-type":get ? "application/zip" : "application/json","cache-control":"no-store"}});

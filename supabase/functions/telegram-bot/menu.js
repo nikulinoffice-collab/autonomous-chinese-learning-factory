@@ -9,7 +9,7 @@ export function stats(s) {
     const unique = k => new Set(rows.flatMap(r => r[k] || [])).size;
     const words = new Set(rows.flatMap(r => r.introduced.map(x => x[0])));
     const seen = new Set(rows.flatMap(r => r.review));
-    return '📚 Программа · ' + s.verified + '/30\nВведено уникальных единиц · ' + words.size + '\nПовторено · ' + seen.size + '\nБез отдельного повторения · ' + [...words].filter(x => !seen.has(x)).length + '\nАктивно проверено · ' + unique('active') + '\nВ контексте · ' + unique('contextual') + '\nУчитываются показы, без оценки знаний зрителя.';
+    return '📚 Программа · ' + s.verified + '\nВведено уникальных единиц · ' + words.size + '\nПовторено · ' + seen.size + '\nБез отдельного повторения · ' + [...words].filter(x => !seen.has(x)).length + '\nАктивно проверено · ' + unique('active') + '\nВ контексте · ' + unique('contextual') + '\nУчитываются показы, без оценки знаний зрителя.';
 }
 export function acceptance(s) {
     const days = s.trial || [];
@@ -39,10 +39,10 @@ export function view(s, cmd) {
             d.setUTCDate(d.getUTCDate() + 1);
         return +d;
     }));
-    const state = s.paused ? '⏸ Пауза' : s.busy ? '🟡 В работе' : s.stage.startsWith('failed') ? '🔴 Проверить сбой' : s.verified === 30 ? '✅ Завершено' : '🟢 Ожидание';
+    const state = s.paused ? '⏸ Пауза' : s.busy ? '🟡 В работе' : s.stage.startsWith('failed') ? '🔴 Проверить сбой' : '🟢 Ожидание';
     const runs = (s.events || []).filter(e => e.kind === 'run');
     const measured = s.history.map(x => x.record.duration).filter(Number.isFinite);
-    const top = ['🏭 Mandarin Minutes', state, 'Проверено · ' + s.verified + '/30', s.verified < 30 ? 'Следующий урок · ' + (s.verified + 1) : '', s.paused || s.verified === 30 ? '' : 'Ближайшее окно · ' + clock(next) + ' МСК'].filter(Boolean).join('\n');
+    const top = ['🏭 Mandarin Minutes', state, 'Проверено · ' + s.verified, 'Цикл следующего урока · ' + (Math.floor(s.verified / 30) + 1), 'Следующий урок · ' + (s.verified + 1), s.paused ? '' : 'Ближайшее окно · ' + clock(next) + ' МСК'].filter(Boolean).join('\n');
     let rows = [], text = top;
     switch (action) {
         case 'start':

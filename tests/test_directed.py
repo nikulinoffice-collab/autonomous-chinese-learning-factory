@@ -15,11 +15,13 @@ from acl_factory.script_qa import audit, evidence, preflight
 def test_structure(markers):
     assert preflight() == 30
     assert len(ENDS) == 12 and ENDS[-1] == 600
-    for n in (1, 2, 30):
+    for n in (1, 2, 30, 31, 60, 61, 100, 1000):
         u = markers if n > 1 else replace(markers, review=())
         sections = lesson_script(n, u)
         assert f"lesson {n}." in sections[0][1].text
-        assert (n == 30) == ("finished" in sections[-1][1].text)
+        from acl_factory.pathway import lesson_at
+
+        assert sections[-1][1].text == "Next up. " + lesson_at(n + 1).topic + "."
         report = audit(n, sections, u)
         assert (
             report["isolated_max"] <= 4

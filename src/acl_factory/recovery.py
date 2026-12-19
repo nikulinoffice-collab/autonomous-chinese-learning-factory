@@ -8,7 +8,7 @@ import zipfile
 from contextvars import ContextVar
 from hashlib import sha256
 from pathlib import Path
-from .studio import course
+from .pathway import lesson_at
 
 current = ContextVar("production", default=None)
 BASE = {"lesson.mp4", "lesson.srt", "cover.png", "review.json", "run.json"}
@@ -61,7 +61,7 @@ def validate(blob, n, legacy=False):
             raise ValueError("package members")
         run = json.loads(z.read("run.json"))
         meta = json.loads(z.read("review.json"))
-        lesson = course()[n - 1]
+        lesson = lesson_at(n)
         if (
             run["number"] != n
             or run["publication"] is not False
@@ -196,7 +196,7 @@ class Job:
     def run(self, make):
         items = self.store.history()
         n = self.n
-        if not len(self.history) <= len(items) <= min(30, n):
+        if not len(self.history) <= len(items) <= n:
             raise ValueError("missing or extra archive")
         for i, (name, day) in enumerate(items, 1):
             if name != f"{i:02}.zip" or (
@@ -211,7 +211,7 @@ class Job:
             if not pending and n != 1:
                 raise ValueError("unregistered archive")
         else:
-            if n > 30 or (items and str(items[-1][1]) >= self.state["day"]):
+            if items and str(items[-1][1]) >= self.state["day"]:
                 return "idle"
             if make is None:
                 return "idle"

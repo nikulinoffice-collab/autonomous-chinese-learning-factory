@@ -3,7 +3,8 @@
 from dataclasses import dataclass
 
 from .agents import generate
-from .studio import course
+from .pathway import lesson_at
+from .studio import course as course
 
 CHANNEL = "Mandarin Minutes"
 TITLES = (
@@ -76,7 +77,6 @@ def tone(p):
 
 
 def lesson_script(n, u):
-    lessons = course()
     first, second = u.scenes
     context, responses = list(first), list(second)
     copy = {
@@ -122,7 +122,7 @@ def lesson_script(n, u):
     blocks[0] = [
         Line(f"Hello, and welcome to {CHANNEL}!", "welcome"),
         Line(f"This is lesson {n}.", "title"),
-        Line("Today's topic is " + lessons[n - 1].topic + ".", "title"),
+        Line("Today's topic is " + lesson_at(n).topic + ".", "title"),
         extra("Listen for the key idea."),
     ]
     blocks[1] = [
@@ -248,9 +248,7 @@ def lesson_script(n, u):
     blocks[11] = [
         Line("Your homework. " + copy["homework"], "coach"),
         Line(
-            "Next up. " + lessons[n].topic + "."
-            if n < 30
-            else "You finished the course!",
+            "Next up. " + lesson_at(n + 1).topic + ".",
             "story",
         ),
         Line(copy["goodbye"], "welcome", optional=True),

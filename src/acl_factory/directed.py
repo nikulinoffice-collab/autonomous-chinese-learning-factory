@@ -7,7 +7,8 @@ from pathlib import Path
 
 from . import aura
 from .audio_qc import contour_error, inspect_clip, mastering, verify
-from .lesson_v2 import CHANNEL, ENDS, TITLES, course, lesson_script
+from .pathway import lesson_at
+from .lesson_v2 import CHANNEL, ENDS, TITLES, lesson_script
 from .script_qa import evidence
 from .studio import RATE
 
@@ -253,7 +254,7 @@ def encode(root, out, n, events, cloud=True):
 
 
 def render_directed(out, n, copy, source, trace):
-    lesson = course()[n - 1]
+    lesson = lesson_at(n)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         blocks = lesson_script(n, copy)

@@ -10,7 +10,7 @@ from pathlib import Path
 from PIL import Image, ImageDraw, ImageFont
 
 from .lesson_v2 import TITLES
-from .studio import course
+from .pathway import lesson_at, slot
 from .tones import tone
 
 INK = "#18294A"
@@ -22,7 +22,7 @@ GOLD = "#FFCE5C"
 TEAL = "#006D64"
 BLUE = "#315AAB"
 TONES = ["#667182", "#C32D43", "#BB5704", "#008058", "#255BBD"]
-LESSONS = course()
+
 STROKES = json.loads(Path(__file__).with_name("strokes.json").read_text())
 SYL = {}
 
@@ -277,7 +277,7 @@ def scene(theme):
 
 
 def backdrop(im, n):
-    card = scene(THEMES[n - 1])
+    card = scene(THEMES[slot(n)])
     im.paste(card, (768, 103), mask=mask())
 
 
@@ -291,7 +291,7 @@ def mask():
 def prop(d, n):
     d.rounded_rectangle((768, 586, 1227, 644), 26, "#D08657")
     pill(d, 768, 582, 459, 19, "#FFCF8F")
-    theme = THEMES[n - 1]
+    theme = THEMES[slot(n)]
     if theme == "tea":
         d.ellipse((1090, 522, 1141, 569), outline=WHITE, width=11)
         d.rounded_rectangle((1023, 510, 1110, 586), 18, WHITE)
@@ -306,7 +306,7 @@ def prop(d, n):
         for j, c in enumerate((INK, GOLD, CORAL)):
             pill(d, 809 + 8 * (j % 2), 568 - j * 18, 111, 18, c)
             pill(d, 822 + 8 * (j % 2), 573 - j * 18, 91, 7, WHITE)
-    if n == 2:
+    if slot(n) == 1:
         d.rounded_rectangle((952, 513, 1068, 570), 10, WHITE, INK, 3)
         label(d, (1010, 541), "HELLO", 25, BLUE)
 
@@ -322,7 +322,7 @@ def base(n, i):
     label(
         d,
         (1226, 49),
-        f"LESSON  {n:02}    /    {LESSONS[n - 1].topic}",
+        f"LESSON  {n:02}    /    {lesson_at(n).topic}",
         26,
         fg,
         "rm",
@@ -347,7 +347,7 @@ def base(n, i):
 
 
 def poster(n, phase=1, end=False):
-    lesson = LESSONS[n - 1]
+    lesson = lesson_at(n)
     im = Image.new("RGB", (1280, 720), INK)
     d = ImageDraw.Draw(im)
     for x, y, r, c in [
@@ -639,7 +639,7 @@ def frame(
             if line.gap >= 4
             else "Mandarin Minutes"
             if i == 0
-            else LESSONS[n - 1].topic,
+            else lesson_at(n).topic,
             26,
             TEAL,
             limit=594,

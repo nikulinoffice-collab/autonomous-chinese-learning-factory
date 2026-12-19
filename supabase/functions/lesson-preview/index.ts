@@ -2,7 +2,7 @@
 const workerHash = "WORKER_SHA256";
 const cleanupHash = "CLEANUP_SHA256";
 const bucket = "mandarin-previews";
-const pathPattern = /^(test|daily)\/(0[1-9]|[12][0-9]|30)-[a-f0-9]{64}\.mp4$/;
+const pathPattern = /^(test|daily)\/(0[1-9]|[1-9][0-9]+)-[a-f0-9]{64}\.mp4$/;
 
 async function sha(data: ArrayBuffer) {
   const digest = await crypto.subtle.digest("SHA-256", data);
@@ -61,6 +61,6 @@ Deno.serve(async (req: Request) => {
   const signed=(await result.json()).signedURL;
   if(typeof signed!=="string" || !signed.startsWith("/object/sign/"+name+"?token=")) return new Response(null,{status:502});
   await rpc({action:"register",object_name:path,signed_path:signed});
-  await prune();
+  // Uploads never delete objects. Retention uses the separate authenticated cron route.
   return Response.json({sha256:hash});
 });

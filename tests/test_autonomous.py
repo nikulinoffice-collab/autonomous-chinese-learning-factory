@@ -31,7 +31,7 @@ def test_month_and_lost_ack():
             raise TimeoutError
 
     store.put.side_effect = put
-    for i in range(31):
+    for i in range(120):
         day = date(2026, 12, 1) + timedelta(days=i)
         if i == 1:
             with pytest.raises(TimeoutError):
@@ -39,7 +39,7 @@ def test_month_and_lost_ack():
         else:
             cycle(store, day, make)
         assert cycle(store, day, make) == "idle"
-    assert calls == list(range(1, 31))
+    assert calls == list(range(1, 121))
 
 
 def test_gap():
@@ -47,3 +47,29 @@ def test_gap():
     store.history.return_value = [("02.zip", date.today())]
     with pytest.raises(ValueError):
         cycle(store, date.today())
+
+
+def test_archive_pagination_and_order():
+    import json
+    from acl_factory.autonomous import Store
+
+    store = Store()
+    names = sorted(f"{i:02}.zip" for i in range(1, 201))
+    offsets = []
+
+    def page(method, path, body):
+        offset = json.loads(body)["offset"]
+        offsets.append(offset)
+        return json.dumps(
+            [
+                {"name": name, "created_at": "2026-01-01T12:00:00Z"}
+                for name in names[offset : offset + 100]
+            ]
+        )
+
+    store.request = page
+    assert [x[0] for x in store.history()] == [f"{i:02}.zip" for i in range(1, 201)]
+    assert offsets == [0, 100, 200]
+    names[100] = names[0]
+    with pytest.raises(ValueError):
+        store.history()

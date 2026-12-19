@@ -54,3 +54,12 @@ test('Denied action before confirmation',async()=>{
  await handle(5,{...u,message:{...u.message,text:'/pause'}});
  assert.equal(calls[0].p.cmd,'pause');assert.equal(calls[1].reply_markup.inline_keyboard[0][0].callback_data,'confirm:nonce');
 });
+test('Cycle boundaries keep the next scheduled release visible',()=>{
+ for (const verified of [30,60,99,100]){
+  const s={...state,verified,history:Array(verified).fill(state.history[0])};
+  const text=view(s,'start').text;
+  assert.ok(text.includes('Следующий урок · '+(verified+1)));
+  assert.ok(text.includes('Ближайшее окно'));
+  assert.ok(view(s,'lesson:'+verified).text.includes('Урок '+verified));
+ }
+});

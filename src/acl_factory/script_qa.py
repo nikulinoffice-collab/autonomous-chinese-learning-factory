@@ -5,9 +5,7 @@ from collections import Counter
 from hashlib import sha256
 from pathlib import Path
 
-from .studio import course
-
-LESSONS = course()
+from .pathway import lesson_at, CATALOG
 
 
 def preflight():
@@ -16,9 +14,9 @@ def preflight():
     for name, digest in json.loads((base / "standard.json").read_text()).items():
         if sha256((base / name).read_bytes()).hexdigest() != digest:
             raise ValueError("production standard mismatch: " + name)
-    if len(LESSONS) != 30:
+    if len(CATALOG) != 30:
         raise ValueError("course slots")
-    return len(LESSONS)
+    return len(CATALOG)
 
 
 def audit(n, blocks, u):
@@ -70,7 +68,7 @@ def audit(n, blocks, u):
         raise ValueError("practice or speech budget")
     return {
         "lesson": n,
-        "topic": LESSONS[n - 1].topic,
+        "topic": lesson_at(n).topic,
         "words": len(words),
         "examples": len(u.sentences),
         "dialogues": 2,
@@ -124,9 +122,7 @@ def evidence(n, events, u):
             "meaning": p.gloss,
             "contexts": uses,
             "occurrences": len(uses),
-            "review_slots": [n + d for d in (1, 3, 7, 14, 28) if n + d <= 30]
-            if p in u.words
-            else [],
+            "review_slots": [n + d for d in (1, 3, 7, 14, 28)] if p in u.words else [],
         }
     return result
 
