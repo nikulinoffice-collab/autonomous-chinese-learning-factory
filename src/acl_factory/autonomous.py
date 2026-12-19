@@ -46,6 +46,7 @@ def plan(n, gateway):
 
 
 def build(root, n):
+    started = time.monotonic()
     voice = os.getenv("STUDIO_VOICE", "draft")
     if voice == "directed":
         from .production_team import produce
@@ -110,6 +111,8 @@ def build(root, n):
                 "verified_at": datetime.now(NY).isoformat(),
                 "publication": False,
                 "format": 12,
+                "release": 13,
+                "elapsed": round(time.monotonic() - started),
             }
         )
     )
@@ -254,42 +257,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/monitor":
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
-            self.send_header("Cache-Control", "no-store")
+            self.send_response(303)
+            self.send_header("Location", "https://t.me/MandarinMinutesFactoryBot")
             self.end_headers()
-            self.wfile.write(Path(__file__).with_name("monitor.html").read_bytes())
             return
         if self.path == "/status":
-            from .recovery import request
-
-            try:
-                status = request(Store(), "status")
-                body = json.dumps(
-                    {
-                        k: status[k]
-                        for k in (
-                            "verified",
-                            "stage",
-                            "updated",
-                            "busy",
-                            "preview_queue",
-                            "script_saved",
-                            "upload_pending",
-                            "aura_reserved_today",
-                        )
-                    }
-                    | {"paused": os.getenv("PAUSED") == "true"},
-                    indent=2,
-                ).encode()
-            except Exception:
-                self.send_error(503)
-                return
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Cache-Control", "no-store")
-            self.end_headers()
-            self.wfile.write(body)
+            self.send_error(410)
             return
         self.send_response(200 if self.path == "/health" else 404)
         self.end_headers()
@@ -358,7 +331,7 @@ if __name__ == "__main__":
     if os.getenv("STUDIO_VOICE") == "directed":
         from .script_qa import preflight
 
-        print("STEP 12 configuration verified, slots", preflight(), flush=True)
+        print("STEP 13 configuration verified, slots", preflight(), flush=True)
         from .recovery import bootstrap
 
         def reconcile():

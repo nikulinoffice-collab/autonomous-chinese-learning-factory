@@ -16,6 +16,8 @@ def produce(out: Path, n: int, day: str):
     from .recovery import current
 
     job = current.get()
+    if not 1 <= n <= 30:
+        raise ValueError("course range")
     u, source, trace = approved(job) if job else write_copy(n, day)
     lessons = course()
     lesson = lessons[n - 1]
@@ -28,7 +30,17 @@ def produce(out: Path, n: int, day: str):
         ],
         "next": lessons[n].topic if n < len(lessons) else None,
     }
-    state["resources"] = {"allow": list(ROUTES), "max_calls": 4}
+    state["resources"] = {
+        "allow": [r for r in ROUTES if not r.startswith("cf/")],
+        "max_calls": 4,
+    }
+    if job:
+        sources = {p.hanzi for p in u.review}
+        state["manager"]["previous"] = [
+            lessons[i].lesson_id
+            for i, x in enumerate(job.history)
+            if sources.intersection(row[0] for row in x["record"]["introduced"])
+        ]
     state["recovery"] = {"fallback": "defer", "max_attempts": 2}
     state["research"] = {p.hanzi: [p.pinyin, p.gloss] for p in u.words}
     if not 6 <= len(state["research"]) <= 8 or not all(
@@ -90,6 +102,12 @@ def produce(out: Path, n: int, day: str):
     state["seo"] = {k: info[k] for k in ("title", "description")}
     state["compliance"] = {"review_required": info["status"] == "needs_approval"}
     state["qa"] = {
+        "voices": info["speakers"] == ["orpheus", "luna", "zm_yunxi"],
+        "review": bool(trace and trace[-1].startswith("reviewed by ")),
+        "listening_present": any(
+            x["section"] == TITLES[6] and x["hidden"] and x["pause"] >= 4
+            for x in script
+        ),
         "opening": True,
         "turns": state["subtitles"]["turns"] >= state["pedagogy"]["min_turns"],
         "timeline": state["editor"] == {"end": 600, "starts": [0, *ENDS[:-1]]},

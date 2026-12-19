@@ -116,6 +116,11 @@ def fit(blocks, n, root):
             x[2] = max(
                 40 if x[2] >= 40 else 12 if x is slots[-1] else 6, x[2] + remaining()
             )
+        if remaining() < 0 and i in (0, 2):
+            # Preserve prompts and response time. Only tighten short transitions.
+            for x in slots[:-1]:
+                if x[2] < 40:
+                    x[2] = max(5, x[2] + remaining())
         if remaining() < 0:
             raise ValueError(f"section overflow {i} {remaining()}")
         # Retain a spoken voice even for brief intros/outros on faster TTS engines.
@@ -130,6 +135,13 @@ def fit(blocks, n, root):
                     x[2] += 1
             if all(x[2] >= (80 if x[2] >= 40 else ordinary_cap) for x in slots):
                 break
+        # Small deficits can be absorbed as extra thinking time, within a hard cap.
+        if 0 < remaining() <= 20:
+            for x in reversed(slots):
+                if x[2] >= 40:
+                    x[2] += min(remaining(), 10)
+        if 0 < remaining() <= 12 and i in (0, 2):
+            slots[-1][2] += remaining()
         if remaining():
             raise ValueError(f"section underfill {i} {remaining()}")
         for line, dur, gap in slots:
@@ -140,6 +152,17 @@ def fit(blocks, n, root):
 
 def stamp(t):
     return f"00:{t // 600:02}:{t // 10 % 60:02},{t % 10}00"
+
+
+def check_captions(expected, actual):
+    def records(s):
+        return [
+            tuple(x.strip() for x in cue.splitlines()[1:])
+            for cue in s.replace("\r", "").strip().split("\n\n")
+        ]
+
+    if not expected.strip() or records(expected) != records(actual):
+        raise ValueError("embedded subtitle drift")
 
 
 def encode(root, out, n, events, cloud=True):
@@ -191,6 +214,22 @@ def encode(root, out, n, events, cloud=True):
     (out / "lesson.srt").write_text("\n".join(subs), encoding="utf8")
     (out / "script.json").write_text(json.dumps(details, ensure_ascii=False, indent=2))
     motion.render(root, out, n, events, key, cloud, mastering(root / "speech.wav"))
+    embedded = subprocess.check_output(
+        [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-i",
+            str(out / "lesson.mp4"),
+            "-map",
+            "0:s:0",
+            "-f",
+            "srt",
+            "pipe:1",
+        ],
+        timeout=30,
+    ).decode("utf8")
+    check_captions((out / "lesson.srt").read_text(), embedded)
     streams = json.loads(
         subprocess.check_output(
             [
@@ -201,7 +240,8 @@ def encode(root, out, n, events, cloud=True):
                 "-of",
                 "json",
                 str(out / "lesson.mp4"),
-            ]
+            ],
+            timeout=30,
         )
     )["streams"]
     if sorted(x["codec_name"] for x in streams) != ["aac", "h264", "mov_text"] or any(
@@ -227,7 +267,20 @@ def render_directed(out, n, copy, source, trace):
             raise ValueError("unapproved voices")
         if current.get():
             current.get().mark("timing")
-        events = fit(blocks, n, root)
+        try:
+            events = fit(blocks, n, root)
+        except ValueError as exc:
+            job = current.get()
+            if (
+                job
+                and str(exc).split()[2:3] not in (["0"], ["2"])
+                and str(exc).startswith(("section overflow ", "section underfill "))
+            ):
+                if (job.state.get("correction") or {}).get("attempt", 0) < 2:
+                    job.call("timing", issue=str(exc))
+                else:
+                    job.stage = "timing_limit"
+            raise
         report = evidence(n, events, copy)
         if current.get():
             current.get().mark("render")
@@ -236,6 +289,8 @@ def render_directed(out, n, copy, source, trace):
             json.dumps(report, ensure_ascii=False, indent=2)
         )
         encode(root, out, n, events, cloud)
+        if current.get():
+            current.get().mark("media_check")
         verify(out, root, events, key, stamp)
     turns = sum(e - t >= 40 for s, t, e, i, l in events)
     if turns < 20 or events[-1][2] != 6000:

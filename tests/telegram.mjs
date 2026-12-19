@@ -1,0 +1,56 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+const root='../supabase/functions/telegram-bot/';
+globalThis.Deno={env:{get:k=>({SUPABASE_URL:'https://mock.invalid',SUPABASE_SERVICE_ROLE_KEY:'test',TELEGRAM_BOT_TOKEN:'dummy'})[k]}};
+const {identify}=await import(root+'auth.js');
+const {view,week,commands}=await import(root+'menu.js');
+const {deliver,unpack}=await import(root+'media.js');
+const {flush,handle}=await import(root+'bot.js');
+const state={verified:1,preview_queue:[],aura_reserved_today:0,stage:'verified',hours:[10,14,18],updated:new Date().toISOString(),history:[{day:'2026-12-18',record:{introduced:[],review:[],active:[]},sha:'hash'}],recent_calls:[],quota:[],events:[],manual:0,files:{'hash:lesson.mp4':'cached'}};
+const u={update_id:99,message:{from:{id:5},chat:{id:5,type:'private'},text:'/start'}};
+test('Private numeric owner only',async()=>{
+ assert.equal(await identify({owner:5},u),5);
+ assert.equal(await identify({owner:4},u),undefined);
+ assert.equal(await identify({},u),undefined);
+ for(const type of ['group','supergroup','channel'])assert.equal(await identify({owner:5},{...u,message:{...u.message,chat:{id:5,type}}}),undefined);
+ assert.equal(await identify({owner:5},{update_id:10,callback_query:{from:{id:1},message:u.message}}),undefined);
+});
+test('Menu paths and callback limits',()=>{
+ for(const route of [...Object.keys(commands),'control','lesson:1','scripts:0']){
+ const v=view(state,route);
+ assert.ok(v.text.length>0&&v.text.length<4096);
+ assert.ok(!v.text.includes('undefined'));
+ for(const b of v.reply_markup.inline_keyboard.flat())assert.ok(Buffer.byteLength(b.callback_data)<65);
+ }
+ assert.match(week(state),/не завершена/);
+});
+test('Existing file_id avoids a second storage fetch',async()=>{
+ let count=0;
+ globalThis.fetch=async(url,o)=>{count++;assert.ok(url.endsWith('/sendVideo'));assert.equal(JSON.parse(o.body).video,'cached');return Response.json({ok:true,result:true})};
+ await deliver(5,state,1,'lesson.mp4',null,'test');assert.equal(count,1);
+});
+test('Bad archive rejected',()=>assert.throws(()=>unpack(new Uint8Array(2))));
+test('Duplicate command cannot send twice',async()=>{
+ let calls=0;
+ globalThis.fetch=async(url,o)=>{calls++;assert.ok(url.endsWith('mm_console'));return Response.json({duplicate:true})};
+ await handle(5,u);assert.equal(calls,1);
+});
+test('Unavailable Telegram requeues delivery',async()=>{
+ const log=[];
+ globalThis.fetch=async(url,o)=>{
+ if(url.endsWith('/sendVideo'))return Response.json({ok:false,error_code:429});
+ const {p}=JSON.parse(o.body);log.push(p);
+ return Response.json(log.length===1?{...state,event:{kind:'video',n:1,reserved:'ticket'}}:{});
+ };
+ await flush(5);
+ assert.equal(log[1].reservation,'ticket');assert.equal(log[1].failure,'sendVideo 429');
+});
+test('Denied action before confirmation',async()=>{
+ const calls=[];
+ globalThis.fetch=async(url,o)=>{
+ calls.push(JSON.parse(o.body));
+ return Response.json(url.endsWith('mm_console')?{confirmation:'nonce'}:{ok:true,result:true});
+ };
+ await handle(5,{...u,message:{...u.message,text:'/pause'}});
+ assert.equal(calls[0].p.cmd,'pause');assert.equal(calls[1].reply_markup.inline_keyboard[0][0].callback_data,'confirm:nonce');
+});

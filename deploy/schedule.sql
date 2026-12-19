@@ -15,13 +15,6 @@ end $$;
 insert into storage.buckets (id,name,public,file_size_limit)
 values ('mandarin-private','mandarin-private',false,16000000)
 on conflict (id) do nothing;
-select cron.schedule('mandarin-daily','23 10,14,18 * * *',$job$
-  select net.http_post(
-    url := (select decrypted_secret from vault.decrypted_secrets where name='mandarin_url'),
-    headers := jsonb_build_object('Authorization','Bearer '||
-      (select decrypted_secret from vault.decrypted_secrets where name='mandarin_secret')),
-    body := '{}'::jsonb, timeout_milliseconds := 120000)
-  where exists(select from lesson_private.factory where cardinality(previews)>0
-    or pending is not null or (jsonb_array_length(history)<30 and
-      coalesce((history->-1->>'day')::date,date '1970-01-01') < (now() at time zone 'America/New_York')::date));
-$job$);
+-- Use the current owner-selected schedule. Reapplying must not bypass pause.
+select cron.schedule('mandarin-daily','23 '||array_to_string(hours,',')||' * * *','select lesson_private.daily()')
+from lesson_private.telegram where id;

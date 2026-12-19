@@ -153,6 +153,7 @@ def shots(root, n, events, key, cloud, lean):
         if finish - stop > 22:
             keys.update((stop + 9, stop + 12))
         first = i != chapter
+        complete = False
         steps = (5 if lean else 8) if first else 0
         if not first and num and events[num - 1][2] - events[num - 1][1] >= 40:
             steps = 3
@@ -196,6 +197,8 @@ def shots(root, n, events, key, cloud, lean):
                 if ink
                 else None
             )
+            if ink and k < stop and stroke == 1 and not (steps and k == show):
+                complete = True
             im = art.frame(
                 n,
                 i,
@@ -227,6 +230,8 @@ def shots(root, n, events, key, cloud, lean):
             else:
                 yield k, im
             previous = im
+        if ink and practice and not complete:
+            raise ValueError("incomplete handwriting")
         chapter = i
     closing = art.poster(n, end=True)
     for j in range(8):
@@ -247,8 +252,7 @@ def render(root, out, n, events, key, cloud, filter_audio):
         since = time.monotonic()
         lean = cloud_host or bool(attempt)
         width, height = (1280, 720) if lean else (1920, 1080)
-        if attempt and cloud_host:
-            width, height = 960, 540
+        # Retry with stronger compression at the same canvas size.
         last = -1
         count = 0
         try:
@@ -331,6 +335,7 @@ def render(root, out, n, events, key, cloud, filter_audio):
     stats = {
         "size": video.stat().st_size,
         "frames": count,
+        "handwriting_checked": True,
         "resolution": [width, height],
         "seconds": round(time.monotonic() - since, 1),
         "timebase_fps": FPS,

@@ -25,3 +25,4 @@ jobs:
           pip install '.[test,studio]' numpy pypinyin==0.55.0
           python -m pytest -q
           node tests/storage-boundary.mjs
+          node --test tests/telegram.mjs

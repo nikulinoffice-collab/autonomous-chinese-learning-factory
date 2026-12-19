@@ -91,6 +91,8 @@ def approved(job):
         return parse(json.dumps(d["body"]), review), d["source"], d["trace"]
     api = Budget(ledger=lesson_ledger())
     api.history = mem
+    api.resources = job.state.get("resources")
+    api.correction = job.state.get("correction")
     u, source, trace = generate(n, api, review)
     job.call(
         "approve",

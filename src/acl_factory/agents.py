@@ -197,6 +197,65 @@ def identity(s):
     return re.sub("[^a-z0-9]", "", s.lower().split("/")[-1].split(":")[0])
 
 
+def eligible(pool, resources):
+    from .gateway import ROUTES as endpoints
+
+    if resources is None:
+        return pool
+
+    def free(r):
+        row = resources.get(endpoints[r][0], {})
+        return max(0, 7 - row.get("used", 7)) if row.get("ready") else 0
+
+    ready = [r for r in pool if free(r)]
+    ready.sort(key=lambda r: r != "openrouter/free")
+    if len(ready) < 2 and not (ready == ["openrouter/free"] and free(ready[0]) >= 2):
+        raise ValueError("review capacity")
+    return ready
+
+
+def acoustic_prompt(request, n):
+    _, problem, section, delta = request["issue"].split()
+    if int(section) in (0, 2):
+        raise ValueError("fixed section needs timing fallback")
+    from .lesson_v2 import TITLES
+
+    section = int(section)
+    field = (
+        "scene",
+        "scene",
+        "words",
+        "words",
+        "dialogs",
+        "examples",
+        "examples",
+        "dialogs",
+        "dialogs",
+        "examples",
+        "words",
+        "homework",
+    )[section]
+    old = request["prior"]
+    targets = old[field]
+    idx = None
+    if isinstance(targets, list):
+        indices = range(len(targets))
+        if field == "dialogs":
+            indices = range(4) if section == 4 else range(4, 8)
+        idx = (max if problem == "overflow" else min)(
+            indices, key=lambda k: len(targets[k][1])
+        )
+    goal = "shorten" if problem == "overflow" else "expand"
+    prompt = (
+        f"Lesson {n}, {course()[n - 1].topic}. For {TITLES[section]} {goal} spoken duration by up to {abs(int(delta)) / 10:g}s. "
+        f"Return only JSON with key replacement for {field}"
+        + (f"[{idx}]" if idx is not None else "")
+        + ". Keep type and meaning. Preserve all Hanzi in pairs [Hanzi,English]. Natural American English, max 5 words per gloss, 8 per translation, 6 in scene, 3-9 homework. Data: "
+        + json.dumps(old, ensure_ascii=False, separators=(",", ":"))
+    )
+    return prompt, (old, field, idx)
+
+
 def generate(n, api, review=()):
     from .gateway import ROUTES as endpoints
     from .lesson_v2 import lesson_script
@@ -215,8 +274,12 @@ def generate(n, api, review=()):
             " Reuse earlier vocabulary naturally in dialogues where relevant. Never introduce these as new: "
             + ",".join(list(known)[-65:])
         )
+    pool = eligible(pool, getattr(api, "resources", None))
     prompt = base
     repair = None
+    if getattr(api, "correction", None):
+        prompt, repair = acoustic_prompt(api.correction, n)
+        base = prompt
     trace = []
 
     def call(route, text, limit):
@@ -238,6 +301,18 @@ def generate(n, api, review=()):
                 if repair is not None:
                     old, field, idx = repair
                     delta = json.loads(raw)
+                    if getattr(api, "correction", None) and idx is not None:
+                        replacement = (
+                            delta.get("replacement")
+                            if isinstance(delta, dict)
+                            else None
+                        )
+                        if (
+                            not isinstance(replacement, list)
+                            or len(replacement) != 2
+                            or replacement[0] != old[field][idx][0]
+                        ):
+                            raise ValueError("changed target")
                     if not isinstance(delta, dict) or list(delta) != ["replacement"]:
                         raise ValueError("repair")
                     if idx is None:
@@ -289,7 +364,16 @@ def generate(n, api, review=()):
             break
         if u is None:
             continue
-        for route in pool[1:] + ([writer] if writer == "openrouter/free" else []):
+        from .recovery import current
+
+        if current.get():
+            current.get().mark("review")
+        repeats = (
+            2 if getattr(api, "resources", None) and sum(api.calls.values()) <= 2 else 1
+        )
+        for route in pool[1:] + (
+            [writer] * repeats if writer == "openrouter/free" else []
+        ):
             try:
                 verdict, critic = call(route, critic_prompt(u, n), 160)
             except Denied:
@@ -299,6 +383,8 @@ def generate(n, api, review=()):
             if verdict.strip() == "PASS":
                 return u, writer, trace + ["reviewed by " + route]
             trace.append("review_rejected")
+            repair = None
+            base = writer_prompt(n, review)
             from .memory import payload
 
             old = payload(u)

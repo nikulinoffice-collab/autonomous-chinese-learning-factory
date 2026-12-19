@@ -85,7 +85,6 @@ def synthesize(lines):
     def cache(v, t):
         return "pcm-" + digest(("aura2/" + v + "/" + t).encode())
 
-    account, token = credentials()
     unique = list(dict.fromkeys(lines))
     if not unique or any(
         v not in SPEAKERS or not t.strip() or len(t) > 300 for v, t in unique
@@ -104,6 +103,7 @@ def synthesize(lines):
     units = sum(len(t) for _, t in unique)
     if units > LIMIT:
         raise Denied("budget")
+    account, token = credentials()
     ledger = RemoteLedger()
     ledger.reserve("aura", units)
     deadline = time.monotonic() + 600

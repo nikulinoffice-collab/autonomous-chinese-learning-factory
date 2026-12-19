@@ -96,7 +96,48 @@ def validate(blob, n, legacy=False):
             or len({x[0] for x in t["introduced"]}) != len(t["introduced"])
         ):
             raise ValueError("teaching identity")
-        return {k: t[k] for k in ("introduced", "review", "active", "contextual")}
+        record = {k: t[k] for k in ("introduced", "review", "active", "contextual")}
+        if run.get("release") == 13:
+            roles = json.loads(z.read("roles.json"))
+            audio = json.loads(z.read("audio-qa.json"))
+            motion = json.loads(z.read("motion.json"))
+            if not (
+                motion.get("handwriting_checked")
+                and motion["frames"] >= 800
+                and motion["resolution"] in ([1280, 720], [1920, 1080])
+                and t["turns"] == audio["turns"] >= 20
+                and audio["minimum_envelope_correlation"] >= 0.92
+                and t["dialogues"] == 2
+                and t["examples"] == 10
+                and 4 <= t["quiz"] <= 6
+                and t["first_mandarin"] <= 25
+            ):
+                raise ValueError("release evidence")
+            if not all(roles["qa"].values()) or not roles["reviewer"]["decisions"][
+                -1
+            ].startswith("reviewed by "):
+                raise ValueError("unapproved archive")
+            record.update(
+                {
+                    k: t[k]
+                    for k in (
+                        "topic",
+                        "turns",
+                        "quiz",
+                        "dialogues",
+                        "examples",
+                        "english_characters",
+                        "seconds",
+                        "first_mandarin",
+                    )
+                }
+            )
+            record.update(
+                models=roles["reviewer"]["decisions"],
+                duration=run["elapsed"],
+                voices=meta["speakers"],
+            )
+        return record
 
 
 def request(store, op, **kw):
@@ -229,7 +270,24 @@ def process(store, make):
         try:
             result = job.run(make)
         except Exception as exc:
-            job.mark("failed/" + job.stage + "/" + type(exc).__name__)
+            reason = (
+                str(exc)
+                if str(exc)
+                in (
+                    "review capacity",
+                    "AI script invalid",
+                    "budget",
+                    "quota",
+                    "credentials",
+                    "stale approval",
+                    "readback",
+                    "staged ZIP",
+                    "archive sequence",
+                    "package members",
+                )
+                else type(exc).__name__
+            )
+            job.mark("failed/" + job.stage + "/" + reason)
             raise
         finally:
             current.reset(token)

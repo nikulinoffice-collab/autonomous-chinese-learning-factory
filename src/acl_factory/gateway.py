@@ -169,6 +169,15 @@ class Budget:
                             role=self.role,
                             route=route,
                             status=status,
+                            model=(
+                                data.get("model")
+                                if isinstance(data, dict)
+                                and isinstance(data.get("model"), str)
+                                and re.fullmatch(
+                                    r"[a-zA-Z0-9@_:./-]{1,120}", data["model"]
+                                )
+                                else None
+                            ),
                             reserve=reserve,
                             tokens={
                                 k: v

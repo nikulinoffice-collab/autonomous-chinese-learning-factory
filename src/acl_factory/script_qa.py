@@ -56,6 +56,16 @@ def audit(n, blocks, u):
     chars = sum(
         len(text) for _, text in {(x.speaker, x.text) for x in lines if not x.phrase}
     )
+    if not (
+        6 <= len(words) <= 8
+        and len(u.examples) == 2
+        and len(u.sentences) == 10
+        and len(u.review) <= 5
+        and quiz >= 4
+    ):
+        raise ValueError("density")
+    if not {"orpheus", "luna"} == {x.speaker for x in lines if not x.phrase}:
+        raise ValueError("voice profile")
     if turns < 20 or not 4 <= quiz <= 6 or chars > 3400:
         raise ValueError("practice or speech budget")
     return {
@@ -88,6 +98,10 @@ def evidence(n, events, u):
         grammar=blocks[5][0].text,
         turns=sum(e - t >= 40 for _, t, e, _, _ in events),
     )
+    if result["turns"] < 20 or any(
+        x.gap >= 4 and e - stop < 40 for _, stop, e, _, x in events
+    ):
+        raise ValueError("practice timing")
     result["spoken_counts"] = dict(Counter(x.text for *_, x in events if x.phrase))
     result["introduced"] = [[p.hanzi, p.pinyin, p.gloss] for p in u.words]
     result["active"] = [p.hanzi for p in u.review[:2] + u.review[3:5]]
