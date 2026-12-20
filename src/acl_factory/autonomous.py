@@ -266,6 +266,10 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
     def do_GET(self):
+        if self.path.startswith("/oauth/youtube/"):
+            from .youtube_link import handle
+
+            return handle(self, Store())
         if self.path == "/monitor":
             self.send_response(303)
             self.send_header("Location", "https://t.me/MandarinMinutesFactoryBot")
