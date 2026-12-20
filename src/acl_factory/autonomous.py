@@ -275,7 +275,15 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
+    def do_HEAD(self):
+        from .public_site import serve
+        if not serve(self):
+            self.send_error(404)
+
     def do_GET(self):
+        from .public_site import serve
+        if serve(self):
+            return
         if self.path.startswith("/oauth/youtube/"):
             from .youtube_link import handle
 
@@ -292,6 +300,14 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
 
     def do_POST(self):
+        from .public_site import CONNECT, ORIGIN
+        if self.path in CONNECT:
+            if (self.headers.get("Origin") != ORIGIN or self.headers.get("Content-Length") != "9"
+                    or self.headers.get("Transfer-Encoding") or self.rfile.read(9) != b"agree=yes"):
+                self.send_error(403)
+                return
+            from .youtube_link import handle
+            return handle(self, Store())
         secret = os.environ["CRON_SECRET"]
         if self.path not in (
             "/daily",

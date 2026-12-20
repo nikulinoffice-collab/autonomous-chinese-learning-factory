@@ -90,7 +90,7 @@ def handle(h,store):
     if not client.endswith(".apps.googleusercontent.com") or not secret or not re.fullmatch(r"UC[\w-]{22}",channel,re.ASCII):
         return reply(503,"YouTube configuration incomplete")
     try:
-        if h.path in (START, START+"/extended"):
+        if h.command == "POST" and h.path in (START, START+"/extended"):
             cookie,url=begin(client,h.path!=START)
             return reply(303,location=url,cookie=cookie)
         if urlsplit(h.path).path!=CALLBACK:
