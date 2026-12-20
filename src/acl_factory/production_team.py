@@ -21,17 +21,18 @@ def produce(out: Path, n: int, day: str):
         raise ValueError("course range")
     u, source, trace = approved(job) if job else write_copy(n, day)
     lesson = lesson_at(n)
+    topic = u.scene if u.plan else lesson.topic
     state["director"] = {"day": day, "lesson": lesson.lesson_id, "duration": ENDS[-1]}
     state["manager"] = {
         "previous": [lesson_at(i).lesson_id for i in (n - d for d in OFFSETS if n > d)],
-        "next": lesson_at(n + 1).topic,
+        "next": None if u.plan else lesson_at(n + 1).topic,
     }
     state["resources"] = {
         "allow": [r for r in ROUTES if not r.startswith("cf/")],
         "max_calls": 4,
     }
     if job:
-        sources = {p.hanzi for p in u.review}
+        sources = {p.hanzi for p in u.review} | set((u.plan or {}).get("focus", []))
         state["manager"]["previous"] = [
             lesson_at(i + 1).lesson_id
             for i, x in enumerate(job.history)
@@ -43,7 +44,7 @@ def produce(out: Path, n: int, day: str):
         all(x) for x in state["research"].values()
     ):
         raise ValueError("source")
-    state["strategy"] = {"topic": lesson.topic, "sections": TITLES}
+    state["strategy"] = {"topic": topic, "sections": TITLES}
     state["teacher"] = {
         "targets": [p.gloss for p in u.words],
         "prior": [p.hanzi for p in u.review],
@@ -65,11 +66,7 @@ def produce(out: Path, n: int, day: str):
         "opening": [x["spoken"] for x in script[:3]],
     }
     spoken = " ".join(state["reviewer"]["opening"])
-    if (
-        lesson.topic not in spoken
-        or f"lesson {n}." not in spoken
-        or "welcome" not in spoken
-    ):
+    if topic not in spoken or f"lesson {n}." not in spoken or "welcome" not in spoken:
         raise ValueError("opening")
     state["facts"] = sorted(
         {x["spoken"] for x in script if x["direction"] in ("model", "slow")}

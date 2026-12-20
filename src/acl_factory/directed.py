@@ -298,8 +298,8 @@ def render_directed(out, n, copy, source, trace):
         raise ValueError("lesson acceptance")
     info = {
         "lesson": lesson.lesson_id,
-        "title": f"{CHANNEL} | Lesson {n} | {lesson.topic}",
-        "description": f"Practice {lesson.topic} with {turns} speaking turns.",
+        "title": f"{CHANNEL} | Lesson {n} | {report['topic']}",
+        "description": f"Practice {report['topic']} with {turns} speaking turns.",
         "voice": "directed",
         "speakers": ["orpheus", "luna", "zm_yunxi"],
         "status": "needs_approval",

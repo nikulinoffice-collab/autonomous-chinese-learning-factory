@@ -35,7 +35,7 @@ export function teaching(pack) {
         return 'Архив ранней версии. Доступны субтитры.';
     const lines = pack.json('script.json');
     const turns = [...new Set(lines.map(x => x.section))];
-    const glossary = t.introduced.map(x => x.join(' · ')).join('\n');
+    const glossary = (t.targets || t.introduced).map(x => x.join(' · ')).join('\n');
     const body = [1, 5, 7, 11].map(i => turns[i] + '\n' + lines.filter(x => x.section === turns[i]).map(x => x.spoken).join('\n')).join('\n\n');
     return [t.topic, glossary, body, 'Решения моделей', ...(roles?.reviewer?.decisions || [])].join('\n\n');
 }

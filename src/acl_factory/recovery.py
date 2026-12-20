@@ -86,17 +86,39 @@ def validate(blob, n, legacy=False):
                 "review": [],
             }
         t = json.loads(z.read("teaching.json"))
+        targets = t.get("targets", t["introduced"])
         if (
             run.get("format") != 12
             or meta["speakers"] != ["orpheus", "luna", "zm_yunxi"]
             or t["lesson"] != n
-            or t["topic"] != lesson.topic
+            or (not t.get("course") and t["topic"] != lesson.topic)
             or t["seconds"] != 600
-            or not 6 <= len(t["introduced"]) <= 8
-            or len({x[0] for x in t["introduced"]}) != len(t["introduced"])
+            or not 6 <= len(targets) <= 8
+            or len({x[0] for x in targets}) != len(targets)
+        ):
+            raise ValueError("teaching identity")
+        if "targets" in t and (
+            t["introduced"]
+            or t.get("course", {}).get("kind") not in ("practice", "assessment")
         ):
             raise ValueError("teaching identity")
         record = {k: t[k] for k in ("introduced", "review", "active", "contextual")}
+        if t.get("course"):
+            from .course_engine import target
+
+            plan = t["course"]
+            if (
+                not plan.get("reviewed")
+                or any(plan.get(k) != v for k, v in target(plan["step"]).items())
+                or t["topic"] != json.loads(z.read("roles.json"))["writer"]["story"]
+            ):
+                raise ValueError("teaching identity")
+            record["course"] = plan
+            if plan["kind"] != "learn":
+                if set(plan["focus"]) != {x[0] for x in targets}:
+                    raise ValueError("review targets")
+                record["introduced"] = []
+                record["review"] = record["review"] + plan["focus"]
         if run.get("release") == 13:
             roles = json.loads(z.read("roles.json"))
             audio = json.loads(z.read("audio-qa.json"))
@@ -151,8 +173,11 @@ def reconcile_retired(items, history, retired):
         return items
     from datetime import date
 
-    expected = {f"{n:02}.zip": date.fromisoformat(history[n-1]["day"])
-                for n in retired if type(n) is int and 1 < n <= len(history)}
+    expected = {
+        f"{n:02}.zip": date.fromisoformat(history[n - 1]["day"])
+        for n in retired
+        if type(n) is int and 1 < n <= len(history)
+    }
     if len(expected) != len(retired) or any(name in expected for name, _ in items):
         raise ValueError("archive sequence")
     return sorted([*items, *expected.items()], key=lambda item: int(item[0][:-4]))
@@ -206,7 +231,9 @@ class Job:
             print("preview queued", n, type(exc).__name__, flush=True)
 
     def run(self, make):
-        items = reconcile_retired(self.store.history(), self.history, self.state.get("retired", []))
+        items = reconcile_retired(
+            self.store.history(), self.history, self.state.get("retired", [])
+        )
         n = self.n
         if not len(self.history) <= len(items) <= n:
             raise ValueError("missing or extra archive")
@@ -223,7 +250,11 @@ class Job:
             if not pending and n != 1:
                 raise ValueError("unregistered archive")
         else:
-            if items and str(items[-1][1]) >= self.state["day"] and not self.state.get("buffer"):
+            if (
+                items
+                and str(items[-1][1]) >= self.state["day"]
+                and not self.state.get("buffer")
+            ):
                 return "idle"
             if make is None:
                 return "idle"
@@ -252,12 +283,31 @@ class Job:
         backup = None
         if pending and "models" in record:
             with zipfile.ZipFile(io.BytesIO(data)) as z:
-                backup = {name:z.read(name).decode() for name in
-                          ("script.json","teaching.json","lesson.srt","review.json","roles.json","run.json")}
+                backup = {
+                    name: z.read(name).decode()
+                    for name in (
+                        "script.json",
+                        "teaching.json",
+                        "lesson.srt",
+                        "review.json",
+                        "roles.json",
+                        "run.json",
+                    )
+                }
             backup["standard"] = Path(__file__).with_name("standard.json").read_text()
             from .memory import index, select
-            backup["selected"] = [[p.hanzi,p.pinyin,p.gloss] for p in select(n,index(self.history))]
-            backup["checksum"] = digest(json.dumps(backup,sort_keys=True).encode())
+
+            selected = select(n, index(self.history))
+            if record.get("course"):
+                from .course_engine import prepare, progression
+
+                progression([*self.history, {"record": record}])
+
+                expected, selected = prepare(self.history, index(self.history))
+                if any(record["course"].get(k) != v for k, v in expected.items()):
+                    raise ValueError("curriculum prerequisite")
+            backup["selected"] = [[p.hanzi, p.pinyin, p.gloss] for p in selected]
+            backup["checksum"] = digest(json.dumps(backup, sort_keys=True).encode())
         self.call("verify", number=n, sha=digest(data), record=record, backup=backup)
         if pending:
             self.preview(n, pending)

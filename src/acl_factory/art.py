@@ -25,9 +25,13 @@ TONES = ["#667182", "#C32D43", "#BB5704", "#008058", "#255BBD"]
 
 STROKES = json.loads(Path(__file__).with_name("strokes.json").read_text())
 SYL = {}
+CURRENT_TITLE = None
 
 
 def register(u):
+    global CURRENT_TITLE
+    CURRENT_TITLE = u.scene if getattr(u, "plan", None) else None
+    base.cache_clear()
     SYL.clear()
     SYL.update({p.hanzi: p.pinyin.split() for p in u.approved})
     root = Path(os.environ.get("MANDARIN_ASSETS", "/opt/mandarin"))
@@ -322,7 +326,7 @@ def base(n, i):
     label(
         d,
         (1226, 49),
-        f"LESSON  {n:02}    /    {lesson_at(n).topic}",
+        f"LESSON  {n:02}    /    {(CURRENT_TITLE or lesson_at(n).topic)}",
         26,
         fg,
         "rm",
@@ -368,7 +372,7 @@ def poster(n, phase=1, end=False):
     label(d, (142, 76), "Mandarin Minutes", 31, WHITE, "lm")
     pill(d, 68, 170, 234, 61, CORAL)
     label(d, (185, 198), "RECAP" if end else f"LESSON  {n:02}", 33, WHITE)
-    title = "See you soon!" if end else lesson.topic
+    title = "See you soon!" if end else (CURRENT_TITLE or lesson.topic)
     if len(title) > 13 and " " in title:
         parts = title.rsplit(" ", 1)
     else:
@@ -378,7 +382,7 @@ def poster(n, phase=1, end=False):
     label(
         d,
         (70, 490),
-        "   ·   ".join(list(SYL)[:2]) if SYL else lesson.topic,
+        "   ·   ".join(list(SYL)[:2]) if SYL else (CURRENT_TITLE or lesson.topic),
         60,
         GOLD,
         "lm",
@@ -639,7 +643,7 @@ def frame(
             if line.gap >= 4
             else "Mandarin Minutes"
             if i == 0
-            else lesson_at(n).topic,
+            else (CURRENT_TITLE or lesson_at(n).topic),
             26,
             TEAL,
             limit=594,

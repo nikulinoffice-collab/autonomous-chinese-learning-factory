@@ -11,7 +11,7 @@ TITLES = (
     "Welcome",
     "First conversation",
     "Quick review",
-    "New vocabulary",
+    "Key vocabulary",
     "Useful phrases",
     "Grammar in action",
     "Listening",
@@ -78,6 +78,7 @@ def tone(p):
 
 def lesson_script(n, u):
     first, second = u.scenes
+    topic = u.scene if u.plan else lesson_at(n).topic
     context, responses = list(first), list(second)
     copy = {
         "scene": u.scene,
@@ -122,20 +123,26 @@ def lesson_script(n, u):
     blocks[0] = [
         Line(f"Hello, and welcome to {CHANNEL}!", "welcome"),
         Line(f"This is lesson {n}.", "title"),
-        Line("Today's topic is " + lesson_at(n).topic + ".", "title"),
+        Line("Today's topic is " + topic + ".", "title"),
         extra("Listen for the key idea."),
     ]
     blocks[1] = [
-        Line(copy["scene"], "story"),
+        Line(("Listen for the main idea." if u.plan else copy["scene"]), "story"),
         *exchange(first),
         extra("Which words did you recognize?"),
     ]
     if u.review:
-        blocks[2] = [Line(copy["warmup"] + " Recall earlier lessons.")]
+        blocks[2] = [
+            Line(
+                copy["warmup"]
+                if u.plan and len(u.review) >= 3
+                else copy["warmup"] + " Recall earlier lessons."
+            )
+        ]
         for j, p in enumerate(u.review[:3]):
             blocks[2].extend(
                 ask("Translate. " + p.gloss, p)
-                if j < 2
+                if j < 2 or u.plan
                 else [
                     say(p),
                     Line(p.gloss.rstrip(".!?") + ".", "answer", speaker="luna"),
@@ -150,17 +157,23 @@ def lesson_script(n, u):
             say(u.words[2], 4),
             Line("Compare those two sounds."),
         ]
-    blocks[3] = [Line(copy["pitch"])]
+    revisiting = u.plan and u.plan["kind"] != "learn"
+    blocks[3] = [
+        Line("Recall the meaning before the answer." if revisiting else copy["pitch"])
+    ]
     previous_tip = None
     for j, p in enumerate(u.words):
-        blocks[3] += [
-            Line(
-                p.gloss[0].upper() + p.gloss[1:].rstrip(".!?") + ".",
-                "answer",
-                speaker="luna",
-            ),
-            say(p, 4.5, slow=True),
-        ]
+        if revisiting:
+            blocks[3] += ask("Recall. " + p.gloss, p)
+        else:
+            blocks[3] += [
+                Line(
+                    p.gloss[0].upper() + p.gloss[1:].rstrip(".!?") + ".",
+                    "answer",
+                    speaker="luna",
+                ),
+                say(p, 4.5, slow=True),
+            ]
         if j < 4 and p.hanzi not in {x.hanzi for x in u.sentences}:
             tip = tone(p)
             blocks[3] += [
@@ -231,7 +244,7 @@ def lesson_script(n, u):
             )
     used = Counter(x.text for block in blocks for x in block if x.phrase)
     pool = [p for p in responses + context + list(u.words) if used[p.hanzi] < 4]
-    picks = list(u.review[3:5]) + list({p.hanzi: p for p in pool}.values())
+    picks = list(u.review[3:7]) + list({p.hanzi: p for p in pool}.values())
     blocks[9] = [
         Line("Four answers, no hints.", "coach"),
         *ask(copy["quiz_a"], u.examples[0]),
@@ -248,11 +261,21 @@ def lesson_script(n, u):
     blocks[11] = [
         Line("Your homework. " + copy["homework"], "coach"),
         Line(
-            "Next up. " + lesson_at(n + 1).topic + ".",
+            (
+                "Keep practicing for the next lesson."
+                if u.plan
+                else "Next up. " + lesson_at(n + 1).topic + "."
+            ),
             "story",
         ),
         Line(copy["goodbye"], "welcome", optional=True),
     ]
+    if u.plan:
+        if u.plan["kind"] == "assessment":
+            blocks[8][0] = Line("Test yourself without hints.")
+            blocks[9][0] = Line("Final check. Count your correct answers.")
+        if u.plan["kind"] == "practice":
+            blocks[8][0] = Line("Practice both roles from memory.")
     from .script_qa import audit
 
     audit(n, blocks, u)

@@ -58,7 +58,7 @@ def audit(n, blocks, u):
         6 <= len(words) <= 8
         and len(u.examples) == 2
         and len(u.sentences) == 10
-        and len(u.review) <= 5
+        and len(u.review) <= 7
         and quiz >= 4
     ):
         raise ValueError("density")
@@ -68,7 +68,7 @@ def audit(n, blocks, u):
         raise ValueError("practice or speech budget")
     return {
         "lesson": n,
-        "topic": lesson_at(n).topic,
+        "topic": u.scene if u.plan else lesson_at(n).topic,
         "words": len(words),
         "examples": len(u.sentences),
         "dialogues": 2,
@@ -102,7 +102,16 @@ def evidence(n, events, u):
         raise ValueError("practice timing")
     result["spoken_counts"] = dict(Counter(x.text for *_, x in events if x.phrase))
     result["introduced"] = [[p.hanzi, p.pinyin, p.gloss] for p in u.words]
-    result["active"] = [p.hanzi for p in u.review[:2] + u.review[3:5]]
+    if u.plan:
+        from .course_engine import evidence as course_evidence
+
+        result["course"] = course_evidence(u, u.plan)
+        result["active"] = [p.hanzi for p in u.review] + u.plan["focus"]
+        if u.plan["kind"] != "learn":
+            result["targets"] = result["introduced"]
+            result["introduced"] = []
+    else:
+        result["active"] = [p.hanzi for p in u.review[:2] + u.review[3:5]]
     from .recovery import current
     from .memory import index
 
@@ -112,6 +121,9 @@ def evidence(n, events, u):
         if job
         else []
     )
+    from .course_engine import INTERVALS
+
+    prior = index(job.history) if job else {}
     result["usage"] = {}
     for p in u.words + u.review:
         uses = [
@@ -122,7 +134,19 @@ def evidence(n, events, u):
             "meaning": p.gloss,
             "contexts": uses,
             "occurrences": len(uses),
-            "review_slots": [n + d for d in (1, 3, 7, 14, 28)] if p in u.words else [],
+            # Only the next due date is known until another active attempt occurs.
+            "review_slots": [
+                n
+                + INTERVALS[
+                    min(
+                        7,
+                        len(prior.get(p.hanzi, {}).get("active", []))
+                        + int(p.hanzi in result["active"]),
+                    )
+                ]
+            ]
+            if p.hanzi in result["active"] or p in u.words
+            else [],
         }
     return result
 

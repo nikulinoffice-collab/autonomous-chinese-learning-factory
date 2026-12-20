@@ -1,0 +1,116 @@
+from dataclasses import replace
+import pytest
+from acl_factory import course_engine as ce, agents
+from acl_factory.lesson_v2 import lesson_script
+from acl_factory.directed import estimate
+from acl_factory.curriculum import Phrase
+from acl_factory.memory import index
+from acl_factory.script_qa import audit
+
+
+def test_decade():
+    history = []
+    mem = {}
+    goals = set()
+    levels = set()
+    for step in range(3650):
+        n = step + 1
+        p, review = ce.select_material(ce.target(step), history, mem)
+        assert p["goal"] not in goals
+        goals.add(p["goal"])
+        levels.add(p["level"])
+        assert p["requires"] == (step - 1 if step else None)
+        active = [x.hanzi for x in review] + p["focus"]
+        assert len(active) == len(set(active))
+        if step % 7 == 6:
+            assert not set(p["focus"]).intersection(
+                history[-1]["record"]["course"]["focus"]
+            )
+        assert not (set(active) - mem.keys())
+        for z in active:
+            mem[z]["active"].append(n)
+            mem[z]["seen"].append(n)
+        fresh = []
+        if p["kind"] == "learn":
+            for i in range(8):
+                z = str(n * 10 + i)
+                fresh.append([z, "x", "X"])
+                mem[z] = dict(phrase=Phrase(z, "x", "X"), active=[], seen=[], first=n)
+        history.append(
+            dict(
+                record=dict(
+                    course=dict(p, grammar="X", reviewed=True),
+                    introduced=fresh,
+                    review=active,
+                    active=active,
+                )
+            )
+        )
+    assert len(levels) == 9 and p["continuing"]
+    assert ce.progression(history) == ce.target(3650)
+    assert index(history) == mem
+    unseen = sum(not r["active"] for r in mem.values())
+    print(len(mem), unseen, sum(len(r["active"]) for r in mem.values()))
+    assert unseen < 30
+    history[5]["record"]["active"] = []
+    with pytest.raises(ValueError):
+        ce.progression(history)
+
+
+@pytest.mark.parametrize("step", [0, 5, 6, 3650])
+def test_sections(markers, step):
+    p = ce.target(step)
+    p.update(
+        focus=[] if p["kind"] == "learn" else [x.hanzi for x in markers.words],
+        meanings={},
+    )
+    review = tuple(Phrase(str(i), "x", "X") for i in range(7))
+    u = replace(markers, plan=p, scene="Marker Alpha", review=review)
+    blocks = lesson_script(step + 2, u)
+    estimate(blocks)
+    assert len(audit(step + 2, blocks, u)["review"]) == 7
+    assert len(agents.critic_prompt(u, step + 2).encode()) < 3584
+    assert len(agents.writer_prompt(step + 2, review, p).encode()) < 2720
+    assert ce.evidence(u, p)["upcoming"]["skill"] == ce.target(step + 1)["skill"]
+
+
+def test_gates(markers):
+    p, _ = ce.prepare([], {})
+    u = replace(markers, plan=p, scene="Marker Alpha")
+    ce.check(u, p, [])
+    with pytest.raises(ValueError, match="scene"):
+        ce.check(u, p, [dict(record=dict(topic="The Alpha Markers"))])
+    with pytest.raises(ValueError, match="dialogue"):
+        ce.check(u, p, [dict(record=dict(topic="Beta", course=ce.evidence(u, p)))])
+    with pytest.raises(ValueError):
+        ce.progression([dict(record=dict(course=ce.target(1)))])
+    assert agents.normalize_hanzi(" 一。 ", 1, 1) == "一"
+    for x in ["一1", "一 一", "一。二", [], None, ""]:
+        with pytest.raises(ValueError):
+            agents.normalize_hanzi(x, 1, 4)
+
+
+@pytest.mark.parametrize("step,count", [(0, 6), (1, 7), (4, 8), (5, 8), (6, 8)])
+def test_course_clock(step, count, tmp_path, markers):
+    from acl_factory.directed import fit, key
+    from acl_factory.script_qa import evidence
+
+    p = ce.target(step)
+    p.update(focus=[] if step < 5 else [x.hanzi for x in markers.words], meanings={})
+    review = tuple(Phrase(str(i), "x", "X") for i in range(7 if step else 2))
+    u = replace(
+        markers,
+        plan=p,
+        words=markers.words[:count],
+        scene="Marker Alpha",
+        review=review,
+    )
+    blocks = lesson_script(step + 2, u)
+    for block in blocks:
+        for line in block:
+            with (tmp_path / key(line)).open("wb") as f:
+                f.truncate(96000)
+    report = evidence(step + 2, fit(blocks, step + 2, tmp_path), u)
+    assert report["seconds"] == 600
+    assert len(report["introduced"]) == (count if step < 5 else 0)
+    assert set(report["active"]) == set(p["focus"] + [x.hanzi for x in review])

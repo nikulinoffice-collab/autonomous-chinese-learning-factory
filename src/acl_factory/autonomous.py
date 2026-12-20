@@ -89,12 +89,8 @@ def build(root, n):
     )
     captions = (package / "lesson.srt").read_text()
     if voice == "directed":
-        targets = [
-            z
-            for z, _, _ in json.loads((package / "teaching.json").read_text())[
-                "introduced"
-            ]
-        ]
+        report = json.loads((package / "teaching.json").read_text())
+        targets = [z for z, _, _ in report.get("targets", report["introduced"])]
     else:
         targets = [p.hanzi for p in course()[n - 1].phrases]
     if (

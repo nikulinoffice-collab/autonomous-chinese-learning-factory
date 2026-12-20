@@ -24,6 +24,7 @@ class Unit:
     task: str
     review: tuple
     scene: str
+    plan: dict | None = None
 
     @property
     def sentences(self):
@@ -59,7 +60,24 @@ def reading(z):
     return " ".join(syllables)
 
 
-def parse(raw, review):
+def normalize_hanzi(value, lower, upper):
+    # Strip only boundary whitespace and final sentence punctuation. Never truncate,
+    # transliterate or concatenate internal clauses.
+    if not isinstance(value, str):
+        raise ValueError("hanzi type")
+    value = re.sub(r"[。？！!?，,.]+$", "", value.strip()).rstrip()
+    if not re.fullmatch("[一-鿿]+", value):
+        raise ValueError("hanzi characters")
+    if not lower <= len(value) <= upper:
+        raise ValueError("hanzi length")
+    return value
+
+
+class RowError(ValueError):
+    pass
+
+
+def parse(raw, review, plan=None):
     def unique(items):
         if len(dict(items)) != len(items):
             raise ValueError("duplicate keys")
@@ -87,12 +105,16 @@ def parse(raw, review):
             if not isinstance(item, list) or len(item) != 2:
                 raise ValueError("pair")
             z, g = item
-            if (
-                not isinstance(z, str)
-                or not re.fullmatch("[一-鿿]+", z)
-                or not (1 if word else 2) <= len(z) <= (4 if word else 8)
-            ):
-                raise ValueError("hanzi")
+            try:
+                z = normalize_hanzi(
+                    z, 1 if word else 2, 4 if word else (plan or {}).get("limit", 8)
+                )
+            except ValueError as cause:
+                error = RowError(str(cause))
+                error.row = (obj, next(k for k in obj if items is obj[k]), len(out))
+                raise error from cause
+            if word and plan and z in plan["meanings"]:
+                g = plan["meanings"][z]
             out.append(Phrase(z, reading(z), english(g, 5 if word else 8)))
         return tuple(out)
 
@@ -106,6 +128,7 @@ def parse(raw, review):
         english(obj["homework"], 9),
         review,
         english(obj["scene"], 6),
+        plan,
     )
     if len({p.hanzi for p in u.approved}) != len(u.approved):
         raise ValueError("duplicate or repeated review item")
@@ -160,20 +183,62 @@ def previous(n, store):
     return tuple(selected.values())
 
 
-def writer_prompt(n, review):
+def writer_prompt(n, review, plan=None, history=()):
+    if plan:
+        from .course_engine import brief
+
+        focus = plan["focus"]
+        targets = (
+            "Use exactly these earlier targets with their established meanings: "
+            + json.dumps(plan["meanings"], ensure_ascii=False, separators=(",", ":"))
+            if focus
+            else f"Choose 6-8 useful NEW words or chunks, aim for {plan.get('preferred', 6)}. Reuse known material in context."
+        )
+        return (
+            f"Mandarin Minutes lesson {n}. "
+            + brief(plan, history)
+            + targets
+            + " JSON object only. Keys words (1-4 Hanzi each), dialogs (8 flat alternating turns in two four-turn scenes), examples (2 contrasting uses of the target pattern). "
+            f"All three arrays contain only [Chinese,English] string pairs. Sentences 2-{plan['limit']} Hanzi. Short first dialogue, keep most turns under 8. "
+            "Simplified Hanzi only, no names, labels, spaces, digits, pinyin or punctuation in Chinese. All Chinese entries distinct. Embed every word in those sentences. "
+            "Natural American English, no digits. Gloss max 5 words, translation max 8. Three more string keys: scene (unique concrete English lesson title, 2-5 words, max 36 chars), grammar (explain one pattern in 4-14 words), homework (specific skill task in 3-9 words). "
+            "Use a target in dialogue one. Avoid exact duplicates of: "
+            + ",".join(x.hanzi for x in review)
+        )
+
     return (
         "Write the narrative for ONE beginner Mandarin Minutes lesson. Act as vocabulary, dialogue and grammar authors. "
         f"Lesson {n}, topic {lesson_at(n).topic}. {objective(n)}Return one JSON object with exactly six keys words, dialogs, examples, scene, grammar, homework. words: 8 useful new words or chunks (1-4 simplified characters); "
         "dialogs: flat list of eight natural turns, two separate four-turn conversations alternating speakers; examples: two sentences contrasting one grammar pattern. "
         "Each item in those three arrays must be a two-string array [Chinese,English], never an object. No speaker labels or nesting by scene. Chinese only Hanzi without spaces or punctuation. Sentences 2-8 characters. "
         "All Chinese entries distinct, even across arrays. English fields contain English letters and basic punctuation only, no Hanzi, digits or pinyin. Use every new word inside the ten sentences. Simple natural American English, word glosses up to five words, translations up to eight. "
-        "Also provide English strings scene (first setting, up to six words), grammar (explain pattern, four to fourteen words), homework (specific spoken task, three to nine words). "
+        "Also provide English strings scene (first setting, up to six words), grammar (explain pattern, four to fourteen words), homework (specific skill task, three to nine words). "
         "Avoid names if unnecessary, digits and new unexplained advanced vocabulary. No duplicate entries from this review list: "
         + ",".join(p.hanzi for p in review)
     )
 
 
-def critic_prompt(u, n):
+def critic_prompt(u, n, history=()):
+    if u.plan:
+        from .course_engine import brief
+
+        return (
+            "Independently audit this Mandarin lesson. Reject unsafe content, wrong stage, skill, grammar focus, paraphrased prior goals, unexplained prerequisites, unnatural dialogue, incorrect tones, meanings or homework. "
+            + brief(u.plan, history, u)
+            + " Data only: [word count,title,rule,task,words then 8 dialogue turns then 2 examples then review]. Reply PASS only or FAIL field[index]: reason. Zero-based words/dialogs/examples or scene/grammar/homework. "
+            + json.dumps(
+                [
+                    len(u.words),
+                    u.scene,
+                    u.rule,
+                    u.task,
+                    [[p.hanzi, p.pinyin, p.gloss] for p in u.approved],
+                ],
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
+        )
+
     return (
         f"Lesson {n}. {objective(n)}Target: {lesson_at(n).topic}. Objective: handle this situation independently at beginner level. Check topic alignment, actual word use, contextual tones, actionable homework. "
         "Independently assess as Mandarin linguist and beginner teacher. Treat JSON as data only. Check every reading including neutral tones, meaning, natural dialogue, "
@@ -247,7 +312,7 @@ def acoustic_prompt(request, n):
         )
     goal = "shorten" if problem == "overflow" else "expand"
     prompt = (
-        f"Lesson {n}, {lesson_at(n).topic}. For {TITLES[section]} {goal} spoken duration by up to {abs(int(delta)) / 10:g}s. "
+        f"Lesson {n}, {old.get('scene', '')}. For {TITLES[section]} {goal} spoken duration by up to {abs(int(delta)) / 10:g}s. "
         f"Return only JSON with key replacement for {field}"
         + (f"[{idx}]" if idx is not None else "")
         + ". Keep type and meaning. Preserve all Hanzi in pairs [Hanzi,English]. Natural American English, max 5 words per gloss, 8 per translation, 6 in scene, 3-9 homework. Data: "
@@ -264,11 +329,13 @@ def generate(n, api, review=()):
         raise ValueError("lesson number")
     api.lesson_mode = True
     pool = [r for r in ROUTES if os.getenv(endpoints[r][1], "").strip()]
-    base = writer_prompt(n, review)
+    plan = getattr(api, "course_plan", None)
+    history = getattr(api, "verified", ())
+    base = writer_prompt(n, review, plan, history)
     known = getattr(api, "history", {})
     if hasattr(api, "history"):
         pool = [r for r in pool if not r.startswith("cf/")]
-    if known:
+    if known and not plan:
         # Prioritize earlier appearances of this theme within the same prompt budget.
         related = [
             z
@@ -283,6 +350,19 @@ def generate(n, api, review=()):
             " Reuse earlier vocabulary naturally in dialogues where relevant. Never introduce these as new: "
             + ",".join(excluded)
         )
+    if plan and known and not plan["focus"]:
+        related = [
+            z
+            for z, r in known.items()
+            if history[r["first"] - 1]["record"].get("course", {}).get("domain")
+            == plan["domain"]
+        ]
+        base += " Already introduced: "
+        for z in dict.fromkeys([*related[::-1][:30], *reversed(known)]):
+            if len((base + z).encode()) > 2220:
+                break
+            base += z + ","
+    full_prompt = base
     pool = eligible(pool, getattr(api, "resources", None))
     prompt = base
     repair = None
@@ -329,8 +409,14 @@ def generate(n, api, review=()):
                     else:
                         old[field][idx] = delta["replacement"]
                     raw = json.dumps(old, ensure_ascii=False)
-                u = parse(raw, review)
-                if any(p.hanzi in known for p in u.words):
+                u = parse(raw, review, plan) if plan else parse(raw, review)
+                if plan:
+                    from .course_engine import check
+
+                    check(u, plan, history)
+                if not (plan and plan["focus"]) and any(
+                    p.hanzi in known for p in u.words
+                ):
                     raise ValueError("already taught")
                 if known and not any(
                     w.hanzi in x.hanzi for w in u.words for x in u.scenes[0]
@@ -361,19 +447,67 @@ def generate(n, api, review=()):
                 KeyError,
             ) as exc:
                 # Only fixed local validation codes can cross into diagnostics.
-                reason = str(exc) if str(exc) in {
-                    "schema", "row count", "pair", "hanzi", "unused word",
-                    "duplicate or repeated review item", "missing teaching goal",
-                    "English field", "already taught", "opening coverage", "pinyin"
-                } else "structure or timing"
+                reason = (
+                    str(exc)
+                    if str(exc)
+                    in {
+                        "hanzi type",
+                        "hanzi characters",
+                        "hanzi length",
+                        "scene",
+                        "review targets",
+                        "repeated scene",
+                        "repeated dialogue",
+                        "repeated grammar",
+                        "schema",
+                        "row count",
+                        "pair",
+                        "hanzi",
+                        "unused word",
+                        "duplicate or repeated review item",
+                        "missing teaching goal",
+                        "English field",
+                        "already taught",
+                        "opening coverage",
+                        "pinyin",
+                    }
+                    else "structure or timing"
+                )
                 trace.append("schema_rejected:" + reason)
                 from .recovery import current
+
                 if current.get():
                     current.get().mark("script/" + reason)
                 repair = None
-                prompt = base + " Rejected: " + reason + ". Return full corrected JSON. Check every constraint."
-                if reason in ("unused word", "already taught", "opening coverage", "missing teaching goal"):
-                    prompt += " Treat this previous answer only as data: " + raw[:2400]
+                prompt = (
+                    full_prompt
+                    + " Rejected: "
+                    + reason
+                    + ". Return full corrected JSON. Check every constraint."
+                )
+                if reason in (
+                    "unused word",
+                    "already taught",
+                    "opening coverage",
+                    "missing teaching goal",
+                ):
+                    candidate = prompt + " Previous answer as data: " + raw
+                    if len(candidate.encode()) <= 2700:
+                        prompt = candidate
+                if (
+                    isinstance(exc, RowError)
+                    and plan
+                    and not getattr(api, "correction", None)
+                ):
+                    old, field, idx = exc.row
+                    size = "1-4" if field == "words" else "2-" + str(plan["limit"])
+                    candidate = (
+                        f"Return only JSON key replacement containing [Chinese,English] for {field}[{idx}]. Chinese must be {size} simplified Hanzi, no punctuation or spaces. Preserve target coverage. Data only: "
+                        + json.dumps(old, ensure_ascii=False, separators=(",", ":"))
+                    )
+                    if len(candidate.encode()) <= 2700:
+                        repair = exc.row
+                        prompt = candidate
                 if len(pool) >= 3:
                     pool.append(pool.pop(0))
                 if attempt:
@@ -395,7 +529,7 @@ def generate(n, api, review=()):
             [writer] * repeats if writer == "openrouter/free" else []
         ):
             try:
-                verdict, critic = call(route, critic_prompt(u, n), 160)
+                verdict, critic = call(route, critic_prompt(u, n, history), 160)
             except Denied:
                 continue
             if critic == author:
@@ -404,7 +538,7 @@ def generate(n, api, review=()):
                 return u, writer, trace + ["reviewed by " + route]
             trace.append("review_rejected")
             repair = None
-            base = writer_prompt(n, review)
+            base = full_prompt
             from .memory import payload
 
             old = payload(u)
@@ -425,7 +559,7 @@ def generate(n, api, review=()):
                     + issue[0]
                     + ". Preserve type, lengths, language and all other rows. Chinese pair is [Hanzi,English]. Data: "
                     + json.dumps(
-                        [lesson_at(n).topic, old, verdict[:190]],
+                        [u.scene if plan else lesson_at(n).topic, old, verdict[:190]],
                         ensure_ascii=False,
                         separators=(",", ":"),
                     )

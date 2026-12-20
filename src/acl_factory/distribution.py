@@ -39,9 +39,9 @@ def metadata(n, teaching, lines, previous, prior):
     if len(chapters) != 12 or list(chapters.values())[0] != 0:
         raise Stop("chapters")
     stamps = [f"{s//60:02}:{s%60:02} {label}" for label, s in chapters.items()]
-    targets = teaching["introduced"]
+    targets = teaching.get("targets", teaching["introduced"])
     topic = teaching["topic"]
-    title = f"Learn Chinese: {topic} | Mandarin for Beginners #{n}"
+    title = f"Learn Chinese: {topic} | Mandarin Minutes #{n}"
     phrases = [x["spoken"] for x in lines if x["speaker"]=="zm_yunxi"]
     fingerprints = sorted({digest(x.encode()) for x in phrases if len(x)>=3})
     if not fingerprints or any(len(set(old)&set(fingerprints)) / len(fingerprints) >= .6
@@ -54,7 +54,7 @@ def metadata(n, teaching, lines, previous, prior):
     desc += ["", "Subscribe to Mandarin Minutes for daily practice.", "#LearnChinese #Mandarin"]
     snippet = dict(title=title,description="\n".join(desc),categoryId="27",
                    defaultLanguage="en",defaultAudioLanguage="en-US",
-                   tags=["Mandarin Minutes","learn Chinese","Mandarin for beginners",topic])
+                   tags=["Mandarin Minutes","learn Chinese","Mandarin lessons",topic])
     if len(title)>100 or len(snippet["description"].encode())>5000 or any(
             c in json.dumps(snippet) for c in "<>"):
         raise Stop("metadata")
@@ -292,7 +292,7 @@ def rebuild(store,n,backup):
         raise Stop("standard_changed")
     draft=backup["draft"]
     review=tuple(Phrase(*x) for x in backup["selected"])
-    u=parse(json.dumps(draft["body"]),review)
+    u=parse(json.dumps(draft["body"]),review,draft.get("plan"))
     lines=json.loads(backup["script.json"])
     iterator=iter(x.text for b in lesson_script(n,u) for x in b)
     if any(x["spoken"] not in iterator for x in lines):

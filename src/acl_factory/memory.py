@@ -66,17 +66,24 @@ def payload(u):
 def approved(job):
     n = job.n
     mem = index(job.history)
-    review = select(n, mem)
+    from .course_engine import prepare
+
+    plan, review = prepare(job.history, mem)
     # Pin approvals to validated inputs, policy and the media standard.
     root = Path(__file__).parent
     version = sha256(
         json.dumps(
-            [n, writer_prompt(n, review), [x["sha"] for x in job.history]]
+            [
+                n,
+                writer_prompt(n, review, plan, job.history),
+                [x["sha"] for x in job.history],
+            ]
         ).encode()
         + b"".join(
             (root / file).read_bytes()
             for file in (
                 "agents.py",
+                "course_engine.py",
                 "lesson_v2.py",
                 "standard.json",
                 "script_qa.py",
@@ -88,14 +95,18 @@ def approved(job):
     if d:
         if d["version"] != version or not d["trace"][-1].startswith("reviewed by "):
             raise ValueError("stale approval")
-        return parse(json.dumps(d["body"]), review), d["source"], d["trace"]
+        return parse(json.dumps(d["body"]), review, plan), d["source"], d["trace"]
     api = Budget(ledger=lesson_ledger())
     api.history = mem
+    api.course_plan = plan
+    api.verified = job.history
     api.resources = job.state.get("resources")
     api.correction = job.state.get("correction")
     u, source, trace = generate(n, api, review)
     job.call(
         "approve",
-        value=dict(version=version, body=payload(u), source=source, trace=trace),
+        value=dict(
+            version=version, plan=plan, body=payload(u), source=source, trace=trace
+        ),
     )
     return u, source, trace

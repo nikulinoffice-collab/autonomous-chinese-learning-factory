@@ -1,6 +1,6 @@
 # Mandarin Minutes
 
-The directed profile is a continuous private series with a rotating 30-topic catalogue. It uses twelve timed sections and the existing 21 registry identities. production_team.py records the evidence for each role in roles.json. Roles are ordinary Python functions and checks sharing a process, not 21 independent model sessions. The separate Ruflo integration still exercises a two-turn scenario.
+The directed profile is a continuous private series with the [STEP 15 curriculum](docs/STEP15.md) driven by verified lessons. It uses twelve timed sections and the existing 21 registry identities. production_team.py records the evidence for each role in roles.json. Roles are ordinary Python functions and checks sharing a process, not 21 independent model sessions. The separate Ruflo integration still exercises a two-turn scenario.
 
 Set STUDIO_VOICE=directed on the Docker service. Only Orpheus and Luna are used for English. Mandarin is synthesized from approved readings by the isolated Yunxi worker. Install generic resources with tools/fetch_mandarin.py. Set MANDARIN_ASSETS to a writable installation directory for local setup. The English contours are deliberately small. No pitch shifting is applied to Mandarin.
 

@@ -63,3 +63,17 @@ test('Cycle boundaries keep the next scheduled release visible',()=>{
   assert.ok(view(s,'lesson:'+verified).text.includes('Урок '+verified));
  }
 });
+test('Curriculum panels separate legacy, reviews and evidence', async()=>{
+ const {panels}=await import(root+'course.js');
+ for(const name of Object.keys(panels)){
+  assert.ok(commands[name]);
+  for(const history of [[],state.history]){
+   const res=view({...state,history},name);
+   assert.ok(res.text.length<3800 && !res.text.includes('undefined'));
+   assert.equal(res.reply_markup.inline_keyboard.at(-1)[0].callback_data,'start');
+  }
+ }
+ const history=[{record:{introduced:[['X','x','X']],active:[]}}, {record:{introduced:[],active:['X']}}];
+ assert.match(view({...state,history},'reviews').text,/долга · 0/);
+ assert.match(view({...state,history},'vocabulary').text,/повторено · 1/);
+});

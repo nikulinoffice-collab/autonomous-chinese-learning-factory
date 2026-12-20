@@ -13,14 +13,24 @@ def slot(n):
 
 
 def lesson_at(n):
-    return replace(CATALOG[slot(n)], number=n)
+    base = CATALOG[slot(n)]
+    if n <= len(CATALOG):
+        return replace(base, number=n)
+    from .course_engine import target
+
+    t = target(n - 1)
+    return replace(
+        base,
+        number=n,
+        topic=t["domain"].title() + " " + t["skill"].title(),
+        phrases=(),
+        review=(),
+    )
 
 
 def objective(n):
-    lap = (n - 1) // len(CATALOG) + 1
-    if lap == 1:
+    if n <= len(CATALOG):
         return ""
-    return (
-        f"Pass {lap}. Invent a fresh subtopic and practical goal within this theme. "
-        "Vary the situation and combine earlier skills with new expressions. "
-    )
+    from .course_engine import target, brief
+
+    return brief(target(n - 1), ())
