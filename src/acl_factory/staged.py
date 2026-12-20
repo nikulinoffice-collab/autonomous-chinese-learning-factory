@@ -3,6 +3,7 @@
 import hashlib
 import json
 import re
+import time
 from copy import deepcopy
 
 from . import agents as a
@@ -347,7 +348,12 @@ def phase(s):
     return "review"
 
 
-def load(api):
+# Only the observed, unapproved CP02 from the preceding release can migrate.
+# Revalidate its inputs; never transfer an approval or a reviewer.
+LEGACY_CP02 = "c63019f9a255fd9257af327da0e9616d6d4a7cfa7d5f8ae0d70415d3d3830ba6"
+
+
+def load(api, review=()):
     ctx = api.job.state
     for record in ctx.get("work152", []) or []:
         if not isinstance(record, dict):
@@ -371,6 +377,24 @@ def load(api):
         "avoid": {},
         "rejections": {},
     }
+    if api.job.n == 2 and not api.correction:
+        for record in ctx.get("work152") or []:
+            if not isinstance(record, dict) or record.get("hash") != LEGACY_CP02:
+                continue
+            old = record.get("data")
+            if digest(old) != LEGACY_CP02:
+                continue
+            if apply_section(deepcopy(old["body"]), "words", s, api, review):
+                s["owners"]["words"] = old["owners"]["words"]
+                s["source"] = old["source"]
+                s["trace"] = old["trace"][-12:]
+                s["attempt"] = old["attempt"]
+                s["avoid"]["dialogs"] = old["avoid"]["dialogs"]
+                s["migrated"] = True
+                return s
+            s["pending"].clear()
+            s["fix"].clear()
+            s.pop("locked", None)
     if api.correction and ctx.get("previous_owners"):
         req = api.correction
         s["body"] = deepcopy(req["prior"])
@@ -383,7 +407,7 @@ def load(api):
 
 def produce(n, api, review, pool):
     job = api.job
-    s = load(api)
+    s = load(api, review)
     events = []
     for e in job.state.get("performance") or []:
         events.extend([e, *e.get("assessed", [])])
@@ -438,6 +462,8 @@ def produce(n, api, review, pool):
         raise ValueError("review capacity")
 
     # Never overwrite the previous good generation with a corrupt last write.
+    if s.pop("migrated", False):
+        save("CP02")
     if not s["attempt"]:
         save("CP01")
     for _ in range(8):
@@ -477,6 +503,18 @@ def produce(n, api, review, pool):
             defer()
         authors = {name for names in s["owners"].values() for name in names}
         avoid = set(s["avoid"].get(role, []))
+        api.profile = s.setdefault("profiles", {}).setdefault(role, {})
+        now = int(time.time())
+        holds = api.profile.setdefault("holds", {})
+        for k in list(holds):
+            if holds[k] <= now:
+                del holds[k]
+        api.quarantined = set(holds)
+        if api.profile.get("pause_until", 0) > now:
+            if api.profile.get("policy_hold"):
+                defer()
+            api.blocked.add("openrouter")
+        api.failure = None
         choice = routes.choose(api, pool, role, authors, events, avoid)
         if not choice:
             defer()
@@ -497,6 +535,7 @@ def produce(n, api, review, pool):
         fmt = False
         code = "provider"
         groups = None
+        provider_error = False
         try:
             text = instruction(role, s, api, review, u)
             raw, model, ms = routes.invoke(api, route, key, text, role)
@@ -566,11 +605,50 @@ def produce(n, api, review, pool):
                     elif role == "dialogs":
                         invalidate(s, "grammar")
         except Denied as exc:
-            code = "identity" if str(exc) == "identity" else "provider"
+            provider_error = str(exc) != "identity"
+            code = "provider" if provider_error else "identity"
+            if route == routes.OR and str(exc) == "http_400":
+                reason = api.failure or "bad_request"
+                code = "400_" + reason
+                profile = api.profile
+                flag = {
+                    "format": "plain_json",
+                    "reasoning": "omit_reasoning",
+                    "limit": "lower_limit",
+                    "output": "more_output",
+                }.get(reason)
+                # Change only an implicated option. Never bypass policy, price,
+                # identity, local validation, quota or independent review.
+                if reason in ("policy", "token_budget"):
+                    profile["pause_until"] = now + 3600
+                    profile["policy_hold"] = reason == "policy"
+                elif (
+                    flag
+                    and not profile.get(flag)
+                    and (reason != "reasoning" or api.reasoning_supported)
+                    and not (reason == "output" and profile.get("lower_limit"))
+                ):
+                    profile[flag] = True
+                else:
+                    holds[key] = now + 3600
+                    if len(holds) >= 2:
+                        profile["pause_until"] = now + 3600
+            elif str(exc) in (
+                "quota",
+                "http_401",
+                "http_402",
+                "http_403",
+                "http_429",
+                "http_502",
+                "http_503",
+                "transport_or_schema",
+                "incomplete",
+            ):
+                code = str(exc)
         except (ValueError, KeyError, TypeError, RecursionError, IndexError):
             code = "schema"
             fmt = False
-        if not ok:
+        if not ok and not provider_error:
             s["fails"][role] = s["fails"].get(role, 0) + 1
             s["avoid"][role] = list(dict.fromkeys([*s["avoid"].get(role, []), model]))[
                 -2:
@@ -589,8 +667,9 @@ def produce(n, api, review, pool):
                     s.pop("dialogue_ok", None)
                 if s["fails"][role] % 6 == 0:
                     invalidate(s, "words")
-        else:
+        elif ok:
             s["avoid"][role] = []
+            s["profiles"].pop(role, None)
         s["trace"].append(role + "/" + model + "/" + code)
         usage = getattr(api, "usage", {})
         tokens = usage.get("total_tokens") if isinstance(usage, dict) else None
@@ -630,6 +709,8 @@ def produce(n, api, review, pool):
             events.extend(event["assessed"])
         event["rating"] = routes.score(events, role, model)
         save(LABELS[role] if ok else "repair", event)
+        if code == "400_policy":
+            defer()
         if role == "review" and ok and not groups:
             return u, s["source"], s["trace"] + ["reviewed by " + route]
     defer()

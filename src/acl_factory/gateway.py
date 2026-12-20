@@ -48,6 +48,35 @@ ROUTES = {
 }
 
 
+def rejection(data):
+    """Reduce untrusted errors to fixed categories. Never persist echoed input."""
+    err = data.get("error") if isinstance(data, dict) else None
+    if not isinstance(err, dict):
+        return "bad_request"
+    meta = err.get("metadata")
+    parts = [err.get(k) for k in ("code", "type", "param", "message")]
+    if isinstance(meta, dict):
+        parts.extend(meta.get(k) for k in ("error_type", "raw", "param"))
+    msg = " ".join(x[:4096].lower() for x in parts if isinstance(x, str))
+    if any(
+        x in msg for x in ("moderation", "content_filter", "safety", "content policy")
+    ):
+        return "policy"
+    if "context_length" in msg or "context length" in msg or "context window" in msg:
+        return "context"
+    if "max_tokens_exceeded" in msg or "finish_reason_length" in msg:
+        return "output"
+    if "token_limit_exceeded" in msg:
+        return "token_budget"
+    if "response_format" in msg or "json_object" in msg:
+        return "format"
+    if "reasoning" in msg or "thinking" in msg:
+        return "reasoning"
+    if "max_tokens" in msg or "max_completion_tokens" in msg:
+        return "limit"
+    return "bad_request"
+
+
 def post(host, path, token, body):
     connection = http.client.HTTPSConnection(
         host, timeout=85 if host == "api.z.ai" else 40
@@ -65,6 +94,16 @@ def post(host, path, token, body):
         )
         response = connection.getresponse()
         if response.status != 200:
+            if host == "openrouter.ai":
+                try:
+                    detail = json.loads(response.read(16384))
+                except (ValueError, RecursionError):
+                    detail = {}
+                return (
+                    response.status,
+                    {"category": rejection(detail)},
+                    response.headers,
+                )
             if host == "api.z.ai":
                 try:
                     code = json.loads(response.read(4096))["error"]["code"]
@@ -128,10 +167,6 @@ class Budget:
             if not re.fullmatch("[a-fA-F0-9]{32}", account):
                 raise Denied("account")
             path = path.format(account=account)
-        if self.ledger is not None:
-            self.ledger.reserve(name, reserve)
-        self.calls[name] = self.calls.get(name, 0) + 1
-        self.reserved += reserve
         body = {
             "model": model,
             "messages": [{"role": "user", "content": prompt}],
@@ -159,10 +194,18 @@ class Budget:
                     body["model"] = direct
                 if getattr(self, "structured_review", False):
                     body["response_format"] = {"type": "json_object"}
-                body["reasoning"] = {"enabled": False}
+                if getattr(self, "reasoning_supported", False):
+                    body["reasoning"] = {"enabled": False}
                 if getattr(self, "role", "") == "writer":
                     body["response_format"] = {"type": "json_object"}
+                if getattr(self, "plain_json", False):
+                    body.pop("response_format", None)
             body["provider"] = {"max_price": {"prompt": 0, "completion": 0}}
+        self.failure = None
+        if self.ledger is not None:
+            self.ledger.reserve(name, reserve)
+        self.calls[name] = self.calls.get(name, 0) + 1
+        self.reserved += reserve
         start = time.monotonic()
         try:
             from .recovery import current
@@ -171,17 +214,50 @@ class Budget:
             status, data = 0, {}
             try:
                 status, data, *headers = self.transport(host, path, token, body)
+                if name == "openrouter" and isinstance(data, dict):
+                    if status == 200 and isinstance(data.get("error"), dict):
+                        embedded = data["error"].get("code")
+                        status = (
+                            embedded
+                            if type(embedded) is int and 400 <= embedded <= 599
+                            else 502
+                        )
+                    if status == 400:
+                        reason = data.get("category")
+                        if reason not in (
+                            "format",
+                            "reasoning",
+                            "limit",
+                            "output",
+                            "context",
+                            "token_budget",
+                            "policy",
+                            "bad_request",
+                        ):
+                            reason = rejection(data)
+                        self.failure = reason
+                        print(
+                            "OpenRouter 400",
+                            reason,
+                            "model",
+                            body["model"],
+                            "parameters",
+                            sorted(body),
+                            "limit",
+                            limit,
+                            flush=True,
+                        )
             finally:
                 self.usage = (data.get("usage") or {}) if isinstance(data, dict) else {}
                 if job:
                     usage = data.get("usage") if isinstance(data, dict) else None
                     job.call(
                         "usage",
-                        value=dict(
-                            role=self.role,
-                            route=route,
-                            status=status,
-                            model=(
+                        value={
+                            "role": self.role,
+                            "route": route,
+                            "status": status,
+                            "model": (
                                 data.get("model")
                                 if isinstance(data, dict)
                                 and isinstance(data.get("model"), str)
@@ -190,8 +266,8 @@ class Budget:
                                 )
                                 else None
                             ),
-                            reserve=reserve,
-                            tokens={
+                            "reserve": reserve,
+                            "tokens": {
                                 k: v
                                 for k, v in (
                                     usage if isinstance(usage, dict) else {}
@@ -204,7 +280,7 @@ class Budget:
                                 )
                                 and type(v) == int
                             },
-                        ),
+                        },
                     )
             if self.ledger is not None:
                 self.ledger.observe(name, status, headers[0] if headers else {})
@@ -221,8 +297,13 @@ class Budget:
             if status != 200:
                 if not (
                     name == "openrouter"
-                    and getattr(self, "direct_free", None)
-                    and status in (400, 404, 502, 503)
+                    and (
+                        status == 400
+                        or (
+                            getattr(self, "direct_free", None)
+                            and status in (404, 502, 503)
+                        )
+                    )
                 ):
                     self.blocked.add(name)
                 raise Denied("quota" if status == 429 else "http_" + str(status))

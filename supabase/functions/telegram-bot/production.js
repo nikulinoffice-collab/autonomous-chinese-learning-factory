@@ -1,6 +1,19 @@
 export const factoryMenus={production:'Производство',draft:'Черновик',repairs:'Исправления',models:'Рейтинг моделей',budget:'Бюджет',buffer:'Резерв видео',recovery:'Восстановление'};
 const names={words:'Лексика',scene:'Тема',dialogs:'Диалоги',grammar:'Грамматика',examples:'Примеры',homework:'Домашнее задание',review:'Рецензия'};
 const reasons={valid:'принято локально',pass:'одобрено',rejected:'нужны правки',identity:'повтор модели',provider:'API недоступен',fields:'ошибки в полях',schema:'ошибка формата'};
+Object.assign(reasons,{
+    '400_format':'HTTP 400 · формат ответа JSON · проверка JSON в фабрике сохранена',
+    '400_reasoning':'HTTP 400 · параметр рассуждения модели',
+    '400_limit':'HTTP 400 · параметр длины ответа',
+    '400_output':'HTTP 400 · превышена длина ответа',
+    '400_context':'HTTP 400 · превышено окно контекста',
+    '400_token_budget':'HTTP 400 · ограничение токенов провайдера',
+    '400_policy':'HTTP 400 · ограничение политики провайдера',
+    '400_bad_request':'HTTP 400 · причина не распознана',
+    quota:'Лимит запросов',http_401:'Ошибка авторизации',http_402:'Требуется баланс',
+    http_403:'Доступ запрещён',http_502:'Ошибка шлюза',http_503:'Сервис недоступен',
+    transport_or_schema:'Ошибка соединения или структуры ответа',incomplete:'Ответ не завершён',
+});
 export function stateLabel(stage){
     if(stage.includes('wait_capacity'))return '⏳ Ожидание модели или квоты';
     if(stage.includes('script/fields_'))return 'Требуют исправления полей · '+stage.split('fields_')[1].split('/')[0];

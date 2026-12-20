@@ -94,3 +94,12 @@ test('STEP 15.2 menu uses sanitized state and distinguishes approval',async()=>{
  assert.match(view(s,'draft').text,/утверждён · нет/);
  assert.match(view(s,'buffer').text,/выключена/);
 });
+
+test('HTTP 400 diagnostics show only classified causes',async()=>{
+ const {productionReport}=await import(root+'production.js');
+ const production={recent:[{role:'dialogs',model:'mock',code:'400_format',raw:'SECRET'},{role:'review',model:'mock',code:'400_bad_request'}]};
+ const report=productionReport({...state,production},'repairs');
+ assert.match(report,/Диалоги · mock · HTTP 400 · формат ответа JSON/);
+ assert.match(report,/причина не распознана/);
+ assert.doesNotMatch(report,/SECRET/);
+});

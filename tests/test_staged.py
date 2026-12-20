@@ -59,7 +59,7 @@ def data(monkeypatch, markers):
     monkeypatch.setattr(a, "reading", lambda z: " ".join("x" for _ in z))
     monkeypatch.setattr("acl_factory.art.register", lambda *_: None)
     monkeypatch.setattr("acl_factory.art.wrap", lambda *_: None)
-    monkeypatch.setattr(routing, "fetch_free", lambda: [])
+    monkeypatch.setattr(routing, "fetch_free", list)
     monkeypatch.setenv("OPENROUTER_API_KEY", "stub")
     for k in ("GROQ_API_KEY", "ZAI_API_KEY", "CLOUDFLARE_API_TOKEN"):
         monkeypatch.delenv(k, raising=False)
@@ -70,14 +70,18 @@ def data(monkeypatch, markers):
     return [{k: d[k] for k in keys} for keys in s.FIELDS.values()]
 
 
-def execute(job, answers, left=12):
+def execute(job, answers, left=12, requests=None):
     def tx(host, path, token, body):
         assert host == "openrouter.ai" and body["provider"]["max_price"] == {
             "prompt": 0,
             "completion": 0,
         }
         assert body["model"] == "openrouter/free" or body["model"].endswith(":free")
+        if requests is not None:
+            requests.append(body)
         model, raw = answers.pop(0)
+        if isinstance(raw, tuple):
+            return raw
         if type(raw) == int:
             return raw, {}
         text = raw if isinstance(raw, str) else json.dumps(raw)
@@ -332,3 +336,139 @@ def test_limit_depleted(data):
     with pytest.raises(ValueError, match="capacity"):
         execute(j, [], 0)
     assert j.state_now["attempt"] == 0
+
+
+@pytest.mark.parametrize(
+    "message,reason",
+    [
+        ("Unsupported response_format", "format"),
+        ("reasoning is required", "reasoning"),
+        ("context_length_exceeded", "context"),
+        ("max_tokens_exceeded", "output"),
+        ("token_limit_exceeded", "token_budget"),
+        ("invalid max_tokens", "limit"),
+        ("content policy", "policy"),
+        ("unknown", "bad_request"),
+    ],
+)
+def test_error_transport(monkeypatch, message, reason):
+    from unittest.mock import Mock
+
+    conn = Mock()
+    response = conn.getresponse.return_value
+    response.status = 400
+    response.read.return_value = json.dumps(
+        {"error": {"metadata": {"raw": message + " PRIVATE"}}}
+    ).encode()
+    monkeypatch.setattr(gateway.http.client, "HTTPSConnection", lambda *a, **k: conn)
+    status, detail, _ = gateway.post("openrouter.ai", "/", "stub", {})
+    assert (status, detail) == (400, {"category": reason})
+    response.read.assert_called_once_with(16384)
+    response.read.return_value = b"<bad>"
+    assert gateway.post("openrouter.ai", "/", "stub", {})[1] == {
+        "category": "bad_request"
+    }
+
+
+@pytest.mark.parametrize(
+    "param", ["response_format", "reasoning", "max_tokens", "max_tokens_exceeded"]
+)
+def test_adapt_without_losing_progress(data, monkeypatch, param, capsys):
+    j = Job()
+    ids = routing.Catalogue(["z/one:free", "z/two:free", "z/three:free"])
+    ids.params = {k: {"max_tokens", "response_format", "reasoning"} for k in ids}
+    monkeypatch.setattr(routing, "fetch_free", lambda: ids)
+    requests = []
+    error = (400, {"error": {"message": param + " PRIVATE"}})
+    with pytest.raises(ValueError, match="capacity"):
+        execute(
+            j,
+            [("writer", data[0]), ("", error), ("z/three:free", data[1])],
+            requests=requests,
+        )
+    assert requests[1]["model"] != requests[2]["model"]
+    assert "reasoning" not in requests[0]
+    if param.startswith("max_tokens"):
+        assert requests[2]["max_tokens"] == (384 if param == "max_tokens" else 896)
+    else:
+        assert param in requests[1] and param not in requests[2]
+    assert "PRIVATE" not in str(j.state) + capsys.readouterr().out
+    assert j.state_now["body"] == data[0] | data[1]
+    execute(j, [("z/two:free", data[2]), ("z/one:free", PASS)])
+    assert j.state_now["stage"] == "CP08"
+
+
+def test_persist_profile_and_unknown_hold(data):
+    j = Job()
+    with pytest.raises(ValueError, match="capacity"):
+        execute(
+            j,
+            [("writer", data[0]), ("", (400, {"error": {"param": "response_format"}}))],
+        )
+    requests = []
+    with pytest.raises(ValueError, match="capacity"):
+        execute(j, [("", 400)], requests=requests)
+    assert "response_format" not in requests[0]
+    with pytest.raises(ValueError, match="capacity"):
+        execute(j, [])
+    assert j.state_now["body"] == data[0]
+    assert not j.state_now["fails"].get("dialogs")
+    assert j.state["performance"][-1]["code"] == "400_bad_request"
+
+
+def test_migrate_only_verified_draft(data, monkeypatch):
+    j = Job()
+    with pytest.raises(ValueError, match="capacity"):
+        execute(j, [("writer", data[0]), ("", 400)])
+    old = j.state_now
+    old.update(version="prior", fails={"dialogs": 2}, avoid={"dialogs": ["old"]})
+    record = j.state["work152"][0]
+    record["hash"] = s.digest(old)
+    monkeypatch.setattr(s, "LEGACY_CP02", record["hash"])
+    j.state["work152"] = [record]
+    with pytest.raises(ValueError, match="capacity"):
+        execute(j, [], 0)
+    assert j.state_now["version"] == "test" and not j.state_now["fails"]
+    assert j.state_now["body"] == data[0]
+    assert j.state_now["next"] == "dialogs"
+    old["body"] = {}
+    j.state["work152"] = [record]
+    with pytest.raises(ValueError, match="capacity"):
+        execute(j, [], 0)
+    assert j.state_now["body"] == {}
+
+
+def test_no_rewrite_after_six_outages(data):
+    j = Job()
+    for i in range(6):
+        answers = [("writer", data[0])] if i == 0 else []
+        with pytest.raises(ValueError, match="capacity"):
+            execute(j, answers + [("", 503)])
+    assert j.state_now["body"] == data[0]
+    assert j.state_now["next"] == "dialogs"
+    execute(j, [("writer", data[1]), ("writer", data[2]), ("critic", PASS)])
+
+
+def test_catalogue_preflight_and_embedded_error(data, monkeypatch):
+    j = Job()
+    ids = routing.Catalogue(["z/unsupported:free"])
+    ids.params = {ids[0]: {"response_format"}}
+    monkeypatch.setattr(routing, "fetch_free", lambda: ids)
+    requests = []
+    with pytest.raises(ValueError, match="capacity"):
+        execute(
+            j,
+            [
+                ("writer", data[0]),
+                (
+                    "",
+                    (
+                        200,
+                        {"error": {"code": 400, "message": "context_length_exceeded"}},
+                    ),
+                ),
+            ],
+            requests=requests,
+        )
+    assert requests[-1]["model"] == "openrouter/free"
+    assert j.state["performance"][-1]["code"] == "400_context"

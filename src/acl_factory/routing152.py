@@ -13,8 +13,12 @@ OR = "openrouter/free"
 WEIGHTS = (35, 25, 20, 10, 10)
 
 
+class Catalogue(list):
+    """Keep parameter declarations alongside each vetted free model ID."""
+
+
 def catalogue(rows):
-    ids = set()
+    ids = {}
     for r in rows:
         try:
             key = r["id"]
@@ -29,10 +33,17 @@ def catalogue(rows):
                 continue
             if "response_format" not in r["supported_parameters"]:
                 continue
-            ids.add(key)
+            params = r["supported_parameters"]
+            if not isinstance(params, list) or not all(
+                isinstance(k, str) for k in params
+            ):
+                continue
+            ids[key] = frozenset(params)
         except (ValueError, KeyError, TypeError, AttributeError, InvalidOperation):
             continue
-    return sorted(ids)
+    result = Catalogue(sorted(ids))
+    result.params = ids
+    return result
 
 
 def fetch_free():
@@ -94,6 +105,11 @@ def choose(api, pool, role, authors, events, avoid):
                 api.free_ids = fetch_free()
             targets = api.free_ids + [OR]
         for key in targets:
+            params = getattr(getattr(api, "free_ids", None), "params", {})
+            if key in params and "max_tokens" not in params[key]:
+                continue
+            if key in getattr(api, "quarantined", ()):
+                continue
             name = identity(key)
             if review and name in authors:
                 continue
@@ -120,7 +136,17 @@ def invoke(api, route, key, text, role):
     api.direct_free = key if route == OR and key != OR else None
     api.structured_review = role == "review"
     limit = {"words": 460, "dialogs": 640, "grammar": 500, "review": 450}[role]
-    if len(text.encode()) + 256 + limit > 4000:
+    profile = getattr(api, "profile", {}) if route == OR else {}
+    params = getattr(getattr(api, "free_ids", None), "params", {}).get(key, ())
+    api.reasoning_supported = "reasoning" in params and not profile.get(
+        "omit_reasoning"
+    )
+    api.plain_json = bool(profile.get("plain_json"))
+    if profile.get("more_output"):
+        limit = min(1024, limit + 256, 4000 - len(text.encode()) - 256)
+    if profile.get("lower_limit"):
+        limit = min(limit, 384)
+    if limit < 1 or len(text.encode()) + 256 + limit > 4000:
         raise ValueError("prompt budget")
     start = time.monotonic()
     api.usage = {}
