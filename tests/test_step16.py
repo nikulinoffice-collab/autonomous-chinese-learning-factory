@@ -181,3 +181,21 @@ def test_reasoning_rejection_across_routes():
     assert key == routes[1]
     routing.invoke(api, route, key, "test", "dialog1")
     assert not api.reasoning_supported
+
+
+def test_contract_and_safe_shape(data):
+    state = {"body": data[0], "split": True, "fix": {}, "fails": {}}
+    prompt = step16.prompt(state, {"goal": "test", "limit": 8})
+    schema = json.loads(prompt[prompt.rindex("{") :])
+    assert list(schema) == ["dialogs"] and len(schema["dialogs"]) == 4
+    for value, expected in [
+        (schema, "four_pairs"),
+        ({"dialogs": [None] * 4}, "pair"),
+        ({"dialogs": [["SECRET"]] * 18}, "row_count"),
+        ({"other": ["SECRET"]}, "no_dialogs"),
+        (dict(schema, extra="SECRET"), "extra_keys"),
+    ]:
+        fields = step16.metrics(
+            {"choices": [{"message": {"content": json.dumps(value)}}]}
+        )
+        assert fields["dialog_shape"] == expected and "SECRET" not in repr(fields)
