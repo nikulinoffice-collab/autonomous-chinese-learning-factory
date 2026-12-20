@@ -129,3 +129,14 @@ class Distribution(unittest.TestCase):
     def test_late(self):
         now=datetime(2026,12,1,17,50,tzinfo=d.NY)
         self.assertEqual(d.next_slot(now).day,2)
+
+    def test_authorized_absence(self):
+        from acl_factory.recovery import reconcile_retired
+        from datetime import date
+        history=[{"day":"2026-12-01"},{"day":"2026-12-02"}]
+        items=[("01.zip",date(2026,12,1))]
+        self.assertEqual(reconcile_retired(items,history,[2])[-1][0],"02.zip")
+        self.assertEqual(reconcile_retired(items,history,[]),items)
+        for ids in ([2,2],[1],[0],[3]):
+            with self.assertRaises(ValueError):
+                reconcile_retired(items,history,ids)

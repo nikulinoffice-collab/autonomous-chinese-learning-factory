@@ -163,10 +163,10 @@ def previous(n, store):
 def writer_prompt(n, review):
     return (
         "Write the narrative for ONE beginner Mandarin Minutes lesson. Act as vocabulary, dialogue and grammar authors. "
-        f"Lesson {n}, topic {lesson_at(n).topic}. {objective(n)}Return only JSON. words: 8 useful new words or chunks (1-4 simplified characters); "
+        f"Lesson {n}, topic {lesson_at(n).topic}. {objective(n)}Return one JSON object with exactly six keys words, dialogs, examples, scene, grammar, homework. words: 8 useful new words or chunks (1-4 simplified characters); "
         "dialogs: flat list of eight natural turns, two separate four-turn conversations alternating speakers; examples: two sentences contrasting one grammar pattern. "
-        "Each item in those three arrays must be [Chinese,English]. Chinese only Hanzi without spaces or punctuation. Sentences 2-8 characters. "
-        "All Chinese entries distinct. Use every new word inside the ten sentences. Simple natural American English, word glosses up to five words, translations up to eight. "
+        "Each item in those three arrays must be a two-string array [Chinese,English], never an object. No speaker labels or nesting by scene. Chinese only Hanzi without spaces or punctuation. Sentences 2-8 characters. "
+        "All Chinese entries distinct, even across arrays. English fields contain English letters and basic punctuation only, no Hanzi, digits or pinyin. Use every new word inside the ten sentences. Simple natural American English, word glosses up to five words, translations up to eight. "
         "Also provide English strings scene (first setting, up to six words), grammar (explain pattern, four to fourteen words), homework (specific spoken task, three to nine words). "
         "Avoid names if unnecessary, digits and new unexplained advanced vocabulary. No duplicate entries from this review list: "
         + ",".join(p.hanzi for p in review)

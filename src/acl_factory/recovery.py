@@ -146,6 +146,18 @@ def request(store, op, **kw):
     )
 
 
+def reconcile_retired(items, history, retired):
+    if not retired:
+        return items
+    from datetime import date
+
+    expected = {f"{n:02}.zip": date.fromisoformat(history[n-1]["day"])
+                for n in retired if type(n) is int and 1 < n <= len(history)}
+    if len(expected) != len(retired) or any(name in expected for name, _ in items):
+        raise ValueError("archive sequence")
+    return sorted([*items, *expected.items()], key=lambda item: int(item[0][:-4]))
+
+
 class Job:
     def __init__(self, store, state):
         self.store = store
@@ -194,7 +206,7 @@ class Job:
             print("preview queued", n, type(exc).__name__, flush=True)
 
     def run(self, make):
-        items = self.store.history()
+        items = reconcile_retired(self.store.history(), self.history, self.state.get("retired", []))
         n = self.n
         if not len(self.history) <= len(items) <= n:
             raise ValueError("missing or extra archive")
