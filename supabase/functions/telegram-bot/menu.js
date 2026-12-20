@@ -1,4 +1,4 @@
-export const commands = { start: 'Главное меню', status: 'Состояние', videos: 'Видеотека', latest: 'Последний урок', scripts: 'Сценарии', agents: 'Модели и решения', limits: 'Лимиты', stats: 'Прогресс курса', errors: 'Сбои', pause: 'Приостановить', resume: 'Возобновить', retry: 'Повторить после сбоя', schedule: 'Расписание', settings: 'Настройки', notifications: 'Уведомления', report: 'Отчёт за неделю', help: 'Справка' };
+export const commands = { youtube:'YouTube', queue:'Очередь', published:'Опубликовано', storage:'Хранилище', analytics:'Аналитика', monetization:'Монетизация', pause_publish:'Остановить очередь YouTube', resume_publish:'Возобновить очередь YouTube', health:'Диагностика', providers:'Провайдеры', restore:'Архив по номеру', start: 'Главное меню', status: 'Состояние', videos: 'Видеотека', latest: 'Последний урок', scripts: 'Сценарии', agents: 'Модели и решения', limits: 'Лимиты', stats: 'Прогресс курса', errors: 'Сбои', pause: 'Приостановить', resume: 'Возобновить', retry: 'Повторить после сбоя', schedule: 'Расписание', settings: 'Настройки', notifications: 'Уведомления', report: 'Отчёт за неделю', help: 'Справка' };
 const btn = (text, callback_data) => ({ text, callback_data });
 const back = [btn('‹ Главное меню', 'start')];
 const clock = t => new Date(t).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -46,7 +46,7 @@ export function view(s, cmd) {
     let rows = [], text = top;
     switch (action) {
         case 'start':
-            rows = [[btn('🎬 Видео', 'videos'), btn('📊 Статус', 'status')], [btn('📝 Сценарии', 'scripts'), btn('📚 Прогресс', 'stats')], [btn('🧠 Агенты', 'agents'), btn('💳 Лимиты', 'limits')], [btn('📈 За неделю', 'report'), btn('⚠️ Ошибки', 'errors')], [btn('🎛 Управление', 'control'), btn('⚙ Настройки', 'settings')], [btn('🔔 Уведомления', 'notifications'), btn('↻ Обновить', 'refresh')]];
+            rows = [[btn('📺 YouTube','youtube'),btn('📦 Очередь','queue')],[btn('🎬 Видео', 'videos'), btn('📊 Статус', 'status')], [btn('📝 Сценарии', 'scripts'), btn('📚 Прогресс', 'stats')], [btn('🧠 Агенты', 'agents'), btn('💳 Лимиты', 'limits')], [btn('📈 За неделю', 'report'), btn('⚠️ Ошибки', 'errors')], [btn('🎛 Управление', 'control'), btn('⚙ Настройки', 'settings')], [btn('🔔 Уведомления', 'notifications'), btn('↻ Обновить', 'refresh')]];
             break;
         case 'status':
             text += '\n' + ['Этап · ' + s.stage, 'Изменено · ' + clock(s.updated), 'Сценарий сохранён · ' + yes(s.script_saved), 'ZIP ожидает сверки · ' + yes(s.upload_pending), 'Очередь превью · ' + s.preview_queue.length, 'Попыток в журнале · ' + runs.length, 'Среднее время · ' + (measured.length ? Math.round(measured.reduce((a, b) => a + b, 0) / measured.length) + ' с' : 'нет замеров'), s.busy && s.started ? 'Прошло минут · ' + Math.floor((now - Date.parse(s.started)) / 60000) : ''].join('\n');

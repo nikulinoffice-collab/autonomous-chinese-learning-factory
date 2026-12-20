@@ -1,4 +1,4 @@
-"""Continuous private production worker. No paid model, uploader or operator session."""
+"""Continuous private production worker. Distribution has a separate authenticated route."""
 
 import hashlib
 import hmac
@@ -241,6 +241,16 @@ def check_lesson():
         lock.release()
 
 
+def distribute():
+    try:
+        from .distribution import tick
+        tick(Store())
+    except Exception as exc:
+        print("Distribution deferred", type(exc).__name__, flush=True)
+    finally:
+        lock.release()
+
+
 def run():
     try:
         from .recovery import process
@@ -285,6 +295,7 @@ class Handler(BaseHTTPRequestHandler):
         secret = os.environ["CRON_SECRET"]
         if self.path not in (
             "/daily",
+            "/distribution",
             "/check-lesson",
             "/check-voices",
         ) or not hmac.compare_digest(
@@ -294,7 +305,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(403)
             return
         if os.getenv("PAUSED") == "true" or (
-            self.path != "/daily" and os.getenv("ALLOW_DIAGNOSTICS") != "true"
+            self.path not in ("/daily","/distribution") and os.getenv("ALLOW_DIAGNOSTICS") != "true"
         ):
             self.send_error(503)
             return
@@ -329,7 +340,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             threading.Thread(
-                target=run if self.path == "/daily" else check_lesson
+                target=distribute if self.path=="/distribution" else run if self.path == "/daily" else check_lesson
             ).start()
         except RuntimeError:
             lock.release()
@@ -345,7 +356,7 @@ if __name__ == "__main__":
     if os.getenv("STUDIO_VOICE") == "directed":
         from .script_qa import preflight
 
-        print("STEP 13 configuration verified, slots", preflight(), flush=True)
+        print("STEP 14 configuration verified, slots", preflight(), flush=True)
         from .recovery import bootstrap
 
         def reconcile():

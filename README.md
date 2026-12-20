@@ -4,7 +4,7 @@
 
 [Статус](PROJECT_STATE.md) · [Архитектура](docs/ARCHITECTURE.md) · [Этапы](docs/ROADMAP.md) · [Развёртывание](AUTONOMOUS.md) · [Просмотр с телефона](docs/CLOUD_PHONE_OPERATION.md)
 
-[STEP 12 и восстановление](docs/STEP12.md) · [STEP 13](docs/STEP13.md) · [Telegram](https://t.me/MandarinMinutesFactoryBot)
+[STEP 14 и YouTube](docs/STEP14.md) · [STEP 12 и восстановление](docs/STEP12.md) · [STEP 13](docs/STEP13.md) · [Telegram](https://t.me/MandarinMinutesFactoryBot)
 
 После № 30 следующий урок получает № 31. ИИ подбирает новую ситуацию в рамках темы. Проверка новых слов и план повторений используют всю подтверждённую историю. Бот сообщает о каждом завершённом цикле. В сутки по Нью-Йорку допускается один выпуск. При пропущенном дне нумерация сохраняется. Архивы ZIP не удаляются автоматически, поэтому для длительной работы нужно следить за свободным местом и квотами.
 

@@ -208,7 +208,7 @@ def eligible(pool, resources):
         return max(0, 7 - row.get("used", 7)) if row.get("ready") else 0
 
     ready = [r for r in pool if free(r)]
-    ready.sort(key=lambda r: r != "openrouter/free")
+    ready.sort(key=lambda r: (r != "openrouter/free", -free(r)))
     if len(ready) < 2 and not (ready == ["openrouter/free"] and free(ready[0]) >= 2):
         raise ValueError("review capacity")
     return ready
@@ -360,11 +360,22 @@ def generate(n, api, review=()):
                 FileNotFoundError,
                 KeyError,
             ) as exc:
-                trace.append("schema_rejected")
-                prompt = (
-                    base
-                    + " Repair invalid structure or teaching coverage. Follow all lengths exactly."
-                )
+                # Only fixed local validation codes can cross into diagnostics.
+                reason = str(exc) if str(exc) in {
+                    "schema", "row count", "pair", "hanzi", "unused word",
+                    "duplicate or repeated review item", "missing teaching goal",
+                    "English field", "already taught", "opening coverage", "pinyin"
+                } else "structure or timing"
+                trace.append("schema_rejected:" + reason)
+                from .recovery import current
+                if current.get():
+                    current.get().mark("script/" + reason)
+                repair = None
+                prompt = base + " Rejected: " + reason + ". Return full corrected JSON. Check every constraint."
+                if reason in ("unused word", "already taught", "opening coverage", "missing teaching goal"):
+                    prompt += " Treat this previous answer only as data: " + raw[:2400]
+                if len(pool) >= 3:
+                    pool.append(pool.pop(0))
                 if attempt:
                     raise ValueError("AI script invalid") from exc
                 u = None

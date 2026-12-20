@@ -1,4 +1,4 @@
-import { rpc, tg } from './base.js';
+import { rpc, tg, url } from './base.js';
 import { view, week, commands, acceptance } from './menu.js';
 import { archive, deliver, teaching } from './media.js';
 const dbFor = uid => (op, data = {}) => rpc('mm_console', { p: { op, uid, ...data } });
@@ -21,6 +21,9 @@ export async function handle(uid, u) {
                 cmd = 'hours:' + hours.join(',');
         }
     }
+    if (!cb && /^\/restore [1-9][0-9]*$/.test(u.message?.text || ''))
+        cmd = 'restore:' + u.message.text.split(' ')[1];
+    if (cmd === 'providers') cmd = 'limits';
     if (cmd === 'refresh')
         cmd = 'start';
     const s = await db('command', { seq: u.update_id, cmd });
@@ -40,11 +43,27 @@ export async function handle(uid, u) {
         return tg('sendMessage', { chat_id: uid, ...data });
     }
     if (s.confirmation) {
-        const title = commands[cmd] || 'Установить часы МСК · ' + cmd.slice(6);
+        const title = cmd.startsWith('rebuild:') ? 'Восстановить урок № '+cmd.slice(8)+' с расходом бесплатной квоты озвучки' : commands[cmd] || 'Установить часы МСК · ' + cmd.slice(6);
         return display({ text: title + '? Подтверждение действует 3 минуты.', reply_markup: { inline_keyboard: [[{ text: 'Подтверждаю', callback_data: 'confirm:' + s.confirmation }, { text: 'Отмена', callback_data: 'cancel:' + s.confirmation }]] } });
     }
     if (s.result)
         return display({ text: s.result, reply_markup: { inline_keyboard: [[{ text: 'Главное меню', callback_data: 'start' }]] } });
+    if (/^restore:[1-9][0-9]{0,7}$/.test(cmd)) {
+        const lesson=Number(cmd.slice(8));
+        const info=await rpc('mm14_restore',{uid,lesson});
+        if(info.path?.startsWith('/object/sign/mandarin-previews/test/'))
+            return send(url+'/storage/v1'+info.path);
+        if(!info.state) return send('Нет резервного сценария для этого выпуска.');
+        return display({text:'Урок '+lesson+' · '+info.state, reply_markup:{inline_keyboard:[
+            [{text:'Исходный ZIP',callback_data:'zip:'+lesson}],
+            [{text:'Повторить сборку',callback_data:'rebuild:'+lesson}]]}});
+    }
+    if (cmd === 'restore') return send('Пример команды /restore 25. Повторная сборка потребует подтверждения.');
+    if (['youtube','health','analytics','monetization','storage','queue','published'].includes(cmd)) {
+        const p = await rpc('mm14_panel',{uid});
+        const buttons = [['youtube','queue','published'],['storage','analytics','monetization'],[p.paused?'resume_publish':'pause_publish','start']];
+        return display({text:panel(p,cmd,s),reply_markup:{inline_keyboard:buttons.map(row=>row.map(k=>({text:commands[k],callback_data:k})))}});
+    }
     if (cmd === 'latest')
         cmd = 'video:' + s.verified;
     const [action, num] = cmd.split(':'), n = Number(num);
@@ -84,7 +103,11 @@ export async function flush(uid) {
             return;
         let failure;
         try {
-            if (e.kind === 'video') {
+            if(e.kind==='published'){
+                const p=await rpc('mm14_panel',{uid});
+                const v=p.items?.find(x=>x.n===e.n);
+                await tg('sendMessage',{chat_id:uid,text:'Урок '+e.n+' опубликован'+(v?.video?' https://youtu.be/'+v.video:'')});
+            } else if (e.kind === 'video') {
                 const r = s.history[e.n - 1].record;
                 await deliver(uid, s, e.n, files.video, db, '✅ Урок ' + e.n + ' · ' + (r.topic || 'Mandarin Minutes') + '\nВведено · ' + r.introduced.length + ' · повторение · ' + r.review.length + (r.turns ? '\nЗадания · ' + r.turns + ' · диалоги · ' + r.dialogues : '') + '\nАрхив проверен. Материалы в /videos');
             }
@@ -98,4 +121,27 @@ export async function flush(uid) {
         }
         await db('ack', { reservation: e.reserved, failure });
     }
+}
+
+export function panel(p,cmd,s){
+    const r=p.report||{}, st=r.stats||{}, month=r.month?.[0];
+    const state=['YouTube · '+p.mode+(p.paused?' · очередь остановлена':''),
+        'Проверка · '+(p.checked||'ожидается'), 'Ошибка · '+(p.failure||'нет'),
+        'Загрузка · '+(r.upload?'да':'не подтверждена'),'Расписание и SRT · '+(r.edit?'да':'нужен расширенный доступ'),
+        'Публикаций · '+p.count+' · очередь '+p.queue,
+        'Пауза не отменяет уже назначенные на YouTube публикации.'];
+    if(cmd==='storage') return 'Supabase · '+(p.bytes/1e6).toFixed(1)+' МБ объектов. База · '+(s.database/1e6).toFixed(1)+' МБ. Автоудаление выключено.';
+    if(cmd==='health') state.push('Производство · '+s.stage,'Aura · '+s.aura_reserved_today+'/3400');
+    if(['queue','published'].includes(cmd)) state.push(...(p.items||[]).filter(x=>(x.state==='published')===(cmd==='published')).map(x=>'№ '+x.n+' · '+x.state+' '+(x.slot||'')+(x.state==='published'?' https://youtu.be/'+x.video:'')),'До 20 последних выпусков');
+    if(['analytics','monetization'].includes(cmd)){
+        state.push('Подписчики · '+(st.subscriberCount??'—')+' · просмотры '+(st.viewCount??'—'));
+        if(cmd==='monetization') state.push('Реклама · ориентир 1000 подписчиков. Зачтённые часы и допуск проверяйте в YouTube Studio.');
+        if(month){
+            state.push('28 дней · '+month[0]+' просмотров, '+Math.round(month[1]/60)+' ч, удержание '+month[2]+'%, новых подписчиков '+month[3]);
+            state.push('География · '+(r.countries||[]).map(x=>x[0]+' '+x[1]).join(', '));
+            state.push('Лидеры · '+(r.top||[]).slice(0,3).map(x=>'https://youtu.be/'+x[0]+' · '+x[1]).join(' / '));
+            if(month[0]>=200 && month[2]<40) state.push('Рекомендация · проверить удержание на вступлениях и длинных объяснениях.');
+        }else state.push('Нет отчёта за 28 дней · '+(r.analysis_error||'проверьте доступ Analytics и наличие данных'));
+    }
+    return state.join('\n').slice(0,3900);
 }

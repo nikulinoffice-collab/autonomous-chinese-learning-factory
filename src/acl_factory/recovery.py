@@ -211,7 +211,7 @@ class Job:
             if not pending and n != 1:
                 raise ValueError("unregistered archive")
         else:
-            if items and str(items[-1][1]) >= self.state["day"]:
+            if items and str(items[-1][1]) >= self.state["day"] and not self.state.get("buffer"):
                 return "idle"
             if make is None:
                 return "idle"
@@ -237,7 +237,16 @@ class Job:
         if pending and digest(data) != pending:
             raise ValueError("readback")
         record = validate(data, n, legacy=not pending)
-        self.call("verify", number=n, sha=digest(data), record=record)
+        backup = None
+        if pending and "models" in record:
+            with zipfile.ZipFile(io.BytesIO(data)) as z:
+                backup = {name:z.read(name).decode() for name in
+                          ("script.json","teaching.json","lesson.srt","review.json","roles.json","run.json")}
+            backup["standard"] = Path(__file__).with_name("standard.json").read_text()
+            from .memory import index, select
+            backup["selected"] = [[p.hanzi,p.pinyin,p.gloss] for p in select(n,index(self.history))]
+            backup["checksum"] = digest(json.dumps(backup,sort_keys=True).encode())
+        self.call("verify", number=n, sha=digest(data), record=record, backup=backup)
         if pending:
             self.preview(n, pending)
         return f"verified {n}"

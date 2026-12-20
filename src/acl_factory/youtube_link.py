@@ -35,7 +35,8 @@ def google(host, path, form=None, bearer=None):
         conn.close()
 
 
-def begin(client):
+def begin(client, extended=False):
+    scopes = SCOPES | ({"https://www.googleapis.com/auth/youtube.force-ssl", "https://www.googleapis.com/auth/yt-analytics.readonly"} if extended else set())
     state, cookie, verifier = [secrets.token_urlsafe(48) for _ in range(3)]
     now = time.monotonic()
     with lock:
@@ -47,7 +48,7 @@ def begin(client):
         sessions[state] = (now+600,cookie,verifier)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
     return cookie, "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(dict(
-        client_id=client,redirect_uri=URI,response_type="code",scope=" ".join(sorted(SCOPES)),
+        client_id=client,redirect_uri=URI,response_type="code",scope=" ".join(sorted(scopes)),
         state=state,access_type="offline",prompt="consent select_account",
         code_challenge=challenge,code_challenge_method="S256"))
 
@@ -89,8 +90,8 @@ def handle(h,store):
     if not client.endswith(".apps.googleusercontent.com") or not secret or not re.fullmatch(r"UC[\w-]{22}",channel,re.ASCII):
         return reply(503,"YouTube configuration incomplete")
     try:
-        if h.path==START:
-            cookie,url=begin(client)
+        if h.path in (START, START+"/extended"):
+            cookie,url=begin(client,h.path!=START)
             return reply(303,location=url,cookie=cookie)
         if urlsplit(h.path).path!=CALLBACK:
             return reply(404)

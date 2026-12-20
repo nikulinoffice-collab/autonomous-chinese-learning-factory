@@ -1,0 +1,307 @@
+"""One fenced distribution step per tick. No AI calls or public-by-default uploads."""
+import io
+import json
+import os
+import re
+import zipfile
+from datetime import datetime, timedelta, date, timezone
+from http.client import HTTPSConnection
+from urllib.parse import urlencode, urlsplit
+from zoneinfo import ZoneInfo
+
+from .recovery import request, validate, digest
+from .youtube_link import google
+
+NY = ZoneInfo("America/New_York")
+API = "https://www.googleapis.com/auth/"
+EDIT = API + "youtube.force-ssl"
+ANALYTICS = API + "yt-analytics.readonly"
+
+
+class Stop(Exception):
+    """Only fixed reason codes can be written to diagnostics."""
+
+
+def next_slot(now, last=None):
+    local = now.astimezone(NY)
+    t = local.replace(hour=18, minute=0, second=0, microsecond=0)
+    if t <= local + timedelta(minutes=45):
+        t += timedelta(days=1)
+    if last:
+        t = max(t, datetime.combine(date.fromisoformat(last)+timedelta(days=1), t.time(), NY))
+    return t
+
+
+def metadata(n, teaching, lines, previous, prior):
+    chapters = {}
+    for line in lines:
+        chapters.setdefault(line["section"], int(line["start"]))
+    if len(chapters) != 12 or list(chapters.values())[0] != 0:
+        raise Stop("chapters")
+    stamps = [f"{s//60:02}:{s%60:02} {label}" for label, s in chapters.items()]
+    targets = teaching["introduced"]
+    topic = teaching["topic"]
+    title = f"Learn Chinese: {topic} | Mandarin for Beginners #{n}"
+    phrases = [x["spoken"] for x in lines if x["speaker"]=="zm_yunxi"]
+    fingerprints = sorted({digest(x.encode()) for x in phrases if len(x)>=3})
+    if not fingerprints or any(len(set(old)&set(fingerprints)) / len(fingerprints) >= .6
+                               for old in prior if old):
+        raise Stop("repetition")
+    desc = [f"Practice {topic} in Mandarin with {teaching['turns']} speaking turns.",
+            "In this lesson: " + ", ".join(row[2] for row in targets), "", *stamps]
+    if previous:
+        desc.append("Previous lesson: https://youtu.be/" + previous)
+    desc += ["", "Subscribe to Mandarin Minutes for daily practice.", "#LearnChinese #Mandarin"]
+    snippet = dict(title=title,description="\n".join(desc),categoryId="27",
+                   defaultLanguage="en",defaultAudioLanguage="en-US",
+                   tags=["Mandarin Minutes","learn Chinese","Mandarin for beginners",topic])
+    if len(title)>100 or len(snippet["description"].encode())>5000 or any(
+            c in json.dumps(snippet) for c in "<>"):
+        raise Stop("metadata")
+    return snippet, fingerprints
+
+
+class YouTube:
+    def __init__(self, channel, refresh):
+        t = google("oauth2.googleapis.com","/token",dict(
+            client_id=os.environ["YOUTUBE_CLIENT_ID"].strip(),
+            client_secret=os.environ["YOUTUBE_CLIENT_SECRET"].strip(),
+            grant_type="refresh_token",refresh_token=refresh))
+        self.access = t["access_token"]
+        self.scopes = set(t.get("scope","").split())
+        self.channel = channel
+        r = self.call("GET","/youtube/v3/channels?mine=true&part=id,statistics")
+        if [x["id"] for x in r["items"]] != [channel] or r.get("nextPageToken"):
+            raise Stop("channel")
+        self.report = dict(stats=r["items"][0]["statistics"], edit=EDIT in self.scopes,
+                           analytics=ANALYTICS in self.scopes, upload=bool(
+                               self.scopes & {EDIT,API+"youtube.upload"}))
+
+    def call(self, method, path, body=None, mime="application/json", extra=None,
+             host="www.googleapis.com", raw=False):
+        conn = HTTPSConnection(host,timeout=75)
+        try:
+            if isinstance(body,dict):
+                body=json.dumps(body).encode()
+            headers={"Authorization":"Bearer "+self.access,"Content-Type":mime,**(extra or {})}
+            conn.request(method,path,body,headers)
+            res=conn.getresponse()
+            data=res.read(1000000)
+            if raw:
+                return res.status, res.headers, data
+            if not 200<=res.status<300:
+                raise Stop("google_"+str(res.status))
+            return json.loads(data) if data else {}
+        finally:
+            conn.close()
+
+    def insights(self):
+        if ANALYTICS not in self.scopes:
+            return
+        end=datetime.now(NY).date()-timedelta(days=2)
+        args=dict(ids="channel==MINE",startDate=str(end-timedelta(days=27)),endDate=str(end),
+                  metrics="views,estimatedMinutesWatched,averageViewPercentage,subscribersGained")
+        try:
+            for name,dim in (("month",""),("countries","country"),("top","video")):
+                query=args if not dim else dict(args,dimensions=dim,sort="-views",maxResults=10)
+                result=self.call("GET","/v2/reports?"+urlencode(query),host="youtubeanalytics.googleapis.com")
+                self.report[name]=result.get("rows",[])
+        except Stop as e:
+            self.report["analysis_error"]=str(e)
+
+    def inspect(self, video):
+        data=self.call("GET","/youtube/v3/videos?part=status,snippet,processingDetails&id="+video)
+        if len(data["items"])!=1 or data["items"][0]["snippet"]["channelId"]!=self.channel:
+            raise Stop("video_identity")
+        return data["items"][0]
+
+
+def upload(yt, job, save, guard, body, snippet):
+    size=len(body)
+    if not job.get("session"):
+        guard()
+        status, headers, _=yt.call("POST","/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status&notifySubscribers=false",
+            dict(snippet=snippet,status=dict(privacyStatus="private",selfDeclaredMadeForKids=False,
+                                             containsSyntheticMedia=True)),
+            extra={"X-Upload-Content-Length":str(size),"X-Upload-Content-Type":"video/mp4"},raw=True)
+        if status not in (200,201):
+            raise Stop("session_"+str(status))
+        save(state="uploading",session=headers["Location"])
+        start=0
+    else:
+        start=None
+    u=urlsplit(job["session"])
+    if u.scheme!="https" or u.netloc not in ("www.googleapis.com","youtube.googleapis.com") or not u.path.startswith("/upload/"):
+        raise Stop("session_host")
+    path=u.path+"?"+u.query
+    for _ in range(2):
+        guard()
+        probe=start is None
+        span="*/"+str(size) if probe else f"{start}-{size-1}/{size}"
+        status,h,data=yt.call("PUT",path,b"" if probe else body[start:],"video/mp4",
+                              {"Content-Range":"bytes "+span},u.hostname,True)
+        if status in (200,201):
+            video=json.loads(data)["id"]
+            if not re.fullmatch("[a-zA-Z0-9_-]{11}",video):
+                raise Stop("video_id")
+            save(state="processing",video=video,session=None)
+            return
+        if status!=308:
+            raise Stop("reconcile_"+str(status))
+        start=int(h["Range"].split("-")[-1])+1 if h.get("Range") else 0
+        if not 0<=start<size:
+            raise Stop("reconcile_offset")
+    raise Stop("partial")
+
+
+def process(yt, row, ctx, save, guard, store):
+    n=row["n"]
+    j=row["data"]
+    mode=ctx["mode"]
+    if not yt.report["upload"] or mode=="scheduled" and not yt.report["edit"]:
+        raise Stop("permission")
+    if not j.get("video") or not j.get("assets"):
+        raw=store.request("GET",f"authenticated/mandarin-private/{n:02}.zip")
+        if digest(raw)!=row["sha"]:
+            raise Stop("archive")
+        validate(raw,n)
+        with zipfile.ZipFile(io.BytesIO(raw)) as z:
+            if json.loads(z.read("run.json")).get("release")!=13:
+                raise Stop("legacy")
+            snippet,fp=metadata(n,json.loads(z.read("teaching.json")),json.loads(z.read("script.json")),
+                                ctx["previous"],ctx["prior"] or [])
+            cover=z.read("cover.png")
+            if len(cover)>2000000 or not cover.startswith(b"\x89PNG") or int.from_bytes(cover[16:20],"big")<640:
+                raise Stop("cover")
+            if not j.get("video"):
+                save(fingerprints=fp,state="uploading",snippet=snippet)
+                return upload(yt,j,save,guard,z.read("lesson.mp4"),snippet)
+            subtitles=z.read("lesson.srt")
+    video=j["video"]
+    info=yt.inspect(video)
+    status=info["status"]
+    if status["uploadStatus"] in ("failed","rejected","deleted"):
+        raise Stop("processing_failed")
+    if status["uploadStatus"]!="processed":
+        if datetime.now(timezone.utc)-datetime.fromisoformat(row["changed"])>timedelta(hours=6):
+            raise Stop("processing_timeout")
+        return
+    if status["privacyStatus"]=="public" and j.get("slot") and j.get("assets"):
+        return save(state="published")
+    if status["privacyStatus"]!="private":
+        raise Stop("visibility")
+    if not j.get("assets"):
+        guard()
+        yt.call("POST","/upload/youtube/v3/thumbnails/set?uploadType=media&videoId="+video,cover,"image/png")
+        if yt.report["edit"]:
+            captions=yt.call("GET","/youtube/v3/captions?part=snippet&videoId="+video)
+            if not any(c["snippet"]["name"]=="Mandarin Minutes" for c in captions.get("items",[])):
+                guard()
+                meta=dict(snippet=dict(videoId=video,language="en",name="Mandarin Minutes",isDraft=False))
+                data=b'--mm14\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+json.dumps(meta).encode()+b'\r\n--mm14\r\nContent-Type: application/octet-stream\r\n\r\n'+subtitles+b'\r\n--mm14--\r\n'
+                yt.call("POST","/upload/youtube/v3/captions?uploadType=multipart&part=snippet",data,
+                        "multipart/related; boundary=mm14")
+        save(assets=True,state="ready")
+    if mode=="private":
+        return save(state="private_done")
+    if j.get("slot"):
+        if status.get("publishAt"):
+            if datetime.fromisoformat(status["publishAt"])!=datetime.fromisoformat(j["at"]):
+                raise Stop("schedule_changed")
+            return save(state="scheduled") if j["state"]!="scheduled" else None
+        if datetime.now(timezone.utc)>=datetime.fromisoformat(j["at"]):
+            raise Stop("missed_slot")
+        if j["state"]=="scheduled":
+            raise Stop("schedule_removed")
+    else:
+        when=next_slot(datetime.now(timezone.utc),ctx["last"])
+        save(slot=str(when.date()),at=when.astimezone(timezone.utc).isoformat(),state="scheduling")
+    guard()
+    yt.call("PUT","/youtube/v3/videos?part=status",dict(id=video,status=dict(
+        privacyStatus="private",publishAt=j["at"],selfDeclaredMadeForKids=False,containsSyntheticMedia=True)))
+    save(state="scheduled")
+
+
+def tick(store):
+    channel=os.environ["YOUTUBE_CHANNEL_ID"].strip()
+    ctx=request(store,"yt_claim",channel=channel)
+    if ctx.get("busy"):
+        return
+    row=ctx.get("job") or {}
+    lease=ctx["lease"]
+    result={}
+    def guard():
+        if not request(store,"yt_guard",lease=lease,mode=ctx["mode"]).get("ok"):
+            raise Stop("paused")
+    def save(**changes):
+        merged={**row["data"],**changes}
+        if not request(store,"yt_save",lease=lease,n=row["n"],sha=row["sha"],data=merged).get("ok"):
+            raise Stop("receipt")
+        row["data"].update(changes)
+    try:
+        yt=YouTube(channel,ctx.pop("refresh"))
+        result["report"]=yt.report
+        yt.insights()
+        if ctx.get("audit"):
+            audit=ctx["audit"]
+            check_backup(audit["backup"])
+            st=yt.inspect(audit["video"])["status"]
+            if st["privacyStatus"]=="public" and st["uploadStatus"]=="processed":
+                request(store,"public_check",lease=lease,n=audit["n"],video=audit["video"])
+            else:
+                result["report"]["retention_hold"]=audit["n"]
+        restore=request(store,"restore_start",lease=lease)
+        if restore.get("backup"):
+            success=False
+            try:
+                rebuild(store,restore["n"],restore["backup"])
+                success=True
+            finally:
+                request(store,"restore_finish",lease=lease,n=restore["n"],success=success)
+            return
+        if row and ctx["mode"]!="off":
+            if os.getenv("MM_RIGHTS_CLEARED")!="true":
+                raise Stop("rights_review")
+            process(yt,row,ctx,save,guard,store)
+    except Exception as e:
+        result["failure"]=str(e) if isinstance(e,Stop) else type(e).__name__
+    finally:
+        request(store,"yt_finish",lease=lease,n=row.get("n",0),**result)
+
+
+def check_backup(backup):
+    data = {k:v for k,v in backup.items() if k not in ("draft","checksum")}
+    if digest(json.dumps(data,sort_keys=True).encode()) != backup["checksum"]:
+        raise Stop("backup_checksum")
+    if not backup["draft"]["trace"][-1].startswith("reviewed by "):
+        raise Stop("backup_approval")
+
+
+def rebuild(store,n,backup):
+    import tempfile
+    from pathlib import Path
+    from .agents import parse
+    from .curriculum import Phrase
+    from .directed import render_directed
+    from .script_qa import preflight
+    from .lesson_v2 import lesson_script
+
+    check_backup(backup)
+    preflight()
+    if Path(__file__).with_name("standard.json").read_text()!=backup["standard"]:
+        raise Stop("standard_changed")
+    draft=backup["draft"]
+    review=tuple(Phrase(*x) for x in backup["selected"])
+    u=parse(json.dumps(draft["body"]),review)
+    lines=json.loads(backup["script.json"])
+    iterator=iter(x.text for b in lesson_script(n,u) for x in b)
+    if any(x["spoken"] not in iterator for x in lines):
+        raise Stop("script_changed")
+    with tempfile.TemporaryDirectory() as path:
+        root=Path(path)
+        out=root/"lesson"
+        render_directed(out,n,u,draft["source"],draft["trace"])
+        identity=lambda rows:[(x["speaker"],x["section"],x["spoken"]) for x in rows]
+        if identity(lines)!=identity(json.loads((out/"script.json").read_text())):
+            raise Stop("restore_mismatch")
+        store.preview(root,n,"test")
