@@ -1,10 +1,19 @@
 """Production step16 with offline, nonlinguistic markers."""
+# ruff: noqa: F811 -- pytest injects the shared fixture by name.
 
 import json
-import pytest
-from test_staged import Job, data, execute, PASS, FAIL  # noqa: F401
-from acl_factory import staged, gateway, step16
 from copy import deepcopy
+
+import pytest
+from test_staged import (
+    FAIL,
+    PASS,
+    Job,
+    data,  # noqa: F401
+    execute,
+)
+
+from acl_factory import gateway, staged, step16
 
 
 def job():
@@ -143,3 +152,32 @@ def test_migration(data):
     execute(j, answers(data)[1:])
     assert j.state_now["body"]["words"] == data[0]["words"]
     assert j.state_now["migrated_from"]
+
+
+def test_reasoning_rejection_across_routes():
+    from types import SimpleNamespace
+
+    from acl_factory import routing152 as routing
+
+    routes = routing.Catalogue(["lab/a:free", "lab/b:free", "lab/c:free"])
+    routes.params = {k: {"reasoning", "max_tokens"} for k in routes}
+    routes.params[routes[0]] = {"max_tokens"}
+    api = SimpleNamespace(
+        split=True,
+        free_ids=routes,
+        blocked=set(),
+        unavailable=set(),
+        calls={},
+        resources={"openrouter": {"ready": True, "cap": 10, "used": 0}},
+        profile={},
+        models={routing.OR: routes[1]},
+        generate=lambda *args: "{}",
+    )
+    events = [{"role": "dialog1", "model": "c", "code": "400_reasoning", "ok": 0}]
+    args = (api, [routing.OR], "dialog1", set(), events, set())
+    assert routing.choose(*args)[1] == routes[0]
+    api.unavailable.add(routes[0])
+    route, key = routing.choose(*args)
+    assert key == routes[1]
+    routing.invoke(api, route, key, "test", "dialog1")
+    assert not api.reasoning_supported

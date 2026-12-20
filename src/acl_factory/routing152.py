@@ -120,6 +120,12 @@ def choose(api, pool, role, authors, events, avoid):
             # Prefer independent providers for review, keep the router as fallback.
             rank = score(events, role, name)
             if getattr(api, "split", False):
+                # Short structured tasks favour routes without reasoning. Never
+                # send a rejected optional parameter again on the same model.
+                if key in params and "reasoning" in params[key]:
+                    options = getattr(api, "profile", {}).get("routes", {}).get(key, {})
+                    if not options.get("omit_reasoning"):
+                        rank -= 10
                 recent = [
                     e
                     for e in events
@@ -140,7 +146,15 @@ def choose(api, pool, role, authors, events, avoid):
             choices.append((rank, slots, route, key))
     if not choices:
         return None
-    return max(choices)[2:]
+    route, key = max(choices)[2:]
+    if getattr(api, "split", False):
+        # A new model must not repeat a known bad toggle on this task.
+        api.skip_reasoning_toggle = any(
+            e.get("code") == "400_reasoning"
+            and (e["role"] == role or e["model"] == identity(key))
+            for e in events
+        )
+    return route, key
 
 
 # Per-section output targets. Input is conservatively measured in UTF-8 bytes.
@@ -175,8 +189,10 @@ def invoke(api, route, key, text, role):
     limit = output_limit(role, getattr(api, "profile", {}), text)
     profile = getattr(api, "profile", {}) if route == OR else {}
     params = getattr(getattr(api, "free_ids", None), "params", {}).get(key, ())
-    api.reasoning_supported = "reasoning" in params and not profile.get(
-        "omit_reasoning"
+    api.reasoning_supported = (
+        "reasoning" in params
+        and not profile.get("omit_reasoning")
+        and not getattr(api, "skip_reasoning_toggle", False)
     )
     api.plain_json = bool(profile.get("plain_json"))
     if profile.pop("lower_limit", False):
