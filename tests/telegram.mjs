@@ -77,3 +77,8 @@ test('Curriculum panels separate legacy, reviews and evidence', async()=>{
  assert.match(view({...state,history},'reviews').text,/долга · 0/);
  assert.match(view({...state,history},'vocabulary').text,/повторено · 1/);
 });
+test('Capacity wait and rolling provider limits',()=>{
+ const s={...state,stage:'failed/script/wait_capacity/review capacity',resources:{openrouter:{cap:12}},quota:[{name:'openrouter',calls:7,enabled:true}]};
+ assert.match(view(s,'limits').text,/7\/12/);
+ assert.match(view(s,'status').text,/автоматически/);
+});

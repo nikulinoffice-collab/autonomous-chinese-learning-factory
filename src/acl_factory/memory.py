@@ -3,7 +3,8 @@
 import json
 from hashlib import sha256
 from pathlib import Path
-from .agents import OFFSETS, parse, generate, writer_prompt
+
+from .agents import OFFSETS, generate, parse, writer_prompt
 from .curriculum import Phrase
 from .gateway import Budget
 from .lesson_budget import lesson_ledger
@@ -15,7 +16,7 @@ def index(history):
         row = item["record"]
         for z, py, g in row["introduced"]:
             result.setdefault(
-                z, dict(phrase=Phrase(z, py, g), first=i, active=[], seen=[])
+                z, {"phrase": Phrase(z, py, g), "first": i, "active": [], "seen": []}
             )
         for z in set(row["review"] + row.get("contextual", [])):
             if z in result:
@@ -53,14 +54,14 @@ def payload(u):
     def rows(values):
         return [[p.hanzi, p.gloss] for p in values]
 
-    return dict(
-        words=rows(u.words),
-        dialogs=rows(u.sentences[:8]),
-        examples=rows(u.examples),
-        grammar=u.rule,
-        scene=u.scene,
-        homework=u.task,
-    )
+    return {
+        "words": rows(u.words),
+        "dialogs": rows(u.sentences[:8]),
+        "examples": rows(u.examples),
+        "grammar": u.rule,
+        "scene": u.scene,
+        "homework": u.task,
+    }
 
 
 def approved(job):
@@ -83,6 +84,8 @@ def approved(job):
             (root / file).read_bytes()
             for file in (
                 "agents.py",
+                "repair.py",
+                "gateway.py",
                 "course_engine.py",
                 "lesson_v2.py",
                 "standard.json",
@@ -97,6 +100,8 @@ def approved(job):
             raise ValueError("stale approval")
         return parse(json.dumps(d["body"]), review, plan), d["source"], d["trace"]
     api = Budget(ledger=lesson_ledger())
+    api.job = job
+    api.version = version
     api.history = mem
     api.course_plan = plan
     api.verified = job.history
@@ -105,8 +110,12 @@ def approved(job):
     u, source, trace = generate(n, api, review)
     job.call(
         "approve",
-        value=dict(
-            version=version, plan=plan, body=payload(u), source=source, trace=trace
-        ),
+        value={
+            "version": version,
+            "plan": plan,
+            "body": payload(u),
+            "source": source,
+            "trace": trace,
+        },
     )
     return u, source, trace

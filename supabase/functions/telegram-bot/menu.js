@@ -54,7 +54,7 @@ export function view(s, cmd) {
             rows = [[btn('📖 Программа','curriculum'),btn('🎯 Дальше','next')],[btn('📺 YouTube','youtube'),btn('📦 Очередь','queue')],[btn('🎬 Видео', 'videos'), btn('📊 Статус', 'status')], [btn('📝 Сценарии', 'scripts'), btn('📚 Прогресс', 'stats')], [btn('🧠 Агенты', 'agents'), btn('💳 Лимиты', 'limits')], [btn('📈 За неделю', 'report'), btn('⚠️ Ошибки', 'errors')], [btn('🎛 Управление', 'control'), btn('⚙ Настройки', 'settings')], [btn('🔔 Уведомления', 'notifications'), btn('↻ Обновить', 'refresh')]];
             break;
         case 'status':
-            text += '\n' + ['Этап · ' + s.stage, 'Изменено · ' + clock(s.updated), 'Сценарий сохранён · ' + yes(s.script_saved), 'ZIP ожидает сверки · ' + yes(s.upload_pending), 'Очередь превью · ' + s.preview_queue.length, 'Попыток в журнале · ' + runs.length, 'Среднее время · ' + (measured.length ? Math.round(measured.reduce((a, b) => a + b, 0) / measured.length) + ' с' : 'нет замеров'), s.busy && s.started ? 'Прошло минут · ' + Math.floor((now - Date.parse(s.started)) / 60000) : ''].join('\n');
+            text += '\n' + ['Этап · ' + s.stage, s.stage.includes('wait_capacity') ? 'Ожидание доступной модели. Фабрика проверит возможность повтора автоматически.' : '', s.stage.includes('script/fields_') ? 'Ошибок в полях · '+s.stage.split('fields_')[1].split('/')[0] : '', 'Изменено · ' + clock(s.updated), 'Сценарий сохранён · ' + yes(s.script_saved), 'ZIP ожидает сверки · ' + yes(s.upload_pending), 'Очередь превью · ' + s.preview_queue.length, 'Попыток в журнале · ' + runs.length, 'Среднее время · ' + (measured.length ? Math.round(measured.reduce((a, b) => a + b, 0) / measured.length) + ' с' : 'нет замеров'), s.busy && s.started ? 'Прошло минут · ' + Math.floor((now - Date.parse(s.started)) / 60000) : ''].join('\n');
             rows = [[btn('↻ Обновить', 'status')]];
             break;
         case 'videos':
@@ -97,7 +97,7 @@ export function view(s, cmd) {
             text = week(s) + '\n\n' + acceptance(s);
             break;
         case 'limits':
-            text = ['💳 Лимиты', 'Aura · ' + s.aura_reserved_today + '/3400 символов UTC', 'Оценка · ' + Math.round(s.aura_reserved_today * 2.72727) + ' Neurons', 'ZIP и превью · ' + mb(s.bytes), 'База · ' + mb(s.database), 'Резервы за 24 часа', ...s.quota.map(x => { const r = s.resources?.[x.name]; return x.name + ' · ' + (x.enabled ? x.calls + '/7' + (Date.parse(r?.retry) > Date.now() ? ' · до ' + clock(r.retry) + ' МСК' : '') : 'выключен'); }), 'Фактические счета и внешний трафик не измерены.'].join('\n');
+            text = ['💳 Лимиты', 'Aura · ' + s.aura_reserved_today + '/3400 символов UTC', 'Оценка · ' + Math.round(s.aura_reserved_today * 2.72727) + ' Neurons', 'ZIP и превью · ' + mb(s.bytes), 'База · ' + mb(s.database), 'Резервы за 24 часа', ...s.quota.map(x => { const r = s.resources?.[x.name]; return x.name + ' · ' + (x.enabled ? x.calls + '/' + (r?.cap ?? 7) + (Date.parse(r?.retry) > Date.now() ? ' · до ' + clock(r.retry) + ' МСК' : '') : 'выключен'); }), 'Фактические счета и внешний трафик не измерены.'].join('\n');
             break;
         case 'agents':
             text = ['🧠 Решения последнего выпуска', ...(s.history.at(-1)?.record.models || ['Нет данных раннего формата']), 'Последние обращения', ...s.recent_calls.slice(-10).map(c => [clock(c.at), c.role, c.model || c.route, c.status, c.tokens?.total_tokens ?? 'usage отсутствует'].join(' · ')), 'Модели выпуска доступны в разделе «Материал».'].join('\n');

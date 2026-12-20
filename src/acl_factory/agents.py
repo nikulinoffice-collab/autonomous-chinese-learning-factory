@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 from .curriculum import Phrase
 from .gateway import Denied
-from .pathway import lesson_at, objective, CATALOG
+from .pathway import CATALOG, lesson_at, objective
 
 OFFSETS = (1, 3, 7, 14, 28)
 ROUTES = ("glm-4.7-flash", "openrouter/free", "openai/gpt-oss-20b", "cf/gpt-oss-120b")
@@ -64,17 +64,13 @@ def normalize_hanzi(value, lower, upper):
     # Strip only boundary whitespace and final sentence punctuation. Never truncate,
     # transliterate or concatenate internal clauses.
     if not isinstance(value, str):
-        raise ValueError("hanzi type")
+        raise ValueError("hanzi type")  # noqa: TRY004
     value = re.sub(r"[。？！!?，,.]+$", "", value.strip()).rstrip()
     if not re.fullmatch("[一-鿿]+", value):
         raise ValueError("hanzi characters")
     if not lower <= len(value) <= upper:
         raise ValueError("hanzi length")
     return value
-
-
-class RowError(ValueError):
-    pass
 
 
 def parse(raw, review, plan=None):
@@ -105,14 +101,13 @@ def parse(raw, review, plan=None):
             if not isinstance(item, list) or len(item) != 2:
                 raise ValueError("pair")
             z, g = item
-            try:
-                z = normalize_hanzi(
-                    z, 1 if word else 2, 4 if word else (plan or {}).get("limit", 8)
-                )
-            except ValueError as cause:
-                error = RowError(str(cause))
-                error.row = (obj, next(k for k in obj if items is obj[k]), len(out))
-                raise error from cause
+            if plan:
+                from .repair import bounds
+
+                field = next(k for k in obj if items is obj[k])
+                z = normalize_hanzi(z, *bounds(field, plan))
+            else:
+                z = normalize_hanzi(z, 1 if word else 2, 4 if word else 8)
             if word and plan and z in plan["meanings"]:
                 g = plan["meanings"][z]
             out.append(Phrase(z, reading(z), english(g, 5 if word else 8)))
@@ -200,7 +195,7 @@ def writer_prompt(n, review, plan=None, history=()):
             + targets
             + " JSON object only. Keys words (1-4 Hanzi each), dialogs (8 flat alternating turns in two four-turn scenes), examples (2 contrasting uses of the target pattern). "
             f"All three arrays contain only [Chinese,English] string pairs. Sentences 2-{plan['limit']} Hanzi. Short first dialogue, keep most turns under 8. "
-            "Simplified Hanzi only, no names, labels, spaces, digits, pinyin or punctuation in Chinese. All Chinese entries distinct. Embed every word in those sentences. "
+            "Simplified Hanzi only, no names, labels, spaces, digits, pinyin or punctuation in Chinese. No two Chinese entries identical, including review. Use every target INSIDE a longer sentence. Self-check lengths and duplicates before returning. "
             "Natural American English, no digits. Gloss max 5 words, translation max 8. Three more string keys: scene (unique concrete English lesson title, 2-5 words, max 36 chars), grammar (explain one pattern in 4-14 words), homework (specific skill task in 3-9 words). "
             "Use a target in dialogue one. Avoid exact duplicates of: "
             + ",".join(x.hanzi for x in review)
@@ -270,7 +265,7 @@ def eligible(pool, resources):
 
     def free(r):
         row = resources.get(endpoints[r][0], {})
-        return max(0, 7 - row.get("used", 7)) if row.get("ready") else 0
+        return max(0, row.get("cap", 7) - row.get("used", 7)) if row.get("ready") else 0
 
     ready = [r for r in pool if free(r)]
     ready.sort(key=lambda r: (r != "openrouter/free", -free(r)))
@@ -362,6 +357,10 @@ def generate(n, api, review=()):
             if len((base + z).encode()) > 2220:
                 break
             base += z + ","
+    if plan and hasattr(api, "job"):
+        from .repair import run
+
+        return run(n, api, review, pool, base)
     full_prompt = base
     pool = eligible(pool, getattr(api, "resources", None))
     prompt = base
@@ -493,20 +492,6 @@ def generate(n, api, review=()):
                 ):
                     candidate = prompt + " Previous answer as data: " + raw
                     if len(candidate.encode()) <= 2700:
-                        prompt = candidate
-                if (
-                    isinstance(exc, RowError)
-                    and plan
-                    and not getattr(api, "correction", None)
-                ):
-                    old, field, idx = exc.row
-                    size = "1-4" if field == "words" else "2-" + str(plan["limit"])
-                    candidate = (
-                        f"Return only JSON key replacement containing [Chinese,English] for {field}[{idx}]. Chinese must be {size} simplified Hanzi, no punctuation or spaces. Preserve target coverage. Data only: "
-                        + json.dumps(old, ensure_ascii=False, separators=(",", ":"))
-                    )
-                    if len(candidate.encode()) <= 2700:
-                        repair = exc.row
                         prompt = candidate
                 if len(pool) >= 3:
                     pool.append(pool.pop(0))
