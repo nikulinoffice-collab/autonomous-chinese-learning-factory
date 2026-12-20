@@ -103,3 +103,13 @@ test('HTTP 400 diagnostics show only classified causes',async()=>{
  assert.match(report,/причина не распознана/);
  assert.doesNotMatch(report,/SECRET/);
 });
+
+test('Adaptive limits show increases and preserve legacy events',async()=>{
+ const {productionReport}=await import(root+'production.js');
+ const production={recent:[{role:'dialogs',code:'length',output_limit:1500,next_limit:2000},{role:'words',code:'valid'}]};
+ for(const page of ['repairs','production','recovery']){
+  const report=productionReport({...state,production},page);
+  assert.match(report,/Ответ оборвался по длине · лимит 1500 → 2000 токенов/);
+  assert.doesNotMatch(report,/undefined/);
+ }
+});

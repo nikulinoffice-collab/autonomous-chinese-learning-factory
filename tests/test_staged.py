@@ -389,7 +389,7 @@ def test_adapt_without_losing_progress(data, monkeypatch, param, capsys):
     assert requests[1]["model"] != requests[2]["model"]
     assert "reasoning" not in requests[0]
     if param.startswith("max_tokens"):
-        assert requests[2]["max_tokens"] == (384 if param == "max_tokens" else 896)
+        assert requests[2]["max_tokens"] == (384 if param == "max_tokens" else 2000)
     else:
         assert param in requests[1] and param not in requests[2]
     assert "PRIVATE" not in str(j.state) + capsys.readouterr().out
@@ -472,3 +472,97 @@ def test_catalogue_preflight_and_embedded_error(data, monkeypatch):
         )
     assert requests[-1]["model"] == "openrouter/free"
     assert j.state["performance"][-1]["code"] == "400_context"
+
+
+def truncated(reason="length", used=0):
+    return (
+        "",
+        (
+            200,
+            {
+                "model": "mock",
+                "usage": {"completion_tokens": used},
+                "choices": [{"finish_reason": reason, "message": {"content": "PASS"}}],
+            },
+        ),
+    )
+
+
+def test_adaptive_restart_and_approval(data):
+    j = Job()
+    requests = []
+    with pytest.raises(ValueError, match="capacity"):
+        execute(j, [("writer", data[0]), truncated()], requests=requests)
+    assert j.state_now["profiles"]["dialogs"]["level"] == 1
+    assert j.state["performance"][-1]["next_limit"] == 2000
+    with pytest.raises(ValueError, match="capacity"):
+        execute(j, [truncated(None, 2000)], requests=requests)
+    assert j.state_now["body"] == data[0]
+    assert not j.state_now["fails"].get("dialogs")
+    with pytest.raises(ValueError, match="capacity"):
+        execute(
+            j,
+            [("writer", data[1]), ("writer", data[2]), truncated()],
+            requests=requests,
+        )
+    assert "verdict" not in j.state_now
+    assert j.state_now["next"] == "review"
+    execute(j, [("critic", PASS)], requests=requests)
+    assert [r["max_tokens"] for r in requests] == [
+        800,
+        1500,
+        2000,
+        2500,
+        1000,
+        800,
+        1200,
+    ]
+    assert j.state_now["stage"] == "CP08"
+
+
+def test_no_growth_on_policy_or_unknown(data):
+    j = Job()
+    for reason in ("content_filter", None):
+        with pytest.raises(ValueError, match="capacity"):
+            execute(j, [truncated(reason, 799)])
+        assert "level" not in j.state_now["profiles"]["words"]
+
+
+def test_adaptive_ceiling_and_request_budget(data, monkeypatch):
+    profile = {}
+    for _ in range(6):
+        routing.grow(profile, "dialogs")
+    assert routing.output_limit("dialogs", profile, "x") == 2500
+    assert routing.output_limit("dialogs", profile, "é" * 900) == 1944
+    with pytest.raises(gateway.Denied):
+        routing.output_limit("dialogs", profile, "x" * 3744)
+    api = gateway.Budget(lambda *_: pytest.fail("unexpected network"))
+    with pytest.raises(gateway.Denied, match="route"):
+        api.generate(routing.OR, "x", 1025)
+    api.lesson_mode = True
+    with pytest.raises(gateway.Denied, match="route"):
+        api.generate(routing.OR, "x", 2501)
+    with pytest.raises(gateway.Denied, match="run_budget"):
+        api.generate(routing.OR, "x" * 1245, 2500)
+    assert not api.calls
+
+
+def test_previous_version_preserves_compatibility(data, monkeypatch):
+    j = Job()
+    with pytest.raises(ValueError, match="capacity"):
+        execute(
+            j,
+            [("writer", data[0]), ("", (400, {"error": {"param": "response_format"}}))],
+        )
+    old = j.state_now
+    old["version"] = s.PREVIOUS_VERSION
+    j.state["work152"][0]["hash"] = s.digest(old)
+    j.state["work152"] = j.state["work152"][:1]
+    requests = []
+    execute(
+        j,
+        [("writer", data[1]), ("writer", data[2]), ("critic", PASS)],
+        requests=requests,
+    )
+    assert requests[0]["max_tokens"] == 1500 and "response_format" not in requests[0]
+    assert j.state_now["version"] == "test"

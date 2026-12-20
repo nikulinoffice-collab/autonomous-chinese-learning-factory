@@ -353,6 +353,10 @@ def phase(s):
 LEGACY_CP02 = "c63019f9a255fd9257af327da0e9616d6d4a7cfa7d5f8ae0d70415d3d3830ba6"
 
 
+# Exact previous input/code fingerprint for lesson 2. Never inherit approval.
+PREVIOUS_VERSION = "cb7af8fb784bafc558c78651c9201effb0953c3842b788f02bdf3fe549c8c8fe"
+
+
 def load(api, review=()):
     ctx = api.job.state
     for record in ctx.get("work152", []) or []:
@@ -379,9 +383,28 @@ def load(api, review=()):
     }
     if api.job.n == 2 and not api.correction:
         for record in ctx.get("work152") or []:
-            if not isinstance(record, dict) or record.get("hash") != LEGACY_CP02:
+            if not isinstance(record, dict):
                 continue
             old = record.get("data")
+            if not isinstance(old, dict) or digest(old) != record.get("hash"):
+                continue
+            if old.get("version") == PREVIOUS_VERSION and old.get("stage") != "CP08":
+                body = old.get("body", {})
+                checked, errors = normalize(
+                    body, api.course_plan, review, api.history, api.verified
+                )
+                if (
+                    errors
+                    or checked != body
+                    or "words" not in body
+                    or "scene" not in body
+                ):
+                    continue
+                restored = deepcopy(old)
+                restored.update(version=api.version, migrated=True)
+                for key in ("reviewer", "verdict", "route"):
+                    restored.pop(key, None)
+                return restored
             if digest(old) != LEGACY_CP02:
                 continue
             if apply_section(deepcopy(old["body"]), "words", s, api, review):
@@ -463,7 +486,7 @@ def produce(n, api, review, pool):
 
     # Never overwrite the previous good generation with a corrupt last write.
     if s.pop("migrated", False):
-        save("CP02")
+        save("CP02" if phase(s) == "dialogs" else "repair")
     if not s["attempt"]:
         save("CP01")
     for _ in range(8):
@@ -515,6 +538,8 @@ def produce(n, api, review, pool):
                 defer()
             api.blocked.add("openrouter")
         api.failure = None
+        api.truncated = False
+        api.output_limit = None
         choice = routes.choose(api, pool, role, authors, events, avoid)
         if not choice:
             defer()
@@ -607,7 +632,18 @@ def produce(n, api, review, pool):
         except Denied as exc:
             provider_error = str(exc) != "identity"
             code = "provider" if provider_error else "identity"
-            if route == routes.OR and str(exc) == "http_400":
+            if str(exc) == "prompt_budget":
+                defer()
+            if (str(exc) == "incomplete" and api.truncated) or (
+                route == routes.OR
+                and str(exc) == "http_400"
+                and api.failure == "output"
+            ):
+                code = "length" if api.truncated else "400_output"
+                routes.grow(api.profile, role)
+                if routes.output_limit(role, api.profile, text) <= api.output_limit:
+                    holds[key] = now + 3600
+            elif route == routes.OR and str(exc) == "http_400":
                 reason = api.failure or "bad_request"
                 code = "400_" + reason
                 profile = api.profile
@@ -615,7 +651,6 @@ def produce(n, api, review, pool):
                     "format": "plain_json",
                     "reasoning": "omit_reasoning",
                     "limit": "lower_limit",
-                    "output": "more_output",
                 }.get(reason)
                 # Change only an implicated option. Never bypass policy, price,
                 # identity, local validation, quota or independent review.
@@ -626,7 +661,6 @@ def produce(n, api, review, pool):
                     flag
                     and not profile.get(flag)
                     and (reason != "reasoning" or api.reasoning_supported)
-                    and not (reason == "output" and profile.get("lower_limit"))
                 ):
                     profile[flag] = True
                 else:
@@ -682,6 +716,10 @@ def produce(n, api, review, pool):
             "economy": max(0, 1 - tokens / 4000) if type(tokens) == int else None,
             "speed": max(0, 1 - ms / 60000) if ms else None,
             "tokens": tokens if type(tokens) == int else None,
+            "output_limit": api.output_limit,
+            "next_limit": routes.output_limit(role, api.profile, text)
+            if code in ("length", "400_output")
+            else None,
             "attempt": s["attempt"],
             "method": method,
             "severity": "P2"

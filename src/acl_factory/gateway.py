@@ -127,7 +127,9 @@ class Budget:
         self.models = {}
 
     def generate(self, route, prompt, limit):
-        if route not in ROUTES or not 1 <= limit <= 1024:
+        self.truncated = False
+        ceiling = 2500 if getattr(self, "lesson_mode", False) else 1024
+        if route not in ROUTES or type(limit) is not int or not 1 <= limit <= ceiling:
             raise Denied("route")
         name, key, host, path, model = ROUTES[route]
         if name in self.blocked:
@@ -316,6 +318,20 @@ class Budget:
                 not data.get("model")
                 or data["choices"][0].get("finish_reason") != "stop"
             ):
+                choice = data["choices"][0]
+                finish = choice.get("finish_reason")
+                usage = data.get("usage")
+                used = (
+                    usage.get("completion_tokens") if isinstance(usage, dict) else None
+                )
+                self.truncated = bool(data.get("model")) and (
+                    finish in ("length", "max_tokens", "max_output_tokens")
+                    or (
+                        finish in (None, "incomplete")
+                        and type(used) is int
+                        and used >= limit
+                    )
+                )
                 raise Denied("incomplete")
             self.models[route] = actual
             answer = data["choices"][0]["message"]["content"]

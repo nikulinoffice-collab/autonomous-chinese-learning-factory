@@ -12,7 +12,7 @@ Object.assign(reasons,{
     '400_bad_request':'HTTP 400 · причина не распознана',
     quota:'Лимит запросов',http_401:'Ошибка авторизации',http_402:'Требуется баланс',
     http_403:'Доступ запрещён',http_502:'Ошибка шлюза',http_503:'Сервис недоступен',
-    transport_or_schema:'Ошибка соединения или структуры ответа',incomplete:'Ответ не завершён',
+    transport_or_schema:'Ошибка соединения или структуры ответа',incomplete:'Ответ не завершён',length:'Ответ оборвался по длине',
 });
 export function stateLabel(stage){
     if(stage.includes('wait_capacity'))return '⏳ Ожидание модели или квоты';
@@ -28,7 +28,12 @@ export function productionReport(s,key){
         return (done?'✅ ':partial?'◐ ':'⏳ ')+names[k];
     });
     const budget=Object.entries(s.resources||{}).map(([k,r])=>k+' · '+(!r.enabled?'отключён':Math.max(0,r.cap-r.used)+' из '+r.cap+' осталось'+(!r.ready?' · ожидание':'')));
-    const ledger=events.map(e=>[names[e.role],e.model,reasons[e.code]||e.code,e.issues?.join(', ')].filter(Boolean).join(' · '));
+    const ledger=events.map(e=>{
+        const current=e.output_limit, next=e.next_limit;
+        const limit=Number.isInteger(current)?'лимит '+current+
+            (Number.isInteger(next)&&next>current?' → '+next:'')+' токенов':'';
+        return [names[e.role],e.model,reasons[e.code]||e.code,limit,e.issues?.join(', ')].filter(Boolean).join(' · ');
+    });
     const resume=Date.parse(p.resume)>Date.now()?'Повтор возможен после '+new Date(p.resume).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'})+' МСК при наличии ресурсов.':'Проверка возможности повтора каждые 5 минут.';
     let lines;
     switch(key){

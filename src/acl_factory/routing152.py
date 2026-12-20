@@ -131,23 +131,43 @@ def choose(api, pool, role, authors, events, avoid):
     return max(choices)[2:]
 
 
+# Per-section output targets. Input is conservatively measured in UTF-8 bytes.
+OUTPUT_STEPS = {
+    "words": (800, 1200, 1600),
+    "dialogs": (1500, 2000, 2500),
+    "grammar": (1000, 1500, 2000),
+    "review": (800, 1200, 1600),
+}
+
+
+def output_limit(role, profile, text):
+    steps = OUTPUT_STEPS[role]
+    level = min(len(steps) - 1, max(0, profile.get("level", 0)))
+    available = 4000 - 256 - len(text.encode())
+    if available < 1:
+        raise Denied("prompt_budget")
+    return min(steps[level], available)
+
+
+def grow(profile, role):
+    profile["level"] = min(len(OUTPUT_STEPS[role]) - 1, profile.get("level", 0) + 1)
+    profile.pop("lower_limit", None)
+
+
 def invoke(api, route, key, text, role):
     api.role = "reviewer" if role == "review" else "writer"
     api.direct_free = key if route == OR and key != OR else None
     api.structured_review = role == "review"
-    limit = {"words": 460, "dialogs": 640, "grammar": 500, "review": 450}[role]
+    limit = output_limit(role, getattr(api, "profile", {}), text)
     profile = getattr(api, "profile", {}) if route == OR else {}
     params = getattr(getattr(api, "free_ids", None), "params", {}).get(key, ())
     api.reasoning_supported = "reasoning" in params and not profile.get(
         "omit_reasoning"
     )
     api.plain_json = bool(profile.get("plain_json"))
-    if profile.get("more_output"):
-        limit = min(1024, limit + 256, 4000 - len(text.encode()) - 256)
-    if profile.get("lower_limit"):
+    if profile.pop("lower_limit", False):
         limit = min(limit, 384)
-    if limit < 1 or len(text.encode()) + 256 + limit > 4000:
-        raise ValueError("prompt budget")
+    api.output_limit = limit
     start = time.monotonic()
     api.usage = {}
     try:
