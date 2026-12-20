@@ -117,6 +117,8 @@ def report(path, ledger):
 def main():
     if os.getenv("GITHUB_REF") != "refs/heads/main" or os.getenv("GITHUB_ACTIONS") != "true":
         raise Denied("cloud_only")
+    if os.getenv("GITHUB_EVENT_NAME") != "workflow_dispatch":
+        raise Denied("manual_pilot_only")
     mode = os.getenv("MODE") or "daily"
     if mode not in {"daily","initialize","status","retry","research"}:
         raise Denied("mode")

@@ -119,6 +119,18 @@ def choose(api, pool, role, authors, events, avoid):
                 continue
             # Prefer independent providers for review, keep the router as fallback.
             rank = score(events, role, name)
+            if getattr(api, "split", False):
+                recent = [
+                    e
+                    for e in events
+                    if e["role"] == role and e["model"] == name and "code" in e
+                ][-5:]
+                rank -= 12 * sum(
+                    e["code"] in ("length", "schema", "fields", "400_output")
+                    for e in recent
+                )
+                if key == OR and len(targets) > 1:
+                    rank -= 12
             if key == OR and (review or avoid):
                 rank -= 25
             if review and route != OR:
@@ -134,6 +146,8 @@ def choose(api, pool, role, authors, events, avoid):
 # Per-section output targets. Input is conservatively measured in UTF-8 bytes.
 OUTPUT_STEPS = {
     "words": (800, 1200, 1600),
+    "dialog1": (800, 1200, 1600),
+    "dialog2": (800, 1200, 1600),
     "dialogs": (1500, 2000, 2500),
     "grammar": (1000, 1500, 2000),
     "review": (800, 1200, 1600),
@@ -166,6 +180,7 @@ def invoke(api, route, key, text, role):
     )
     api.plain_json = bool(profile.get("plain_json"))
     if profile.pop("lower_limit", False):
+        profile["lower_used"] = True
         limit = min(limit, 384)
     api.output_limit = limit
     start = time.monotonic()
@@ -174,6 +189,12 @@ def invoke(api, route, key, text, role):
         raw = api.generate(route, text, limit)
     except Denied as exc:
         api.unavailable.add(key)
+        if (
+            getattr(api, "split", False)
+            and str(exc) == "incomplete"
+            and api.models.get(route)
+        ):
+            api.failed_identity = identity(api.models[route])
         if str(exc) in (
             "quota",
             "disabled",

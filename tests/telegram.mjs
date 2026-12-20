@@ -113,3 +113,12 @@ test('Adaptive limits show increases and preserve legacy events',async()=>{
   assert.doesNotMatch(report,/undefined/);
  }
 });
+test('Step 16 shows gate, clips expired timestamps and protects token report',()=>{
+ const s={...state,stage:'failed/script/wait_capacity/review capacity',production:{gate:{reason:'reserve_review',resume:'2000-01-01',cost:{dialog1:{calls:1,tokens:300,unknown:0}}},recent:[{role:'dialog1',reasoning_tokens:70,raw:'SECRET'}]}};
+ for (const cmd of ['production','recovery','status']) {
+    assert.match(view(s,cmd).text,/Резерв запросов/);
+    assert.doesNotMatch(view(s,cmd).text,/2000|не ранее/);
+ }
+ assert.match(view(s,'tokens').text,/рассуждение 70/);
+ assert.doesNotMatch(view(s,'tokens').text,/SECRET/);
+});

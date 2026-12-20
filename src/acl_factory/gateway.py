@@ -139,7 +139,7 @@ class Budget:
         if (
             reserve > 4000
             or self.reserved + reserve > 16000
-            or sum(self.calls.values()) >= 4
+            or sum(self.calls.values()) >= (5 if getattr(self, "split", False) else 4)
         ):
             raise Denied("run_budget")
         # A second Groq request can cover the writer. Two reservations fit 8K TPM.
@@ -158,7 +158,7 @@ class Budget:
                 self.ledger, RemoteLedger
             ):
                 raise Denied("not_free")
-            limit_calls = 4
+            limit_calls = 5 if getattr(self, "split", False) else 4
         if self.calls.get(name, 0) >= limit_calls:
             raise Denied("provider_budget")
         token = os.getenv(key, "").strip()
@@ -250,6 +250,9 @@ class Budget:
                             flush=True,
                         )
             finally:
+                from .step16 import metrics
+
+                self.measurements = metrics(data)
                 self.usage = (data.get("usage") or {}) if isinstance(data, dict) else {}
                 if job:
                     usage = data.get("usage") if isinstance(data, dict) else None
@@ -257,6 +260,7 @@ class Budget:
                         "usage",
                         value={
                             "role": self.role,
+                            **self.measurements,
                             "route": route,
                             "status": status,
                             "model": (
@@ -309,11 +313,21 @@ class Budget:
                 ):
                     self.blocked.add(name)
                 raise Denied("quota" if status == 429 else "http_" + str(status))
-            actual = data.get("model", model) if isinstance(data, dict) else model
+            if not isinstance(data, dict):
+                raise Denied("transport_or_schema")
+            choices = data.get("choices")
+            if (
+                not isinstance(choices, list)
+                or not choices
+                or not isinstance(choices[0], dict)
+            ):
+                raise Denied("transport_or_schema")
+            actual = data.get("model", model)
             if not isinstance(actual, str) or not re.fullmatch(
                 r"[a-zA-Z0-9@_:./-]{1,120}", actual
             ):
                 raise Denied("model")
+            self.models[route] = actual
             if getattr(self, "lesson_mode", False) and (
                 not data.get("model")
                 or data["choices"][0].get("finish_reason") != "stop"
@@ -333,7 +347,8 @@ class Budget:
                     )
                 )
                 raise Denied("incomplete")
-            self.models[route] = actual
+            if not isinstance(choices[0].get("message"), dict):
+                raise Denied("transport_or_schema")
             answer = data["choices"][0]["message"]["content"]
             if not isinstance(answer, str) or not answer.strip() or len(answer) > 5000:
                 raise Denied("empty")
@@ -342,6 +357,7 @@ class Budget:
             OSError,
             ValueError,
             TypeError,
+            RecursionError,
             IndexError,
             KeyError,
             http.client.HTTPException,

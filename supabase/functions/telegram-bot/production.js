@@ -1,5 +1,5 @@
-export const factoryMenus={production:'Производство',draft:'Черновик',repairs:'Исправления',models:'Рейтинг моделей',budget:'Бюджет',buffer:'Резерв видео',recovery:'Восстановление'};
-const names={words:'Лексика',scene:'Тема',dialogs:'Диалоги',grammar:'Грамматика',examples:'Примеры',homework:'Домашнее задание',review:'Рецензия'};
+export const factoryMenus={tokens:'Токены',production:'Производство',draft:'Черновик',repairs:'Исправления',models:'Рейтинг моделей',budget:'Бюджет',buffer:'Резерв видео',recovery:'Восстановление'};
+const names={dialog1:'Диалог 1',dialog2:'Диалог 2',words:'Лексика',scene:'Тема',dialogs:'Диалоги',grammar:'Грамматика',examples:'Примеры',homework:'Домашнее задание',review:'Рецензия'};
 const reasons={valid:'принято локально',pass:'одобрено',rejected:'нужны правки',identity:'повтор модели',provider:'API недоступен',fields:'ошибки в полях',schema:'ошибка формата'};
 Object.assign(reasons,{
     '400_format':'HTTP 400 · формат ответа JSON · проверка JSON в фабрике сохранена',
@@ -20,6 +20,18 @@ export function stateLabel(stage){
     if(stage.startsWith('script/'))return names[stage.slice(7)] || 'Подготовка сценария';
     return ({script:'Сценарий',verified:'Архив проверен',yunxi:'Китайская озвучка',aura:'Английская озвучка',timing:'Хронометраж',render:'Монтаж',media_check:'Проверка видео',upload_pending:'Проверка архива'})[stage]||stage;
 }
+export function gateLabel(s){
+    const g=s.production?.gate;
+    if(s.paused)return 'Пауза по команде владельца';
+    if(!g)return 'Возможность повтора проверяется автоматически.';
+    const labels={paused:'Пауза',busy:'Исполнитель занят',pending:'Сверка ZIP',preview:'Повтор превью',storage:'Недостаточно места для ZIP и превью',buffer_full:'Резерв заполнен',daily_done:'Суточная цель выполнена',aura:'Ожидание квоты озвучки',reserve_review:'Резерв запросов для завершения и рецензии',backoff:'Задержка после ошибки',interval:'Интервал между запусками',ready:'Допуск открыт'};
+    const why={assets:'Ресурсы графики',review_input:'Размер входа рецензии',run_budget:'Бюджет запуска',reserve_review:'Резерв рецензии',route_unavailable:'Нет подходящего маршрута',review_identity:'Нет независимого рецензента',capacity:'Лимит запуска'};
+    const time=Date.parse(g.resume);
+    const msg=[labels[g.reason]||'Проверка допуска'];
+    if(g.last_wait && !s.busy && !s.paused)msg.push('Последняя причина · '+(why[g.last_wait]||g.last_wait));
+    if(time>Date.now())msg.push('Проверка не ранее '+new Date(time).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' МСК');
+    return msg.join('\n');
+}
 export function productionReport(s,key){
     const p=s.production||{}, events=p.recent||[], sections=p.sections||[], waiting=s.stage.includes('wait_capacity');
     const details=Object.keys(names).map(k=>{
@@ -34,15 +46,16 @@ export function productionReport(s,key){
             (Number.isInteger(next)&&next>current?' → '+next:'')+' токенов':'';
         return [names[e.role],e.model,reasons[e.code]||e.code,limit,e.issues?.join(', ')].filter(Boolean).join(' · ');
     });
-    const resume=Date.parse(p.resume)>Date.now()?'Повтор возможен после '+new Date(p.resume).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow',hour:'2-digit',minute:'2-digit'})+' МСК при наличии ресурсов.':'Проверка возможности повтора каждые 5 минут.';
+    const resume=gateLabel(s);
     let lines;
     switch(key){
+        case 'tokens':lines=[...Object.entries(p.gate?.cost||{}).map(([k,c])=>names[k]+' · '+c.tokens+' токенов, вызовов '+c.calls+', без данных '+c.unknown),...events.map(e=>[names[e.role],e.model,e.code,'вход '+(e.prompt_tokens??'—'),'выход '+(e.completion_tokens??'—'),'рассуждение '+(e.reasoning_tokens??'—'),'символов '+(e.chars??'—'),'строк '+(e.items??'—'),'лимит '+(e.output_limit??'—'),e.finish_reason,e.native_finish_reason].filter(Boolean).join(' · '))];break;
         case 'budget':lines=[...budget,'Aura · '+s.aura_reserved_today+'/3400 символов UTC','Внутренние лимиты за скользящие 24 часа.'];break;
-        case 'buffer':lines=['В очереди · '+(p.buffer??0),'Из них запланировано · '+(p.scheduled??0),'Опубликовано · '+(p.published??0),'Минимум 2 · цель 3 · предел 5',p.active?'Автопубликация включена':'Автопубликация выключена',(p.buffer??0)<2?'⚠️ Резерв ниже минимума':'Резерв достаточен'];break;
+        case 'buffer':lines=['В очереди · '+(p.buffer??0),'Из них запланировано · '+(p.scheduled??0),'Опубликовано · '+(p.published??0),p.gate?.cap?'Предел · '+p.gate.cap:'Приватный архив ограничен объёмом', gateLabel(s),p.active?'Автопубликация включена':'Автопубликация выключена',(p.buffer??0)<2?'⚠️ Резерв ниже минимума':'Резерв достаточен'];break;
         case 'models':lines=(p.scores||[]).map(x=>names[x.role]+' · '+x.model+' · '+x.rating+'/100 · попыток '+x.calls);break;
         case 'repairs':lines=ledger;break;
-        case 'recovery':lines=[stateLabel(s.stage),s.paused?'Пауза по команде владельца':waiting?resume:'Следующий запуск по расписанию или при восстановлении задания.',ledger[0], 'Разделов с замечаниями · '+(p.issues||0)];break;
-        default:lines=['Урок № '+(s.verified+1),stateLabel(s.stage),p.step?'Рабочий экземпляр сохранён':'Ожидание первого этапа', ...details,'Сценарий утверждён · '+(s.script_saved?'да':'нет'),'Попыток по разделам · '+(p.attempt||0), ledger[0], waiting&&!s.paused?resume:''];
+        case 'recovery':lines=[resume,ledger[0], 'Разделов с замечаниями · '+(p.issues||0)];break;
+        default:lines=['Урок № '+(s.verified+1),waiting?resume:stateLabel(s.stage),p.step?'Рабочий экземпляр сохранён':'Ожидание первого этапа', ...details,'Сценарий утверждён · '+(s.script_saved?'да':'нет'),'Попыток по разделам · '+(p.attempt||0), ledger[0], waiting?'':resume];
     }
     return [factoryMenus[key],...(lines.length?lines:['Пока нет данных STEP 15.2'])].filter(Boolean).join('\n').slice(0,3750);
 }

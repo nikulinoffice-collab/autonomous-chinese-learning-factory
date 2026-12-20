@@ -1,7 +1,5 @@
 name: Ruflo lesson team
 on:
-  schedule:
-    - cron: '23 10,14,18 * * *'
   workflow_dispatch:
     inputs:
       mode:
@@ -19,7 +17,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   integration:
-    if: github.ref == 'refs/heads/main' && github.repository == 'nikulinoffice-collab/autonomous-chinese-learning-factory' && vars.FACTORY_PAUSED != 'true'
+    if: github.event_name == 'workflow_dispatch' && vars.RUFLO_ENABLED == 'true' && github.ref == 'refs/heads/main' && github.repository == 'nikulinoffice-collab/autonomous-chinese-learning-factory' && vars.FACTORY_PAUSED != 'true'
     environment: ai-factory
     permissions:
       contents: write
@@ -36,7 +34,7 @@ jobs:
         with:
           node-version: '24'
       - run: npm ci --prefix ruflo --ignore-scripts --no-fund --no-audit
-      - run: python -m pip install "pytest>=9,<10"
+      - run: python -m pip install '.[test,studio]' numpy pypinyin==0.55.0
       - name: Offline tests and simulated recovery
         run: python -m pytest -q
         env:

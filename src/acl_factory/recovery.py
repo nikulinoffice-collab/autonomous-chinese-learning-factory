@@ -245,6 +245,12 @@ class Job:
         for i in self.state["previews"]:
             self.preview(i, self.history[i - 1]["sha"])
         pending = self.state["pending"]
+        if (
+            not pending
+            and len(items) < n
+            and not self.state.get("gate", {}).get("capacity", True)
+        ):
+            return "idle"
         if len(items) == n:
             data = self.read(n)
             if not pending and n != 1:
