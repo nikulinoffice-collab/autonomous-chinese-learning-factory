@@ -70,6 +70,7 @@ def approved(job):
     from .course_engine import prepare
 
     plan, review = prepare(job.history, mem)
+    plan["policy"] = 152
     # Pin approvals to validated inputs, policy and the media standard.
     root = Path(__file__).parent
     version = sha256(
@@ -85,6 +86,8 @@ def approved(job):
             for file in (
                 "agents.py",
                 "repair.py",
+                "staged.py",
+                "routing152.py",
                 "gateway.py",
                 "course_engine.py",
                 "lesson_v2.py",

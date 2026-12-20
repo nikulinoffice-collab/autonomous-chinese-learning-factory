@@ -1,5 +1,6 @@
+import {factoryMenus,productionReport,stateLabel} from './production.js';
 import {panels,courseReport} from './course.js';
-export const commands = { ...panels, youtube:'YouTube', queue:'Очередь', published:'Опубликовано', storage:'Хранилище', analytics:'Аналитика', monetization:'Монетизация', pause_publish:'Остановить очередь YouTube', resume_publish:'Возобновить очередь YouTube', health:'Диагностика', providers:'Провайдеры', restore:'Архив по номеру', start: 'Главное меню', status: 'Состояние', videos: 'Видеотека', latest: 'Последний урок', scripts: 'Сценарии', agents: 'Модели и решения', limits: 'Лимиты', stats: 'Прогресс курса', errors: 'Сбои', pause: 'Приостановить', resume: 'Возобновить', retry: 'Повторить после сбоя', schedule: 'Расписание', settings: 'Настройки', notifications: 'Уведомления', report: 'Отчёт за неделю', help: 'Справка' };
+export const commands = { ...factoryMenus,...panels, youtube:'YouTube', queue:'Очередь', published:'Опубликовано', storage:'Хранилище', analytics:'Аналитика', monetization:'Монетизация', pause_publish:'Остановить очередь YouTube', resume_publish:'Возобновить очередь YouTube', health:'Диагностика', providers:'Провайдеры', restore:'Архив по номеру', start: 'Главное меню', status: 'Состояние', videos: 'Видеотека', latest: 'Последний урок', scripts: 'Сценарии', agents: 'Модели и решения', limits: 'Лимиты', stats: 'Прогресс курса', errors: 'Сбои', pause: 'Приостановить', resume: 'Возобновить', retry: 'Повторить после сбоя', schedule: 'Расписание', settings: 'Настройки', notifications: 'Уведомления', report: 'Отчёт за неделю', help: 'Справка' };
 const btn = (text, callback_data) => ({ text, callback_data });
 const back = [btn('‹ Главное меню', 'start')];
 const clock = t => new Date(t).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -40,21 +41,26 @@ export function view(s, cmd) {
             d.setUTCDate(d.getUTCDate() + 1);
         return +d;
     }));
-    const state = s.paused ? '⏸ Пауза' : s.busy ? '🟡 В работе' : s.stage.startsWith('failed') ? '🔴 Проверить сбой' : '🟢 Ожидание';
+    const state = s.paused ? '⏸ Пауза' : s.busy ? '🟡 В работе' : s.stage.includes('wait_capacity') ? '🟡 Ожидание ресурсов' : s.stage.startsWith('failed') ? '🔴 Проверить сбой' : '🟢 Ожидание';
     const runs = (s.events || []).filter(e => e.kind === 'run');
     const measured = s.history.map(x => x.record.duration).filter(Number.isFinite);
     const top = ['🏭 Mandarin Minutes', state, 'Проверено · ' + s.verified, 'Следующий урок · ' + (s.verified + 1), s.paused ? '' : 'Ближайшее окно · ' + clock(next) + ' МСК'].filter(Boolean).join('\n');
     let rows = [], text = top;
-    if (Object.hasOwn(panels,action)) {
+    if (Object.hasOwn(factoryMenus,action)) {
+        text=productionReport(s,action);
+        const keys=Object.keys(factoryMenus).filter(k=>k!==action);
+        for(let i=0;i<keys.length;i+=2) rows.push(keys.slice(i,i+2).map(k=>btn(factoryMenus[k],k)));
+        rows.push([btn('↻ Обновить',action)]);
+    } else if (Object.hasOwn(panels,action)) {
         text=courseReport(s.history,action);
         const keys=Object.keys(panels).filter(k=>k!==action);
         for(let i=0;i<keys.length;i+=2) rows.push(keys.slice(i,i+2).map(k=>btn(panels[k],k)));
     } else switch (action) {
         case 'start':
-            rows = [[btn('📖 Программа','curriculum'),btn('🎯 Дальше','next')],[btn('📺 YouTube','youtube'),btn('📦 Очередь','queue')],[btn('🎬 Видео', 'videos'), btn('📊 Статус', 'status')], [btn('📝 Сценарии', 'scripts'), btn('📚 Прогресс', 'stats')], [btn('🧠 Агенты', 'agents'), btn('💳 Лимиты', 'limits')], [btn('📈 За неделю', 'report'), btn('⚠️ Ошибки', 'errors')], [btn('🎛 Управление', 'control'), btn('⚙ Настройки', 'settings')], [btn('🔔 Уведомления', 'notifications'), btn('↻ Обновить', 'refresh')]];
+            rows = [[btn('🏭 Производство','production'),btn('🎞 Резерв','buffer')],[btn('📖 Программа','curriculum'),btn('🎯 Дальше','next')],[btn('📺 YouTube','youtube'),btn('📦 Очередь','queue')],[btn('🎬 Видео', 'videos'), btn('📊 Статус', 'status')], [btn('📝 Сценарии', 'scripts'), btn('📚 Прогресс', 'stats')], [btn('🧠 Агенты', 'agents'), btn('💳 Лимиты', 'limits')], [btn('📈 За неделю', 'report'), btn('⚠️ Ошибки', 'errors')], [btn('🎛 Управление', 'control'), btn('⚙ Настройки', 'settings')], [btn('🔔 Уведомления', 'notifications'), btn('↻ Обновить', 'refresh')]];
             break;
         case 'status':
-            text += '\n' + ['Этап · ' + s.stage, s.stage.includes('wait_capacity') ? 'Ожидание доступной модели. Фабрика проверит возможность повтора автоматически.' : '', s.stage.includes('script/fields_') ? 'Ошибок в полях · '+s.stage.split('fields_')[1].split('/')[0] : '', 'Изменено · ' + clock(s.updated), 'Сценарий сохранён · ' + yes(s.script_saved), 'ZIP ожидает сверки · ' + yes(s.upload_pending), 'Очередь превью · ' + s.preview_queue.length, 'Попыток в журнале · ' + runs.length, 'Среднее время · ' + (measured.length ? Math.round(measured.reduce((a, b) => a + b, 0) / measured.length) + ' с' : 'нет замеров'), s.busy && s.started ? 'Прошло минут · ' + Math.floor((now - Date.parse(s.started)) / 60000) : ''].join('\n');
+            text += '\n' + ['Этап · ' + stateLabel(s.stage), s.stage.includes('wait_capacity') ? 'Ожидание доступной модели. Фабрика проверит возможность повтора автоматически.' : '', s.stage.includes('script/fields_') ? 'Ошибок в полях · '+s.stage.split('fields_')[1].split('/')[0] : '', 'Изменено · ' + clock(s.updated), 'Черновик STEP 15.2 · '+yes(s.production?.step), 'Сценарий утверждён · ' + yes(s.script_saved), 'ZIP ожидает сверки · ' + yes(s.upload_pending), 'Очередь превью · ' + s.preview_queue.length, 'Попыток в журнале · ' + runs.length, 'Среднее время · ' + (measured.length ? Math.round(measured.reduce((a, b) => a + b, 0) / measured.length) + ' с' : 'нет замеров'), s.busy && s.started ? 'Прошло минут · ' + Math.floor((now - Date.parse(s.started)) / 60000) : ''].join('\n');
             rows = [[btn('↻ Обновить', 'status')]];
             break;
         case 'videos':

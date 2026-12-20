@@ -1,0 +1,334 @@
+"""Offline markers, never actual lesson content."""
+
+import json
+from copy import deepcopy
+
+import pytest
+
+from acl_factory import agents as a
+from acl_factory import course_engine as ce
+from acl_factory import gateway, memory
+from acl_factory import routing152 as routing
+from acl_factory import staged as s
+
+PASS = {"verdict": "PASS", "issues": []}
+FAIL = {
+    "verdict": "FAIL",
+    "issues": [
+        {
+            "section": "homework",
+            "index": None,
+            "severity": "P1",
+            "reason": "x",
+            "required_action": "y",
+        }
+    ],
+}
+
+
+class Job:
+    def __init__(self):
+        self.n = 2
+        self.state = {"work152": [], "performance": []}
+        self.marks = []
+
+    def mark(self, x):
+        self.marks.append(x)
+
+    def call(self, op, number, value, event):
+        assert op == "checkpoint152" and number == self.n
+        assert value["hash"] == s.digest(value["data"])
+        self.state["work152"] = [deepcopy(value), *self.state["work152"][:1]]
+        if event:
+            self.state["performance"].append(event)
+        return {"saved": True}
+
+    @property
+    def state_now(self):
+        return self.state["work152"][0]["data"]
+
+
+@pytest.fixture
+def data(monkeypatch, markers):
+    def norm(z, l, h):
+        if not isinstance(z, str) or not l <= len(z) <= h:
+            raise ValueError("length")
+        return z
+
+    monkeypatch.setattr(a, "normalize_hanzi", norm)
+    monkeypatch.setattr(a, "reading", lambda z: " ".join("x" for _ in z))
+    monkeypatch.setattr("acl_factory.art.register", lambda *_: None)
+    monkeypatch.setattr("acl_factory.art.wrap", lambda *_: None)
+    monkeypatch.setattr(routing, "fetch_free", lambda: [])
+    monkeypatch.setenv("OPENROUTER_API_KEY", "stub")
+    for k in ("GROQ_API_KEY", "ZAI_API_KEY", "CLOUDFLARE_API_TOKEN"):
+        monkeypatch.delenv(k, raising=False)
+    d = memory.payload(markers)
+    d.update(scene="Alpha Marker", grammar="X X X X", homework="X X X")
+    for i, r in enumerate(d["dialogs"] + d["examples"]):
+        r[0] = chr(65 + i % 8) + chr(97 + i)
+    return [{k: d[k] for k in keys} for keys in s.FIELDS.values()]
+
+
+def execute(job, answers, left=12):
+    def tx(host, path, token, body):
+        assert host == "openrouter.ai" and body["provider"]["max_price"] == {
+            "prompt": 0,
+            "completion": 0,
+        }
+        assert body["model"] == "openrouter/free" or body["model"].endswith(":free")
+        model, raw = answers.pop(0)
+        if type(raw) == int:
+            return raw, {}
+        text = raw if isinstance(raw, str) else json.dumps(raw)
+        return 200, {
+            "model": model,
+            "choices": [{"finish_reason": "stop", "message": {"content": text}}],
+            "usage": {"total_tokens": 500},
+        }
+
+    api = gateway.Budget(tx)
+    api.job = job
+    api.version = "test"
+    api.history = {}
+    api.verified = []
+    api.correction = None
+    api.course_plan = ce.prepare([], {})[0] | {"policy": 152}
+    api.resources = {"openrouter": {"ready": True, "used": 12 - left, "cap": 12}}
+    return a.generate(job.n, api, ())
+
+
+def test_complete_and_resume(data):
+    j = Job()
+    result = execute(j, [("writer", d) for d in data] + [("critic", PASS)])
+    assert result[2][-1] == "reviewed by openrouter/free"
+    assert memory.payload(result[0]) == j.state_now["body"]
+    assert j.state_now["stage"] == "CP08"
+    assert execute(j, [])[0] == result[0]
+
+
+def test_nine_and_natural(data):
+    p = ce.prepare([], {})[0]
+    obj = {k: v for d in data for k, v in d.items()}
+    old = deepcopy(obj)
+    obj["dialogs"] = [obj["words"][0]] * 8
+    _, errors = s.normalize(obj, p, (), {"C"})
+    assert "words[2]" in errors and len(errors) >= 8
+    old["dialogs"][0] = old["words"][0]
+    s.validate_complete(old, p, (), {})
+    j = Job()
+    execute(
+        j,
+        [
+            ("writer", data[0]),
+            ("writer", {"dialogs": old["dialogs"]}),
+            ("writer", data[2]),
+            ("critic", PASS),
+        ],
+    )
+
+
+def test_independent_repair(data):
+    j = Job()
+    with pytest.raises(ValueError, match="capacity"):
+        execute(j, [("author", d) for d in data] + [("reviewer", FAIL)])
+    assert j.state_now["next"] == "grammar"
+    answers = [
+        ("author", data[2]),
+        ("replacement", data[2]),
+        ("author", PASS),
+        ("independent", PASS),
+    ]
+    execute(j, answers)
+    assert not answers and j.state_now["reviewer"] == "independent"
+
+
+def test_bad_json_and_partial(data):
+    j = Job()
+    bad = deepcopy(data[1])
+    bad["dialogs"][5] = []
+    with pytest.raises(ValueError, match="capacity"):
+        execute(j, [("bad", "{"), ("author", data[0]), ("other", bad)])
+    assert j.state_now["dialogue_ok"] == 0
+    corrected = deepcopy(data[1])
+    corrected["dialogs"][0] = None
+    execute(
+        j,
+        [
+            ("fixed", corrected),
+            ("author", data[2]),
+            ("other", PASS),
+            ("independent", PASS),
+        ],
+    )
+    assert j.state_now["body"]["dialogs"] == data[1]["dialogs"]
+
+
+def test_corrupt_latest(data):
+    j = Job()
+    with pytest.raises(ValueError):
+        execute(j, [("author", data[0])], 2)
+    j.state_now["body"]["scene"] = "corrupt"
+    execute(j, [("author", d) for d in data[1:]] + [("critic", PASS)])
+    assert j.state_now["body"]["scene"] == data[0]["scene"]
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "PASS",
+        "{}",
+        "[]",
+        '{"verdict":"PASS","issues":[]} trailing',
+        json.dumps(FAIL | {"verdict": "PASS"}),
+        json.dumps(PASS | {"verdict": "FAIL"}),
+    ],
+)
+def test_fail_closed(bad):
+    with pytest.raises(ValueError):
+        s.verdict(bad, {})
+
+
+@pytest.mark.parametrize("status", [402, 429, 503])
+def test_retry_provider(status, data):
+    j = Job()
+    with pytest.raises(ValueError, match="capacity"):
+        execute(j, [("a", status)])
+    assert j.state_now["stage"] == "waiting"
+    execute(j, [("writer", d) for d in data] + [("critic", PASS)])
+
+
+def test_free_only():
+    row = {
+        "id": "test/alpha:free",
+        "pricing": {"prompt": "0", "completion": "0"},
+        "architecture": {"output_modalities": ["text"]},
+        "supported_parameters": ["response_format"],
+    }
+    assert routing.catalogue(
+        [
+            row,
+            row | {"id": "test/paid"},
+            row | {"pricing": {"prompt": "0", "completion": "1"}, "id": "test/no:free"},
+        ]
+    ) == [row["id"]]
+    assert routing.score([{"role": "words", "ok": 0, "model": "a"}], "words", "a") < 50
+
+
+def test_rotation_and_reserve(data, monkeypatch):
+    j = Job()
+    with pytest.raises(ValueError, match="capacity"):
+        execute(j, [], 1)
+    monkeypatch.setattr(routing, "fetch_free", lambda: ["a/one:free", "a/two:free"])
+    execute(j, [("a/two:free", d) for d in data] + [("a/one:free", PASS)])
+    assert j.state_now["reviewer"] == "one"
+
+
+def test_year(data, monkeypatch):
+    # Only model dispatch/validation/recovery. Three preverified synthetic IDs.
+    reserve = [-2, -1, 0]
+    released = set()
+    made = 0
+    calls = 0
+    for day in range(1, 366):
+        if day % 37 == 0:
+            with pytest.raises(ValueError):
+                execute(Job(), [("offline", 503)])
+            calls += 1
+        else:
+            while len(reserve) < 3 + int(day % 4 == 0):
+                j = Job()
+                if day % 9 == 0:
+                    with pytest.raises(ValueError):
+                        execute(j, [("writer", data[0])], 2)
+                    calls += 1
+                start = 1 if j.state["work152"] else 0
+                execute(j, [("writer", d) for d in data[start:]] + [("critic", PASS)])
+                assert j.state_now["verdict"] == "PASS"
+                calls += 4 - start
+                made += 1
+                reserve.append(made)
+                assert len(reserve) <= 5
+        n = reserve.pop(0)
+        assert n not in released
+        released.add(n)
+    assert len(released) == 365 and calls < 365 * 12
+    print("365 days", len(released), made, calls, len(reserve))
+
+
+def test_review_multiple_sections(data):
+    body = {k: v for part in data for k, v in part.items()}
+    issue = FAIL["issues"][0]
+    report = {
+        "verdict": "FAIL",
+        "issues": [issue, issue | {"section": "dialogs", "index": 4, "severity": "P0"}],
+    }
+    assert set(s.verdict(json.dumps(report), body)) == {"grammar", "dialogs"}
+    assert not s.verdict(
+        json.dumps({"verdict": "PASS", "issues": [issue | {"severity": "P3"}]}), body
+    )
+    with pytest.raises(ValueError):
+        s.verdict(
+            json.dumps(
+                {
+                    "verdict": "FAIL",
+                    "issues": [issue | {"section": "dialogs", "index": 8}],
+                }
+            ),
+            body,
+        )
+
+
+def test_dependency_rebuild(data):
+    j = Job()
+    problem = deepcopy(FAIL)
+    problem["issues"][0]["section"] = "words"
+    with pytest.raises(ValueError, match="capacity"):
+        execute(j, [("writer", part) for part in data] + [("critic", problem)])
+    with pytest.raises(ValueError, match="capacity"):
+        execute(j, [("new", data[0])], 2)
+    assert j.state_now["next"] == "dialogs"
+    assert set(j.state_now["body"]) == {"words", "scene"}
+    assert j.state_now["owners"]["words"] == ["new", "writer"]
+
+
+def test_production_entry(data, monkeypatch):
+    j = Job()
+    j.history = []
+    j.n = 1
+    j.state.update(
+        draft=None, resources={"openrouter": {"ready": True, "used": 0, "cap": 12}}
+    )
+    original = j.call
+
+    def call(op, **kwargs):
+        if op == "approve":
+            assert j.state_now["body"] == kwargs["value"]["body"]
+            assert j.state_now["checkpoints"] == [f"CP0{i}" for i in range(1, 9)]
+            j.state["draft"] = kwargs["value"]
+            return {"ok": True}
+        return original(op, **kwargs)
+
+    j.call = call
+    replies = [*data, PASS]
+
+    def tx(*args):
+        raw = replies.pop(0)
+        return 200, {
+            "model": "author" if replies else "critic",
+            "choices": [
+                {"finish_reason": "stop", "message": {"content": json.dumps(raw)}}
+            ],
+        }
+
+    monkeypatch.setattr(memory, "lesson_ledger", lambda: None)
+    monkeypatch.setattr(memory, "Budget", lambda ledger: gateway.Budget(tx))
+    first = memory.approved(j)
+    assert not replies and memory.approved(j) == first
+
+
+def test_limit_depleted(data):
+    j = Job()
+    with pytest.raises(ValueError, match="capacity"):
+        execute(j, [], 0)
+    assert j.state_now["attempt"] == 0

@@ -149,12 +149,13 @@ def lesson_script(n, u):
                 ]
             )
     else:
+        warm = [q for q in u.words if q.hanzi not in {x.hanzi for x in u.sentences}]
         blocks[2] = [
             Line(copy["warmup"]),
             Line("Listen first, then copy the sound."),
-            say(u.words[0], 4),
-            Line(tone(u.words[0])),
-            say(u.words[2], 4),
+            say(warm[0], 4),
+            Line(tone(warm[0])),
+            say(warm[2], 4),
             Line("Compare those two sounds."),
         ]
     revisiting = u.plan and u.plan["kind"] != "learn"
@@ -189,7 +190,9 @@ def lesson_script(n, u):
     blocks[4] = [Line(copy["echo"])]
     for p in first:
         blocks[4] += [Line(p.gloss, "story", speaker="luna"), say(p, 4.5, slow=True)]
-    blocks[4] += translate(first[0]) + translate(first[3])
+    isolated = {q.hanzi for q in u.words + u.review}
+    full = [q for q in first if q.hanzi not in isolated]
+    blocks[4] += translate(full[0]) + translate(full[-1])
     blocks[5] = [Line(u.rule, "coach")]
     for p in u.examples:
         blocks[5] += [Line(p.gloss), say(p, 4, slow=True)]
@@ -244,6 +247,8 @@ def lesson_script(n, u):
             )
     used = Counter(x.text for block in blocks for x in block if x.phrase)
     pool = [p for p in responses + context + list(u.words) if used[p.hanzi] < 4]
+    if u.plan and u.plan.get("policy") == 152:
+        pool = [p for p in pool if p.hanzi not in {r.hanzi for r in u.review}]
     picks = list(u.review[3:7]) + list({p.hanzi: p for p in pool}.values())
     blocks[9] = [
         Line("Four answers, no hints.", "coach"),

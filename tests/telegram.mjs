@@ -82,3 +82,15 @@ test('Capacity wait and rolling provider limits',()=>{
  assert.match(view(s,'limits').text,/7\/12/);
  assert.match(view(s,'status').text,/автоматически/);
 });
+test('STEP 15.2 menu uses sanitized state and distinguishes approval',async()=>{
+ const {factoryMenus}=await import(root+'production.js');
+ const s={...state,production:{step:'waiting',sections:['words','dialog1'],buffer:2,scheduled:1,active:false,recent:[{role:'dialogs',code:'fields',model:'test'}]},stage:'failed/script/wait_capacity/review capacity'};
+ for(const cmd of Object.keys(factoryMenus)){
+   assert.ok(commands[cmd]); const result=view(s,cmd);
+   assert.ok(!/undefined|null/.test(result.text));
+   assert.ok(result.text.length<3800);
+ }
+ assert.match(view(s,'production').text,/◐ Диалоги/);
+ assert.match(view(s,'draft').text,/утверждён · нет/);
+ assert.match(view(s,'buffer').text,/выключена/);
+});

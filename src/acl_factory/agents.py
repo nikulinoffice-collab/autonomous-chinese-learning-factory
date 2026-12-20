@@ -125,7 +125,11 @@ def parse(raw, review, plan=None):
         english(obj["scene"], 6),
         plan,
     )
-    if len({p.hanzi for p in u.approved}) != len(u.approved):
+    if plan and plan.get("policy") == 152:
+        from .staged import validate_complete
+
+        validate_complete(obj, plan, review, {})
+    elif len({p.hanzi for p in u.approved}) != len(u.approved):
         raise ValueError("duplicate or repeated review item")
     if not all(any(w.hanzi in p.hanzi for p in u.sentences) for w in words):
         raise ValueError("unused word")
@@ -357,6 +361,10 @@ def generate(n, api, review=()):
             if len((base + z).encode()) > 2220:
                 break
             base += z + ","
+    if plan and plan.get("policy") == 152 and hasattr(api, "job"):
+        from .staged import produce
+
+        return produce(n, api, review, pool)
     if plan and hasattr(api, "job"):
         from .repair import run
 

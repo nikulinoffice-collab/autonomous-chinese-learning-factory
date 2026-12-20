@@ -146,8 +146,19 @@ class Budget:
                 and getattr(self, "role", "") == "writer"
             ):
                 body["response_format"] = {"type": "json_object"}
+        if name == "zai" and getattr(self, "structured_review", False):
+            body["response_format"] = {"type": "json_object"}
         if name == "openrouter":
             if getattr(self, "lesson_mode", False):
+                direct = getattr(self, "direct_free", None)
+                if direct:
+                    if direct not in getattr(self, "free_ids", ()) or not re.fullmatch(
+                        r"[a-zA-Z0-9_.-]+/[a-zA-Z0-9_.-]+:free", direct
+                    ):
+                        raise Denied("not_free")
+                    body["model"] = direct
+                if getattr(self, "structured_review", False):
+                    body["response_format"] = {"type": "json_object"}
                 body["reasoning"] = {"enabled": False}
                 if getattr(self, "role", "") == "writer":
                     body["response_format"] = {"type": "json_object"}
@@ -161,6 +172,7 @@ class Budget:
             try:
                 status, data, *headers = self.transport(host, path, token, body)
             finally:
+                self.usage = (data.get("usage") or {}) if isinstance(data, dict) else {}
                 if job:
                     usage = data.get("usage") if isinstance(data, dict) else None
                     job.call(
@@ -207,7 +219,12 @@ class Budget:
                 flush=True,
             )
             if status != 200:
-                self.blocked.add(name)
+                if not (
+                    name == "openrouter"
+                    and getattr(self, "direct_free", None)
+                    and status in (400, 404, 502, 503)
+                ):
+                    self.blocked.add(name)
                 raise Denied("quota" if status == 429 else "http_" + str(status))
             actual = data.get("model", model) if isinstance(data, dict) else model
             if not isinstance(actual, str) or not re.fullmatch(
