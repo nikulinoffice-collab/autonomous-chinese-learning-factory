@@ -270,6 +270,8 @@ def instruction(role, s, api, review, u=None):
             + " Context "
             + compact([body["scene"], body["words"], [x[0] for x in body["dialogs"]]])
         )
+        if getattr(api, "smart", False):
+            head += ' Exact object shape, replace all placeholders: {"grammar":"English rule","examples":[["Hanzi","English"],["Hanzi","English"]],"homework":"English task"}. Only these three keys. English text uses ASCII letters, spaces and basic punctuation only.'
     if key:
         if s.get("prompt_version"):
             key = [
@@ -597,6 +599,14 @@ def produce(n, api, review, pool):
         profile = s.setdefault("profiles", {}).setdefault(task, {})
         api.profile = profile
         now = int(time.time())
+        if (
+            getattr(api, "smart", False)
+            and task == "grammar"
+            and not s.get("rejections", {}).get(role)
+        ):
+            from .free_routes import retry_grammar
+
+            avoid = retry_grammar(events, avoid, now)
         holds = api.profile.setdefault("holds", {})
         for k in list(holds):
             if holds[k] <= now:
@@ -733,7 +743,17 @@ def produce(n, api, review, pool):
                         if part == "dialogs":
                             s.pop("dialogue_ok", None)
             else:
+                if task == "grammar" and getattr(api, "smart", False):
+                    api.measurements["grammar_shape"] = "invalid_object"
                 data = decode(raw)
+                if task == "grammar" and getattr(api, "smart", False):
+                    api.measurements["grammar_shape"] = (
+                        "exact"
+                        if set(data) == set(FIELDS[role])
+                        else "missing_keys"
+                        if set(FIELDS[role]) - set(data)
+                        else "extra_keys"
+                    )
                 fmt = True
                 locks = s.get("locked", {}).get(role, {})
                 previous = set(s.get("contributors", {}).get(role, []))

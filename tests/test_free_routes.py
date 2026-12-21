@@ -220,3 +220,32 @@ def test_rejected_does_not_get_credit_for_earlier_rows():
     assert f.weight([e], "dialog2", "demo", "openrouter") == f.weight(
         [{**e, "preserved_rows": 3}], "dialog2", "demo", "openrouter"
     )
+
+
+def test_shape_retry_once():
+    e = {"sent": True, "role": "grammar", "model": "a", "code": "schema", "epoch": 1000}
+    assert f.retry_grammar([e], {"a"}, 1599) == {"a"}
+    assert f.retry_grammar([e], {"a", "b"}, 1600) == {"b"}
+    assert f.retry_grammar([e, e], {"a"}, 2200) == {"a"}
+    assert f.retry_grammar([{**e, "role": "review"}], {"a"}, 2200) == {"a"}
+
+
+def test_schema_never_counts_as_useful():
+    e = {
+        "sent": True,
+        "role": "grammar",
+        "model": "a",
+        "code": "schema",
+        "chars": 332,
+        "http_status": 200,
+        "useful": 1,
+        "provider": "cloudflare",
+    }
+    old = f.weight([e], "grammar", "a", "cloudflare")
+    f.account(e, SimpleNamespace(probes={}), "cloudflare")
+    assert e["useful"] == 0 and e["accounting"] == "response"
+    assert f.useful_result({**e, "code": "valid"}) == 1
+    assert f.useful_result({**e, "code": "rejected", "role": "review", "ok": 1}) == 1
+    assert old == f.weight(
+        [{**e, "useful": 0, "provider": "cloudflare"}], "grammar", "a", "cloudflare"
+    )

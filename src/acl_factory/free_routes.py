@@ -160,6 +160,40 @@ def rate(data, headers):
     }
 
 
+def useful_result(e):
+    return int(
+        e.get("code") in ("valid", "pass")
+        or (
+            e.get("code") == "rejected"
+            and e.get("role") == "review"
+            and e.get("ok") == 1
+        )
+        or (
+            e.get("code") == "fields"
+            and e.get("valid_rows", 0) > 0
+            and e.get("preserved_rows", 0) > 0
+        )
+    )
+
+
+def retry_grammar(events, avoid, now):
+    """Allow one delayed schema retry with an explicit shape, never relax reviewer exclusions."""
+    result = set(avoid)
+    for model in avoid:
+        prior = [
+            e
+            for e in events
+            if e.get("sent") and e.get("role") == "grammar" and e.get("model") == model
+        ]
+        if (
+            len(prior) == 1
+            and prior[0].get("code") == "schema"
+            and 0 < (prior[0].get("epoch") or 0) <= now - 600
+        ):
+            result.discard(model)
+    return result
+
+
 def weight(events, role, model, provider):
     # Evaluate delivery on a route, and usable output across related tasks.
     from .step161 import quality
@@ -176,12 +210,7 @@ def weight(events, role, model, provider):
     ][-10:]
     recent = rows[-4:]
     failures = sum(e.get("code") == "quota" for e in recent)
-    useful = [
-        e
-        for e in rows
-        if e.get("code") in ("valid", "pass")
-        or (e.get("valid_rows", 0) > 0 and e.get("preserved_rows", 0) > 0)
-    ]
+    useful = [e for e in rows if useful_result(e)]
     generated = [
         e
         for e in rows
@@ -198,7 +227,15 @@ def weight(events, role, model, provider):
     cutoff = int(time.time()) - 3600
     if len(empty) >= 2 and not new and empty[-1].get("epoch", 0) > cutoff:
         return None
-    value = quality([e for e in events if e in rows or "language" in e], role, model)
+    value = quality(
+        [
+            {**e, "useful": useful_result(e)}
+            for e in events
+            if e in rows or "language" in e
+        ],
+        role,
+        model,
+    )
     partial = sum(
         1
         for e in generated
@@ -223,6 +260,7 @@ def account(event, api, name):
             if k in info:
                 event["preflight_" + k] = info[k]
     status = event.get("http_status")
+    event["useful"] = useful_result(event) if status == 200 else None
     event["accounting"] = (
         "local"
         if not event["sent"]
