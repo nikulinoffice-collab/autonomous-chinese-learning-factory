@@ -79,6 +79,7 @@ def test_checkpoint_and_patch(data, monkeypatch):
     patch = {"examples": [data[2]["examples"][1]], "grammar": data[2]["grammar"]}
     run(j, [patch, PASS], monkeypatch, requests)
     assert requests[-2]["max_tokens"] == 300
+    assert j.state["performance"][-2]["grammar_shape"] == "exact"
     assert j.state_now["verdict"] == "PASS"
     assert prior in j.state_now["owners"]["grammar"]
     assert j.state_now["reviewer"] not in j.state_now["owners"]["grammar"]
@@ -119,6 +120,7 @@ def test_review_targets_only_one_example(data, monkeypatch):
     run(j, [{"examples": data[2]["examples"][:1]}, PASS], monkeypatch, req)
     assert j.state_now["verdict"] == "PASS" and "SECRET" not in repr(req)
     assert req[-2]["max_tokens"] == 150
+    assert j.state["performance"][-2]["grammar_shape"] == "exact"
 
 
 @pytest.mark.parametrize("bad", ["2.5", "-1", "2026", "5th", "ID5", "5/6"])
@@ -199,3 +201,12 @@ def test_groq_structured_and_headers(monkeypatch):
     api.generate(free_routes.GROQ, "x", 150)
     assert "groq" in api.blocked and api.measurements["groq_limit_requests"] == 100
     assert "never" not in repr(api.measurements)
+
+
+def test_local_qa_survives_review_outage(data, monkeypatch):
+    j = job()
+    with pytest.raises(ValueError, match="capacity"):
+        run(j, [x[1] for x in answers(data)[:4]] + [503], monkeypatch, [])
+    assert "CP07" in j.state_now["checkpoints"]
+    assert "CP08" not in j.state_now["checkpoints"]
+    assert not j.state_now.get("verdict")

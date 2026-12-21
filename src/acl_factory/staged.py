@@ -421,6 +421,7 @@ def load(api, review=()):
                 migrated = deepcopy(old)
                 for k in ("verdict", "reviewer", "route"):
                     migrated.pop(k, None)
+                migrated.pop("local_qa", None)
                 migrated.update(version=api.version, migrated=True)
                 return migrated
             restored = step16.migrate(old, api, review, normalize, digest)
@@ -519,7 +520,12 @@ def produce(n, api, review, pool):
                 for f in fields
             ):
                 s["checkpoints"].append(key)
-        if stage in ("CP07", "CP08"):
+        if stage in ("CP07", "CP08") or (
+            smart
+            and stage == "waiting"
+            and s.get("local_qa") == digest(s["body"])
+            and phase(s) == "review"
+        ):
             s["checkpoints"].append("CP07")
         if stage == "CP08":
             s["checkpoints"].append("CP08")
@@ -609,6 +615,8 @@ def produce(n, api, review, pool):
                 s["avoid"][part] = s["owners"].get(part, [])
                 save("repair")
                 continue
+            if smart:
+                s["local_qa"] = digest(s["body"])
             save("CP07")
         if sum(api.calls.values()) >= (5 if api.split else 4) - int(role != "review"):
             defer("run_budget")
@@ -775,11 +783,12 @@ def produce(n, api, review, pool):
                     api.measurements["grammar_shape"] = "invalid_object"
                 data = decode(raw)
                 if task == "grammar" and getattr(api, "smart", False):
+                    required = set(api.shape or FIELDS[role])
                     api.measurements["grammar_shape"] = (
                         "exact"
-                        if set(data) == set(FIELDS[role])
+                        if set(data) == required
                         else "missing_keys"
-                        if set(FIELDS[role]) - set(data)
+                        if required - set(data)
                         else "extra_keys"
                     )
                 fmt = True
