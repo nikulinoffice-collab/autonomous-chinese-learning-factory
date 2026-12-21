@@ -9,7 +9,7 @@ from copy import deepcopy
 from . import agents as a
 from . import course_engine as course
 from . import routing152 as routes
-from . import step16, step161
+from . import step16, step161, step163
 from .gateway import Denied
 from .repair import bounds, compact, decode
 
@@ -225,6 +225,14 @@ def compose(n, state, api, review):
 def instruction(role, s, api, review, u=None):
     p = api.course_plan
     body = s["body"]
+    if getattr(api, "smart", False):
+        api.edit_limit = 0
+        api.shape = None
+        if role == "dialogs":
+            gaps = step161.plan(s)[2]
+            api.shape = {"dialogs": [["ZH", "EN"] for _ in gaps]}
+            if len(gaps) < 4:
+                api.edit_limit = 150 * len(gaps)
     if s.get("split") and role == "dialogs":
         return step161.prompt(s, p) if s.get("prompt_version") else step16.prompt(s, p)
     target = course.brief(p, api.verified, u)
@@ -245,6 +253,8 @@ def instruction(role, s, api, review, u=None):
         if len(audit.encode()) > 3294:
             raise ValueError("shorten review")
         return audit
+    if getattr(api, "smart", False):
+        return step163.prompt(s, role, api, head)
     head += f" US English. Simplified Hanzi without punctuation or spaces. Rows [Chinese,English]. Sentences 2-{p['limit']} characters, translations <=8 words. "
     key = s.get("fix", {}).get(role, [])
     if role == "words":
@@ -270,8 +280,6 @@ def instruction(role, s, api, review, u=None):
             + " Context "
             + compact([body["scene"], body["words"], [x[0] for x in body["dialogs"]]])
         )
-        if getattr(api, "smart", False):
-            head += ' Exact object shape, replace all placeholders: {"grammar":"English rule","examples":[["Hanzi","English"],["Hanzi","English"]],"homework":"English task"}. Only these three keys. English text uses ASCII letters, spaces and basic punctuation only.'
     if key:
         if s.get("prompt_version"):
             key = [
@@ -308,6 +316,7 @@ def invalidate(s, role):
         for k in FIELDS[part]:
             s["body"].pop(k, None)
         s["owners"].pop(part, None)
+        s.get("slots", {}).pop(part, None)
         s["pending"].pop(part, None)
         s.get("locked", {}).pop(part, None)
         s.get("contributors", {}).pop(part, None)
@@ -480,6 +489,9 @@ def produce(n, api, review, pool):
     events = []
     for e in job.state.get("performance") or []:
         events.extend([e, *e.get("assessed", [])])
+    smart = getattr(api, "smart", False)
+    if smart:
+        step163.migrate(s, api, review, events, apply_section, normalize)
     if (
         s.get("stage") == "CP08"
         and s.get("verdict") == "PASS"
@@ -520,6 +532,8 @@ def produce(n, api, review, pool):
             s["done"].extend(["dialog1", "dialog2"])
         if api.v161:
             s["progress"] = step161.progress(s)
+            if smart:
+                s["units"] = step163.progress(s)
         s["trace"] = s["trace"][-16:]
         if not job.call(
             "checkpoint152",
@@ -587,6 +601,10 @@ def produce(n, api, review, pool):
                 s["fix"][part] = [
                     msg[:64] if isinstance(exc, ValueError) else "assets or format"
                 ]
+                if smart and msg in ("scene", "repeated scene", "repeated grammar"):
+                    target = "grammar" if part == "grammar" else "scene"
+                    step163.reopen(s, part, [[target, None]])
+                    s["fix"][part] = [[target, msg]]
                 s["fails"][part] = s["fails"].get(part, 0) + 1
                 s["avoid"][part] = s["owners"].get(part, [])
                 save("repair")
@@ -599,14 +617,6 @@ def produce(n, api, review, pool):
         profile = s.setdefault("profiles", {}).setdefault(task, {})
         api.profile = profile
         now = int(time.time())
-        if (
-            getattr(api, "smart", False)
-            and task == "grammar"
-            and not s.get("rejections", {}).get(role)
-        ):
-            from .free_routes import retry_grammar
-
-            avoid = retry_grammar(events, avoid, now)
         holds = api.profile.setdefault("holds", {})
         for k in list(holds):
             if holds[k] <= now:
@@ -623,6 +633,9 @@ def produce(n, api, review, pool):
             api.repair_count = len(step161.plan(s)[2]) if role == "dialogs" else 0
             api.http_status = api.scope = api.fragment = None
             api.row_authors = set()
+        if smart and role != "review":
+            # Content failures are scoped to a model and task, never permanent.
+            avoid = set()
         if api.profile.get("pause_until", 0) > now:
             if api.profile.get("policy_hold"):
                 defer()
@@ -632,6 +645,11 @@ def produce(n, api, review, pool):
         api.output_limit = None
         api.measurements = {}
         api.failed_identity = None
+        api.defer_review = bool(
+            smart
+            and job.state["gate"].get("later_review")
+            and task in ("grammar", "dialog1", "dialog2")
+        )
         if api.split and role != "review":
             available = sum(routes.remaining(api, r) for r in pool)
             needed = {
@@ -646,6 +664,8 @@ def produce(n, api, review, pool):
                 and (job.state["gate"].get("partial") or available >= needed)
             ):
                 needed = 2
+            if api.defer_review:
+                needed = 1
             if available < needed:
                 if (
                     getattr(api, "smart", False)
@@ -672,7 +692,7 @@ def produce(n, api, review, pool):
                     "review_identity" if role == "review" else "route_unavailable"
                 )
                 s["retry_at"] = max(
-                    int(time.time()) + 600,
+                    int(time.time()) + (60 if smart else 600),
                     min(holds.values(), default=0) if not api.blocked else 0,
                 )
             defer()
@@ -694,6 +714,8 @@ def produce(n, api, review, pool):
         )
         if api.v161 and 0 < api.repair_count < 4:
             method = "repair"
+        if smart and role in s.get("slots", {}):
+            method = "repair"
         job.mark("script/" + task)
         started = time.monotonic()
         s["attempt"] += 1
@@ -713,6 +735,10 @@ def produce(n, api, review, pool):
                 raise Denied("identity")
             if role == "review":
                 groups = verdict(raw, s["body"])
+                if smart:
+                    for actions in groups.values():
+                        for action in actions:
+                            action[3:] = [step163.category(action[3]), "REVISE"]
                 ok = fmt = True
                 code = "rejected" if groups else "pass"
                 for part, actions in groups.items():
@@ -730,6 +756,8 @@ def produce(n, api, review, pool):
                             s.setdefault("contributors", {})[part] = list(
                                 s["owners"][part]
                             )
+                    if smart and part in step163.FIELDS:
+                        step163.reopen(s, part, actions)
                     if api.v161 and part == "dialogs":
                         step161.reopen(s, actions)
                     s["fix"][part] = actions
@@ -767,6 +795,8 @@ def produce(n, api, review, pool):
                     data["dialogs"][offset : offset + 4] = s["pending"][role][
                         "dialogs"
                     ][offset : offset + 4]
+                if smart and role == "dialogs":
+                    data = step163.project(data, ("dialogs",), api.measurements)
                 if locks:
                     data.update(locks)
                 if api.split and role == "dialogs":
@@ -780,7 +810,12 @@ def produce(n, api, review, pool):
                             previous | {model}
                         )
                 else:
-                    ok = apply_section(data, role, s, api, review)
+                    if smart:
+                        ok = step163.accept(
+                            data, role, s, api, review, model, apply_section, normalize
+                        )
+                    else:
+                        ok = apply_section(data, role, s, api, review)
                 code = "valid" if ok else "fields"
                 if ok:
                     s["owners"][role] = sorted(previous | {model})
@@ -789,7 +824,19 @@ def produce(n, api, review, pool):
                     s.get("locked", {}).pop(role, None)
                     s["source"] = route
                     s["fails"][role] = 0
-                    if role == "words":
+                    if role == "words" and smart and "dialogs" in s["body"]:
+                        # Recheck dependencies before discarding downstream work.
+                        _, problems = normalize(
+                            s["body"],
+                            api.course_plan,
+                            review,
+                            api.history,
+                            api.verified,
+                        )
+                        for field, why in problems.items():
+                            section = ROLE[field.split("[")[0]]
+                            s["fix"].setdefault(section, []).append([field, why])
+                    elif role == "words":
                         invalidate(s, "dialogs")
                         s.pop("candidates", None)
                         s.pop("row_authors", None)
@@ -859,6 +906,14 @@ def produce(n, api, review, pool):
                     not api.v161 or api.measurements.get("chars") or not api.truncated
                 ) and routes.output_limit(task, api.profile, text) <= api.output_limit:
                     holds[key] = now + 3600
+            elif (
+                smart
+                and route == "openai/gpt-oss-20b"
+                and str(exc) == "http_400"
+                and api.measurements.get("structured")
+            ):
+                s.setdefault("compat161", {}).setdefault(key, {})["skip_schema"] = True
+                code = "400_format"
             elif route == routes.OR and str(exc) == "http_400":
                 reason = api.failure or "bad_request"
                 code = "400_" + reason
@@ -992,6 +1047,18 @@ def produce(n, api, review, pool):
                 if getattr(api, "smart", False):
                     from . import free_routes
 
+                    event["prompt_version"] = step163.VERSION
+                    if role == "dialogs":
+                        event["new_units"] = (
+                            min(
+                                event.get("valid_rows", 0),
+                                event.get("preserved_rows", 0),
+                            )
+                            if code in ("valid", "fields")
+                            else 0
+                        )
+                    if role == "review":
+                        event["new_units"] = int(ok)
                     free_routes.account(event, api, routes.ROUTES[route][0])
                     s["preflight"] = api.probes
                 if role == "dialogs":
@@ -1000,6 +1067,10 @@ def produce(n, api, review, pool):
                         local_avoid[task] = []
                     elif code in ("length", "schema", "fields"):
                         local_avoid[task] = [model]
+            if smart and (
+                event.get("new_units") or (api.scope == "model" and code == "quota")
+            ):
+                s.get("streak", {}).pop(task, None)
             step16.record(s, event, task)
             if code == "length" and model not in ("free", ""):
                 s["avoid"][role] = [model]

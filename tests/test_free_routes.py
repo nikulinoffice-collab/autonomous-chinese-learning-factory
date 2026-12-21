@@ -222,14 +222,6 @@ def test_rejected_does_not_get_credit_for_earlier_rows():
     )
 
 
-def test_shape_retry_once():
-    e = {"sent": True, "role": "grammar", "model": "a", "code": "schema", "epoch": 1000}
-    assert f.retry_grammar([e], {"a"}, 1599) == {"a"}
-    assert f.retry_grammar([e], {"a", "b"}, 1600) == {"b"}
-    assert f.retry_grammar([e, e], {"a"}, 2200) == {"a"}
-    assert f.retry_grammar([{**e, "role": "review"}], {"a"}, 2200) == {"a"}
-
-
 def test_schema_never_counts_as_useful():
     e = {
         "sent": True,

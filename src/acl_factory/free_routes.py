@@ -163,6 +163,7 @@ def rate(data, headers):
 def useful_result(e):
     return int(
         e.get("code") in ("valid", "pass")
+        or bool(e.get("new_units"))
         or (
             e.get("code") == "rejected"
             and e.get("role") == "review"
@@ -174,24 +175,6 @@ def useful_result(e):
             and e.get("preserved_rows", 0) > 0
         )
     )
-
-
-def retry_grammar(events, avoid, now):
-    """Allow one delayed schema retry with an explicit shape, never relax reviewer exclusions."""
-    result = set(avoid)
-    for model in avoid:
-        prior = [
-            e
-            for e in events
-            if e.get("sent") and e.get("role") == "grammar" and e.get("model") == model
-        ]
-        if (
-            len(prior) == 1
-            and prior[0].get("code") == "schema"
-            and 0 < (prior[0].get("epoch") or 0) <= now - 600
-        ):
-            result.discard(model)
-    return result
 
 
 def weight(events, role, model, provider):
@@ -208,6 +191,27 @@ def weight(events, role, model, provider):
         and e.get("provider", "zai" if model == "glm47flash" else "openrouter")
         == provider
     ][-10:]
+    # A transport refusal only affects route availability, never pedagogy.
+    task_rows = [
+        e
+        for e in rows
+        if e["role"] == role
+        and e.get("code") in ("schema", "fields", "length", "valid", "pass", "rejected")
+    ]
+    repeat = 0
+    if task_rows:
+        last = task_rows[-1]
+        for e in reversed(task_rows):
+            if (
+                e.get("code") not in ("fields", "schema", "length")
+                or e["code"] != last["code"]
+                or e.get("issues") != last.get("issues")
+                or useful_result(e)
+            ):
+                break
+            repeat += 1
+        if repeat >= 3 and last.get("epoch", 0) > time.time() - 900:
+            return None
     recent = rows[-4:]
     failures = sum(e.get("code") == "quota" for e in recent)
     useful = [e for e in rows if useful_result(e)]
@@ -249,6 +253,19 @@ def weight(events, role, model, provider):
     value -= min(40, 16 * failures) + min(55, (18 if accepted else 28) * len(empty))
     if generated and not useful and len(generated) >= 2:
         value -= 10
+    if repeat >= 2:
+        value -= 15
+    gained = sum(e.get("new_units", 0) for e in generated)
+    if gained:
+        value += min(10, 4 * gained / len(generated))
+        known = [e for e in generated if type(e.get("tokens")) == int]
+        if known:
+            value += 5 / (
+                1
+                + sum(e["tokens"] for e in known)
+                / max(1, sum(e.get("new_units", 0) for e in known))
+                / 300
+            )
     return round(max(0, min(100, value)), 2)
 
 

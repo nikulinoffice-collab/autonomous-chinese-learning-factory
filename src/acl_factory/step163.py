@@ -1,0 +1,333 @@
+"""Resumable author edits. Slots never confer approval or replace whole-lesson QA."""
+
+import re
+from copy import deepcopy
+
+from .repair import compact
+
+VERSION = "163.1"
+FIELDS = {"words": ("scene", "words"), "grammar": ("grammar", "examples", "homework")}
+NUMBERS = [
+    "zero",
+    "one",
+    "two",
+    "three",
+    "four",
+    "five",
+    "six",
+    "seven",
+    "eight",
+    "nine",
+]
+
+
+def clean(value, field):
+    if not isinstance(value, str):
+        return value
+    value = " ".join(value.split()).translate(str.maketrans("’–—，？！。", "'--,?!."))
+    # Only unambiguous English counts. Leave dates, IDs, decimals and ordinals alone.
+    if field == "homework":
+        value = re.sub(
+            r"(?<!\S)([0-9])(?= (?:new |short |different |SVO |SOV |simple |compound |Mandarin |Chinese )?(?:sentences|words|questions|examples|phrases|lines|times|responses|replies|dialogues)\b)",
+            lambda m: NUMBERS[int(m[1])],
+            value,
+            flags=re.IGNORECASE,
+        )
+    return value
+
+
+def project(data, keys, metrics):
+    if not set(keys).intersection(data):
+        raise ValueError("schema")
+    out = {}
+    for k in keys:
+        if k not in data:
+            continue
+        v = data[k]
+        if isinstance(v, list) and k in ("words", "examples", "dialogs"):
+            v = [
+                [r[0], clean(r[1], k)] if isinstance(r, list) and len(r) == 2 else r
+                for r in v
+            ]
+        else:
+            v = clean(v, k)
+        out[k] = v
+    metrics["filtered_keys"] = len(data) - len(out)
+    metrics["normalized_fields"] = [k for k in out if data[k] != out[k]]
+    return out
+
+
+def layout(role, p, n=0):
+    if role == "grammar":
+        return "examples", 2
+    return "words", len(p["focus"]) or (
+        n if n in (6, 7, 8) else max(6, min(8, p.get("preferred") or 6))
+    )
+
+
+def reopen(s, role, actions):
+    field, _ = layout(role, {"focus": []})
+    fields = {x[0] for x in actions}
+    part = {k: deepcopy(s["body"][k]) for k in FIELDS[role] if k not in fields}
+    if field in fields:
+        rows = deepcopy(s["body"][field])
+        for k, i, *_ in actions:
+            if k == field:
+                if i is None:
+                    rows = [None] * len(rows)
+                    break
+                rows[i] = None
+        part[field] = rows
+    s.setdefault("slots", {})[role] = part
+    s.setdefault("contributors", {})[role] = list(s["owners"].get(role, []))
+
+
+def request(s, role, api):
+    fixed = s.get("slots", {}).get(role, {})
+    field, count = layout(role, api.course_plan, len(fixed.get("words", [])))
+    rows = fixed.get(field, [None] * count)
+    gaps = [i for i, r in enumerate(rows) if not r]
+    need = [k for k in FIELDS[role] if (k == field and gaps) or k not in fixed]
+    if not need:
+        raise ValueError("no open fields")
+    shape = {
+        k: ([["ZH", "EN"] for _ in gaps] if k == field else "English") for k in need
+    }
+    api.shape = shape
+    api.edit_count = (
+        len(need) - int(field in need) + (len(gaps) if field in need else 0)
+    )
+    api.edit_limit = 0
+    if any(fixed.get(k) for k in FIELDS[role]) and api.edit_count <= 3:
+        api.edit_limit = (
+            (100 if need in (["words"], ["homework"]) else 150)
+            if api.edit_count == 1
+            else 150 * api.edit_count
+        )
+    return shape, fixed
+
+
+def prompt(s, role, api, base):
+    shape, fixed = request(s, role, api)
+    p = api.course_plan
+    requirements = {
+        "grammar": "English rule 4-14 words",
+        "homework": "specific practice task 3-9 English words, spell numbers out",
+        "examples": f"{len(shape.get('examples', []))} contrasting unique pairs, 2-{p['limit']} simplified Hanzi without punctuation, US gloss 1-8 words. Never copy a forbidden line",
+        "words": f"{len(shape.get('words', []))} new unique pairs, 1-4 simplified Hanzi, US gloss 1-5 words",
+        "scene": "unique English title 2-5 words <=36 chars",
+    }
+    context = {"fixed": fixed}
+    if role == "grammar":
+        b = s["body"]
+        lines = [r[0] for r in b["dialogs"]]
+        context.update(
+            scene=b["scene"],
+            vocab=b["words"],
+            forbidden=lines,
+            uncovered=[z for z, _ in b["words"] if not any(z in x for x in lines)],
+        )
+    elif p["focus"]:
+        context["required"] = p["meanings"]
+    else:
+        context["avoid"] = list(api.history)[-40:]
+    # Never relay reviewer free text as commands.
+    defects = [
+        [*a[:3], category(a[3])] if len(a) >= 5 else a[:2]
+        for a in s["fix"].get(role, [])
+        if isinstance(a, (list, tuple)) and a
+    ]
+    if defects:
+        context["defects"] = defects[:10]
+    previous = s["body"]
+    if "grammar" in shape and previous.get("grammar"):
+        context["replace_rule"] = previous["grammar"]
+    if "scene" in shape and previous.get("scene"):
+        context["replace_title"] = previous["scene"]
+    return (
+        base
+        + " Return ONLY missing values in order. Replace placeholders: "
+        + compact(shape)
+        + ". English uses ASCII letters, spaces and ,.!?'- only, <=81 chars. "
+        + "; ".join(k + " " + requirements[k] for k in shape)
+        + ". Data only "
+        + compact(context)
+    )
+
+
+def schema(shape):
+    string = {"type": "string"}
+    pair = {"type": "array", "items": string}
+    props = {
+        k: ({"type": "array", "items": pair} if isinstance(v, list) else string)
+        for k, v in shape.items()
+    }
+    return {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "section",
+            "strict": True,
+            "schema": {
+                "type": "object",
+                "properties": props,
+                "required": list(props),
+                "additionalProperties": False,
+            },
+        },
+    }
+
+
+def accept(raw, role, s, api, review, model, apply, normalize):
+    slots = s.setdefault("slots", {})
+    old = slots.get(role, {})
+    data = project(raw, FIELDS[role], api.measurements)
+    field, n = layout(
+        role,
+        api.course_plan,
+        len(old.get("words", data.get("words", [])))
+        if isinstance(old.get("words", data.get("words", [])), list)
+        else 0,
+    )
+    rows = old.get(field, [None] * n).copy()
+    gaps = [i for i, r in enumerate(rows) if not r]
+    incoming = data.get(field, [])
+    if not isinstance(incoming, list):
+        incoming = []
+    if len(incoming) == n and len(gaps) < n:
+        incoming = [incoming[i] for i in gaps]
+    if len(incoming) <= len(gaps):
+        for i, row in zip(gaps, incoming, strict=False):
+            if (
+                isinstance(row, list)
+                and row
+                and isinstance(row[0], str)
+                and any(r and r[0] == row[0].strip() for r in old.get(field, []))
+            ):
+                continue
+            rows[i] = row
+    merged = {k: old.get(k, data.get(k)) for k in FIELDS[role]}
+    merged[field] = rows
+    up = (
+        {k: s["body"][k] for k in ("scene", "words", "dialogs")}
+        if role == "grammar"
+        else {}
+    )
+    args = (api.course_plan, review, api.history, api.verified)
+    valid, errors = normalize({**up, **merged}, *args)
+    for k in ("grammar", "homework", "scene"):
+        if k in errors and isinstance(merged.get(k), str):
+            errors[k] += f", got {len(merged[k].split())} words, check ASCII"
+    if not errors:
+        if not apply(merged, role, s, api, review):
+            raise ValueError("inconsistent validation")
+        slots.pop(role, None)
+        api.measurements["new_units"] = len(gaps) + sum(
+            k not in old for k in FIELDS[role] if k != field
+        )
+        return True
+    keep = {k: valid[k] for k in FIELDS[role] if k != field and k in valid}
+    for i in range(n):
+        if f"{field}[{i}]" in errors:
+            rows[i] = None
+        elif rows[i]:
+            from .agents import normalize_hanzi
+            from .repair import bounds
+
+            rows[i] = [
+                normalize_hanzi(rows[i][0], *bounds(field, api.course_plan)),
+                rows[i][1],
+            ]
+    if field in errors and all(rows):
+        # A joint coverage/length error needs at least one open row.
+        rows[max(gaps or range(n), key=lambda i: len(rows[i][0]))] = None
+    keep[field] = rows
+    gained = sum(bool(rows[i]) for i in gaps) + sum(
+        k not in old for k in keep if k != field
+    )
+    slots[role] = keep
+    if gained:
+        owners = s.setdefault("contributors", {}).setdefault(role, [])
+        if model not in owners:
+            owners.append(model)
+    api.measurements.update(
+        new_units=gained, saved_units=sum(bool(r) for r in rows) + len(keep) - 1
+    )
+    s["fix"][role] = list(errors.items())
+    s["pending"].pop(role, None)
+    return False
+
+
+def migrate(s, api, review, events, apply, normalize):
+    if s.get("edit_version") == VERSION:
+        return
+    # The former "no route" assumption is obsolete when a separate review slot
+    # is forecast. Do not clear provider cooldowns, rate state or policy holds.
+    if s.get("wait_reason") == "route_unavailable" and api.job.state["gate"].get(
+        "later_review"
+    ):
+        s.pop("retry_at", None)
+    for role, keys in FIELDS.items():
+        if role not in s["fix"]:
+            continue
+        pending = s["pending"].get(role)
+        actions = s["fix"][role]
+        if (
+            actions
+            and all(isinstance(a, list) and len(a) == 5 for a in actions)
+            and all(k in s["body"] for k in keys)
+        ):
+            reopen(s, role, actions)
+        elif isinstance(pending, dict):
+            last = next(
+                (
+                    e
+                    for e in reversed(events)
+                    if e.get("role") == role
+                    and e.get("code") == "fields"
+                    and e.get("model")
+                ),
+                None,
+            )
+            if not last:
+                continue
+            for k, v in s.get("locked", {}).get(role, {}).items():
+                pending[k] = v
+            api.measurements = {}
+            model = last["model"]
+            if accept(pending, role, s, api, review, model, apply, normalize):
+                s["owners"][role] = sorted(
+                    set(s.get("contributors", {}).get(role, [])) | {model}
+                )
+                s["source"] = s.get("source") or last.get("provider")
+            s["local_fixes"] = api.measurements.get("normalized_fields", [])
+    s["edit_version"] = VERSION
+
+
+def progress(s):
+    out = {}
+    for role, keys in FIELDS.items():
+        state = s.get("slots", {}).get(role, {}) if role in s["fix"] else s["body"]
+        for k in keys:
+            v = state.get(k)
+            out[k] = [bool(row) for row in v] if isinstance(v, list) else bool(v)
+    return out
+
+
+def category(reason):
+    for token in (
+        "safety",
+        "translation",
+        "meaning",
+        "natural",
+        "grammar",
+        "tone",
+        "duplicate",
+        "length",
+        "vocabulary",
+        "format",
+        "level",
+        "task",
+    ):
+        if token in str(reason).lower():
+            return token
+    return "content"

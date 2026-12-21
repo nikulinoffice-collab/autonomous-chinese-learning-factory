@@ -93,10 +93,14 @@ def choose(api, pool, role, authors, events, avoid):
         slots = remaining(api, route)
         if not slots:
             continue
-        if not review and not any(
-            remaining(api, r) > int(r == route)
-            and (r == OR or (r != route and identity(ROUTES[r][-1]) not in authors))
-            for r in pool
+        if (
+            not review
+            and not getattr(api, "defer_review", False)
+            and not any(
+                remaining(api, r) > int(r == route)
+                and (r == OR or (r != route and identity(ROUTES[r][-1]) not in authors))
+                for r in pool
+            )
         ):
             continue
         targets = [ROUTES[route][-1]]
@@ -164,10 +168,10 @@ def choose(api, pool, role, authors, events, avoid):
                     rank -= 3
                 if route != OR and review:
                     rank += 4
-                if provider == "cloudflare" and not review:
+                if provider == "cloudflare" and role in ("dialog1", "dialog2"):
                     rank += 6
                 if provider == "groq" and not review:
-                    rank -= 12
+                    rank += 8 if role == "grammar" else -4
                 if provider == "openrouter" and api.rate_state.get(provider, 0) >= 2:
                     rank -= 12
             choices.append((rank, slots, route, key))
@@ -221,6 +225,8 @@ def invoke(api, route, key, text, role):
     api.direct_free = key if route == OR and key != OR else None
     api.structured_review = role == "review"
     limit = output_limit(role, getattr(api, "profile", {}), text)
+    if getattr(api, "edit_limit", 0):
+        limit = min(limit, api.edit_limit * 2 ** min(3, api.profile.get("level", 0)))
     profile = getattr(api, "profile", {}) if route == OR else {}
     params = getattr(getattr(api, "free_ids", None), "params", {}).get(key, ())
     api.reasoning_supported = (

@@ -236,6 +236,29 @@ class Budget:
                 if getattr(self, "plain_json", False):
                     body.pop("response_format", None)
             body["provider"] = {"max_price": {"prompt": 0, "completion": 0}}
+        structured = False
+        supports_schema = name == "groq" or (
+            name == "openrouter"
+            and "structured_outputs"
+            in getattr(getattr(self, "free_ids", None), "params", {}).get(
+                getattr(self, "direct_free", None), ()
+            )
+            and not getattr(self, "plain_json", False)
+        )
+        if (
+            supports_schema
+            and getattr(self, "smart", False)
+            and getattr(self, "shape", None)
+            and not self.profile.get("skip_schema")
+        ):
+            from .step163 import schema
+
+            spec = schema(self.shape)
+            extra = len(json.dumps(spec).encode())
+            if reserve + extra <= 4000 and self.reserved + reserve + extra <= 16000:
+                reserve += extra
+                structured = True
+                body["response_format"] = spec
         self.failure = None
         if self.ledger is not None:
             self.ledger.reserve(name, reserve)
@@ -286,6 +309,27 @@ class Budget:
                 from .step16 import metrics
 
                 self.measurements = metrics(data)
+                if name == "groq" and getattr(self, "smart", False):
+                    from .quota import _number
+
+                    self.measurements["structured"] = structured
+                    hdr = {
+                        k.lower(): v for k, v in (headers[0] if headers else {}).items()
+                    }
+                    for label in (
+                        "limit-requests",
+                        "limit-tokens",
+                        "remaining-requests",
+                        "remaining-tokens",
+                    ):
+                        value = _number(hdr.get("x-ratelimit-" + label))
+                        if value is not None:
+                            self.measurements["groq_" + label.replace("-", "_")] = value
+                    if (
+                        self.measurements.get("groq_remaining_requests", 1) == 0
+                        or self.measurements.get("groq_remaining_tokens", 4000) < 4000
+                    ):
+                        self.blocked.add(name)
                 self.http_status = status or None
                 if status == 429:
                     signals = free.rate(data, headers[0] if headers else {})

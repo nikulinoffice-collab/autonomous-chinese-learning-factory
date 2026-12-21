@@ -48,6 +48,7 @@ export function view(s, cmd) {
     let rows = [], text = top;
     if (Object.hasOwn(factoryMenus,action)) {
         text=productionReport(s,action);
+        if(action==='progress')text=(text+'\n'+courseReport(s.history,action)).slice(0,3950);
         const keys=Object.keys(factoryMenus).filter(k=>k!==action);
         for(let i=0;i<keys.length;i+=2) rows.push(keys.slice(i,i+2).map(k=>btn(factoryMenus[k],k)));
         rows.push([btn('↻ Обновить',action)]);

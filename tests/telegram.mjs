@@ -135,3 +135,11 @@ test('16.2 separates OpenRouter free counter and 429 cause',()=>{
  assert.match(view(s,'budget').text,/44\/50 у провайдера/);
  assert.match(view(s,'repairs').text,/общий пул поставщика/);
 });
+test('STEP 16.3 reports only measured performance and retained units',()=>{
+ const s={...state,production:{gate:{units:{examples:[true,false],homework:true},local_fixes:['homework'],task_stats:[{provider:'groq',task:'grammar',measured:2,gained:2,useful:1,measured_tokens:300,gaps:0,model:'marker'}]}}};
+ assert.match(view(s,'progress').text,/🟡 ▫️/);
+ assert.match(view(s,'efficiency').text,/150 ток/);
+ assert.match(view(s,'repairs').text,/Исправлено при переносе/);
+ s.production.gate.task_stats[0].gaps=1;
+ assert.doesNotMatch(view(s,'efficiency').text,/150 ток/);
+});

@@ -1,4 +1,4 @@
-export const factoryMenus={tokens:'Токены',production:'Производство',draft:'Черновик',repairs:'Исправления',models:'Рейтинг моделей',budget:'Бюджет',buffer:'Резерв видео',recovery:'Восстановление'};
+export const factoryMenus={progress:'Прогресс',efficiency:'Эффективность',tokens:'Токены',production:'Производство',draft:'Черновик',repairs:'Исправления',models:'Рейтинг моделей',budget:'Бюджет',buffer:'Резерв видео',recovery:'Восстановление'};
 const names={dialog1:'Диалог 1',dialog2:'Диалог 2',words:'Лексика',scene:'Тема',dialogs:'Диалоги',grammar:'Грамматика',examples:'Примеры',homework:'Домашнее задание',review:'Рецензия'};
 const reasons={valid:'принято локально',pass:'одобрено',rejected:'нужны правки',identity:'повтор модели',provider:'API недоступен',fields:'ошибки в полях',schema:'ошибка формата'};
 Object.assign(reasons,{
@@ -28,6 +28,7 @@ export function gateLabel(s){
     const why={assets:'Ресурсы графики',review_input:'Размер входа рецензии',run_budget:'Бюджет запуска',reserve_review:'Резерв рецензии',provider_preflight:'Проверка провайдера не подтвердила доступный бюджет',route_unavailable:'Нет подходящего маршрута',review_identity:'Нет независимого рецензента',capacity:'Лимит запуска'};
     const time=Date.parse(g.resume);
     const msg=[labels[g.reason]||'Проверка допуска'];
+    if(g.next==='review'&&Date.parse(g.reviewer_at)>Date.now())msg.push('Независимая модель не ранее '+new Date(g.reviewer_at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК');
     if(g.last_wait && !s.busy && !s.paused)msg.push('Последняя причина · '+(why[g.last_wait]||g.last_wait));
     if(time>Date.now())msg.push('Проверка не ранее '+new Date(time).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' МСК');
     if(g.policy===161 && !s.busy && !s.paused && ['reserve_review','interval','backoff','ready'].includes(g.reason)){
@@ -53,6 +54,19 @@ export function productionReport(s,key){
         details.push(names[key]+' · '+rows.map(v=>icons[v]||'▫️').join(' '));
     }
     if(p.gate?.rows)details.push('🟡 Локальная проверка · 🔧 Правка · 🟢 Сцена проверена · ✅ Рецензия');
+    const units=p.gate?.units||{};
+    const local=(p.gate?.local_fixes||[]).map(k=>names[k]).filter(Boolean);
+    const fixed=local.length?['Исправлено при переносе · '+local.join(', ')]:[];
+    for(const [k,v] of Object.entries(units)){
+        if(Array.isArray(v)) details.push(names[k]+' · '+v.map(ok=>ok?'🟡':'▫️').join(' '));
+        else if(v&&!sections.includes(k))details.push('🟡 Сохранено локально · '+names[k]);
+    }
+    const stats=(p.gate?.task_stats||[]).filter(x=>x.measured);
+    const efficiency=stats.map(x=>[
+        names[x.task],x.provider,x.model,'полезных ответов '+x.useful+'/'+x.measured,
+        'элементов '+x.gained,x.gained&&!x.gaps?Math.round(x.measured_tokens/x.gained)+' ток./элемент':'',
+        x.gaps?'без данных о токенах '+x.gaps:''
+    ].filter(Boolean).join(' · '));
     const budget=Object.entries(s.resources||{}).map(([k,r])=>k+' · '+(!r.enabled?'отключён':Math.max(0,r.cap-r.used)+' из '+r.cap+' осталось'+(!r.ready?' · ожидание':'')));
     const probe=events.find(e=>Number.isInteger(e.preflight_remaining));
     if(probe)budget.push('OpenRouter перед последним измеренным запросом · '+probe.preflight_remaining+'/'+probe.preflight_limit+' у провайдера');
@@ -61,16 +75,19 @@ export function productionReport(s,key){
         const current=e.output_limit, next=e.next_limit;
         const limit=Number.isInteger(current)?'лимит '+current+
             (Number.isInteger(next)&&next>current?' → '+next:'')+' токенов':'';
-        return [names[e.role],e.model,reasons[e.code]||e.code,limit,e.sent===false?'без отправки':'',e.http_status?'HTTP '+e.http_status:'',rateLabels[e.limit_source],e.reset_seconds?'ожидание по ответу '+e.reset_seconds+' с':'',e.scope==='model'?'модель':e.scope==='provider'?'провайдер':'',e.latency_ms?e.latency_ms+' мс':'',Number.isInteger(e.preserved_rows)?'сохранено '+e.preserved_rows+'/4':'',e.error_codes?.join(', '),e.issues?.join(', ')].filter(Boolean).join(' · ');
+        return [names[e.role],e.provider,e.model,e.filtered_keys?'лишних ключей удалено '+e.filtered_keys:'',
+        e.normalized_fields?.length?'нормализация · '+e.normalized_fields.map(k=>names[k]).join(', '):'',
+        e.new_units?'новых элементов '+e.new_units:'',reasons[e.code]||e.code,limit,e.sent===false?'без отправки':'',e.http_status?'HTTP '+e.http_status:'',rateLabels[e.limit_source],e.reset_seconds?'ожидание по ответу '+e.reset_seconds+' с':'',e.scope==='model'?'модель':e.scope==='provider'?'провайдер':'',e.latency_ms?e.latency_ms+' мс':'',Number.isInteger(e.preserved_rows)?'сохранено '+e.preserved_rows+'/4':'',e.error_codes?.join(', '),e.issues?.join(', ')].filter(Boolean).join(' · ');
     });
     const resume=gateLabel(s);
     let lines;
     switch(key){
-        case 'tokens':lines=[...Object.entries(p.gate?.cost||{}).map(([k,c])=>names[k]+' · '+c.tokens+' токенов, вызовов '+c.calls+', без данных '+c.unknown),...events.map(e=>[names[e.role],e.model,e.code,'вход '+(e.prompt_tokens??'—'),'выход '+(e.completion_tokens??'—'),'рассуждение '+(e.reasoning_tokens??'—'),'символов '+(e.chars??'—'),'строк '+(e.items??'—'),'лимит '+(e.output_limit??'—'),e.finish_reason,e.native_finish_reason].filter(Boolean).join(' · '))];break;
+        case 'tokens':lines=[...efficiency,...Object.entries(p.gate?.cost||{}).map(([k,c])=>names[k]+' · '+c.tokens+' токенов, вызовов '+c.calls+', без данных '+c.unknown),...events.map(e=>[names[e.role],e.model,e.code,'вход '+(e.prompt_tokens??'—'),'выход '+(e.completion_tokens??'—'),'рассуждение '+(e.reasoning_tokens??'—'),'символов '+(e.chars??'—'),'строк '+(e.items??'—'),'лимит '+(e.output_limit??'—'),e.finish_reason,e.native_finish_reason].filter(Boolean).join(' · '))];break;
         case 'budget':lines=[...budget,'Aura · '+s.aura_reserved_today+'/3400 символов UTC','Внутренние лимиты за скользящие 24 часа.'];break;
         case 'buffer':lines=['В очереди · '+(p.buffer??0),'Из них запланировано · '+(p.scheduled??0),'Опубликовано · '+(p.published??0),p.gate?.cap?'Предел · '+p.gate.cap:'Приватный архив ограничен объёмом', gateLabel(s),p.active?'Автопубликация включена':'Автопубликация выключена',(p.buffer??0)<2?'⚠️ Резерв ниже минимума':'Резерв достаточен'];break;
-        case 'models':lines=p.gate?.task_stats?.length ? ['До 100 отправленных запросов · локальные результаты',...p.gate.task_stats.map(x=>(names[x.task]||x.task)+' · '+x.model+' · принято '+x.accepted+'/'+x.sent+' · лимит '+x.limited+' · обрыв '+x.truncated+' · токены '+(x.tokens??'—')+' · без данных '+x.unknown)] : (p.scores||[]).map(x=>names[x.role]+' · '+x.model+' · '+x.rating+'/100 · попыток '+x.calls);break;
-        case 'repairs':lines=ledger;break;
+        case 'models':lines=p.gate?.task_stats?.length ? ['До 100 отправленных запросов · локальные результаты',...p.gate.task_stats.map(x=>(names[x.task]||x.task)+' · '+[x.provider,x.model,x.rating!=null?'рейтинг '+x.rating:''].filter(Boolean).join(' · ')+' · принято '+x.accepted+'/'+x.sent+' · лимит '+x.limited+' · обрыв '+x.truncated+' · токены '+(x.tokens??'—')+' · без данных '+x.unknown)] : (p.scores||[]).map(x=>names[x.role]+' · '+x.model+' · '+x.rating+'/100 · попыток '+x.calls);break;
+        case 'efficiency':lines=efficiency.length?['STEP 16.3 · до 100 последних отправок',...efficiency]:['Пока нет измерений STEP 16.3'];break;
+        case 'repairs':lines=[...fixed,...ledger];break;
         case 'recovery':lines=[resume,ledger[0], 'Разделов с замечаниями · '+(p.issues||0)];break;
         default:lines=['Урок № '+(s.verified+1),waiting?resume:stateLabel(s.stage),p.step?'Рабочий экземпляр сохранён':'Ожидание первого этапа', ...details,'Сценарий утверждён · '+(s.script_saved?'да':'нет'),'Попыток по разделам · '+(p.attempt||0), ledger[0], waiting?'':resume];
     }
