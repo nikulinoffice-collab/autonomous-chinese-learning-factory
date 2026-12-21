@@ -209,6 +209,18 @@ class Budget:
             body["chat_template_kwargs"] = {"enable_thinking": False}
         if name == "groq":
             body["reasoning_effort"] = "low"
+            target = getattr(self, "groq_review", None)
+            if target:
+                if not (
+                    getattr(self, "smart", False)
+                    and self.role == "reviewer"
+                    and target in free.groq_targets(self, True)
+                ):
+                    raise Denied("not_free")
+                body["model"] = target
+                if target.startswith("qwen/"):
+                    body["reasoning_effort"] = "none"
+                body["response_format"] = {"type": "json_object"}
         if name == "zai":
             body["thinking"] = {"type": "disabled"}
             if (

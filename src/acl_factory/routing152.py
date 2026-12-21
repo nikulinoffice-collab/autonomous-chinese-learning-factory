@@ -31,7 +31,9 @@ def catalogue(rows):
                 continue
             if "text" not in r["architecture"]["output_modalities"]:
                 continue
-            if "response_format" not in r["supported_parameters"]:
+            if not {"max_tokens", "response_format"}.intersection(
+                r["supported_parameters"]
+            ):
                 continue
             params = r["supported_parameters"]
             if not isinstance(params, list) or not all(
@@ -43,6 +45,9 @@ def catalogue(rows):
             continue
     result = Catalogue(sorted(ids))
     result.params = ids
+    result.review_only = {
+        key for key, params in ids.items() if "response_format" not in params
+    }
     return result
 
 
@@ -87,7 +92,10 @@ def remaining(api, route):
 
 
 def choose(api, pool, role, authors, events, avoid):
+    from .free_routes import GROQ, groq_targets
+
     review = role == "review"
+    smart = getattr(api, "smart", False)
     choices = []
     for route in pool:
         slots = remaining(api, route)
@@ -98,12 +106,27 @@ def choose(api, pool, role, authors, events, avoid):
             and not getattr(api, "defer_review", False)
             and not any(
                 remaining(api, r) > int(r == route)
-                and (r == OR or (r != route and identity(ROUTES[r][-1]) not in authors))
+                and (
+                    r == OR
+                    or (
+                        smart
+                        and r == GROQ
+                        and any(
+                            identity(m) not in authors and (route != GROQ or m != GROQ)
+                            for m in groq_targets(api, True)
+                        )
+                    )
+                    or (r != route and identity(ROUTES[r][-1]) not in authors)
+                )
                 for r in pool
             )
         ):
             continue
-        targets = [ROUTES[route][-1]]
+        targets = (
+            groq_targets(api, review)
+            if smart and route == GROQ
+            else [ROUTES[route][-1]]
+        )
         if route == OR and (review or avoid or events or getattr(api, "smart", False)):
             if not hasattr(api, "free_ids"):
                 api.free_ids = fetch_free()
@@ -111,6 +134,12 @@ def choose(api, pool, role, authors, events, avoid):
         for key in targets:
             params = getattr(getattr(api, "free_ids", None), "params", {})
             if key in params and "max_tokens" not in params[key]:
+                continue
+            if (
+                route == OR
+                and key in getattr(getattr(api, "free_ids", None), "review_only", ())
+                and not (smart and review)
+            ):
                 continue
             if key in getattr(api, "quarantined", ()):
                 continue
@@ -170,6 +199,8 @@ def choose(api, pool, role, authors, events, avoid):
                     rank += 4
                 if provider == "cloudflare" and role in ("dialog1", "dialog2"):
                     rank += 6
+                if provider == "groq" and review:
+                    rank += 24 if key.startswith("qwen/") else 14
                 if provider == "groq" and not review:
                     rank += 8 if role == "grammar" else -4
                 if provider == "openrouter" and api.rate_state.get(provider, 0) >= 2:
@@ -204,6 +235,12 @@ OUTPUT_STEPS = {
 
 def output_limit(role, profile, text):
     steps = OUTPUT_STEPS[role]
+    if role == "review":
+        steps = {
+            "qwen/qwen3.8-27b": (480, 800, 1200),
+            "openai/gpt-oss-120b": (1200, 1600, 1900),
+            "openai/gpt-oss-20b": (1000, 1400, 1800),
+        }.get(profile.get("review_model"), steps)
     if role in ("dialog1", "dialog2"):
         steps = {1: (400, 600, 800), 2: (600, 800, 1000)}.get(
             profile.get("repair_count"), steps
@@ -224,6 +261,11 @@ def invoke(api, route, key, text, role):
     api.role = "reviewer" if role == "review" else "writer"
     api.direct_free = key if route == OR and key != OR else None
     api.structured_review = role == "review"
+    api.groq_review = None
+    if api.structured_review and getattr(api, "smart", False):
+        api.profile["review_model"] = key
+        if ROUTES[route][0] == "groq":
+            api.groq_review = key
     limit = output_limit(role, getattr(api, "profile", {}), text)
     if getattr(api, "edit_limit", 0):
         limit = min(limit, api.edit_limit * 2 ** min(3, api.profile.get("level", 0)))
@@ -234,7 +276,9 @@ def invoke(api, route, key, text, role):
         and not profile.get("omit_reasoning")
         and not getattr(api, "skip_reasoning_toggle", False)
     )
-    api.plain_json = bool(profile.get("plain_json"))
+    api.plain_json = bool(profile.get("plain_json")) or bool(
+        params and "response_format" not in params
+    )
     if profile.pop("lower_limit", False):
         profile["lower_used"] = True
         limit = min(limit, 384)
@@ -271,7 +315,7 @@ def invoke(api, route, key, text, role):
     if (
         getattr(api, "smart", False)
         and route != OR
-        and actual != identity(ROUTES[route][-1])
+        and actual != identity(api.groq_review or ROUTES[route][-1])
     ):
         raise Denied("model mismatch")
     if key != OR and route == OR and actual != identity(key):

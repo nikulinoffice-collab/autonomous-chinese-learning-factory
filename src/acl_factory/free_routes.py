@@ -12,6 +12,13 @@ CF = "cf/gemma-4-26b"
 CF_MODEL = "@cf/google/gemma-4-26b-a4b-it"
 OR = "openrouter/free"
 GROQ = "openai/gpt-oss-20b"
+REVIEWERS = ("qwen/qwen3.8-27b", "openai/gpt-oss-120b")
+
+
+def groq_targets(api, review):
+    info = getattr(api, "probes", {}).get("groq", {})
+    extra = [m for m in REVIEWERS if m in info.get("reviewers", [])] if review else []
+    return extra + ([GROQ] if info.get("listed", True) else [])
 
 
 def get_metadata(host, path, token):
@@ -72,6 +79,16 @@ def probe(name):
         if type(data.get("is_free_tier")) == bool:
             result["free_tier"] = data["is_free_tier"]
     if name == "groq" and isinstance(data, list):
+        result["reviewers"] = [
+            m
+            for m in REVIEWERS
+            if any(
+                isinstance(x, dict)
+                and x.get("id") == m
+                and x.get("active", True) is True
+                for x in data
+            )
+        ]
         result["listed"] = any(
             isinstance(x, dict) and x.get("id") == GROQ and x.get("active", True)
             for x in data
@@ -147,7 +164,9 @@ def prepare(api, pool, routes):
             continue
         if name in ("groq", "cloudflare"):
             info = api.probes[name] = probe(name)
-            if info["status"] != 200 or not info.get("listed"):
+            if info["status"] != 200 or not (
+                info.get("listed") or (name == "groq" and info.get("reviewers"))
+            ):
                 api.blocked.add(name)
                 continue
         output.append(route)
@@ -233,6 +252,25 @@ def weight(events, role, model, provider):
         and e.get("provider", "zai" if model == "glm47flash" else "openrouter")
         == provider
     ][-10:]
+    if provider == "openrouter":
+        saturated = []
+        for e in reversed(rows):
+            if e.get("http_status") == 200 or e.get("code") in (
+                "valid",
+                "pass",
+                "rejected",
+                "length",
+                "schema",
+                "fields",
+            ):
+                break
+            if e.get("scope") == "model" and e.get("code") in ("quota", "http_429"):
+                saturated.append(e.get("epoch", 0))
+        if (
+            len(saturated) >= 2
+            and saturated[0] + min(3600, 900 * 2 ** (len(saturated) - 2)) > time.time()
+        ):
+            return None
     # A transport refusal only affects route availability, never pedagogy.
     task_rows = [
         e

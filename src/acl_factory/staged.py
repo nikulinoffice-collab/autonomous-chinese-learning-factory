@@ -241,6 +241,10 @@ def instruction(role, s, api, review, u=None):
         + target
     )
     if role == "review":
+        if getattr(api, "smart", False):
+            from . import review165
+
+            return review165.prompt(s, head, u, review, digest)
         audit = head + (
             "Independent audit. Check safety, stage, skill, vocabulary, natural short replies, grammar, translation, pronunciation and task. Check the full lesson against the given goal. Return {\u0022verdict\u0022:\u0022PASS\u0022,\u0022issues\u0022:[]} only if correct. Otherwise verdict FAIL, issues array with section (words/dialogs/examples/grammar/homework/scene), index (zero-based or null), severity (P0 safety or wrong meaning, P1 pedagogy, P2 format, P3 style only), reason, required_action. Concise. Style alone permits PASS. Data: "
             + compact(body)
@@ -505,7 +509,7 @@ def produce(n, api, review, pool):
 
     def save(stage, event=None):
         s["stage"] = stage
-        if getattr(api, "sync_router", False):
+        if smart:
             s["preflight"] = api.probes
         s["checkpoints"] = ["CP01"]
         if "words" in s["body"] and "words" not in s["fix"]:
@@ -643,7 +647,7 @@ def produce(n, api, review, pool):
             api.repair_count = len(step161.plan(s)[2]) if role == "dialogs" else 0
             api.http_status = api.scope = api.fragment = None
             api.row_authors = set()
-        if smart and role != "review":
+        if smart:
             # Content failures are scoped to a model and task, never permanent.
             avoid = set()
         if api.profile.get("pause_until", 0) > now:
@@ -737,6 +741,7 @@ def produce(n, api, review, pool):
         fmt = False
         code = "provider"
         groups = None
+        partial_review = False
         provider_error = False
         try:
             text = instruction(role, s, api, review, u)
@@ -744,13 +749,24 @@ def produce(n, api, review, pool):
             if model in avoid or (role == "review" and model in authors):
                 raise Denied("identity")
             if role == "review":
-                groups = verdict(raw, s["body"])
+                from . import review165
+
+                groups = verdict(review165.expand(raw) if smart else raw, s["body"])
                 if smart:
                     for actions in groups.values():
                         for action in actions:
                             action[3:] = [step163.category(action[3]), "REVISE"]
                 ok = fmt = True
                 code = "rejected" if groups else "pass"
+                if smart:
+                    if groups:
+                        s.pop("review165", None)
+                    else:
+                        audit = s["review165"]
+                        audit["passed"].append(model)
+                        partial_review = len(audit["passed"]) < audit["total"]
+                        if partial_review:
+                            code = "part_pass"
                 for part, actions in groups.items():
                     # Preserve unrelated validated fields and keep their authors in the exclusion set.
                     flagged = {x[0] for x in actions}
@@ -904,7 +920,12 @@ def produce(n, api, review, pool):
                             True,
                         )
                 if api.v161 and api.truncated and not api.measurements.get("chars"):
-                    if api.measurements.get("reasoning_tokens"):
+                    if smart and role == "review":
+                        routes.grow(api.profile, task)
+                        holds[key] = now + 600
+                    if api.measurements.get("reasoning_tokens") or (
+                        smart and role == "review"
+                    ):
                         zeros = api.profile.get("zeros", 0) + 1
                         api.profile["zeros"] = zeros
                         if zeros >= 2:
@@ -925,6 +946,14 @@ def produce(n, api, review, pool):
             ):
                 s.setdefault("compat161", {}).setdefault(key, {})["skip_schema"] = True
                 code = "400_format"
+            elif (
+                smart
+                and role == "review"
+                and route == "openai/gpt-oss-20b"
+                and str(exc) == "http_400"
+            ):
+                holds[key] = now + 3600
+                code = "400_review"
             elif route == routes.OR and str(exc) == "http_400":
                 reason = api.failure or "bad_request"
                 code = "400_" + reason
@@ -990,6 +1019,8 @@ def produce(n, api, review, pool):
                 )
             ):
                 s.setdefault("contributors", {}).setdefault(role, []).append(model)
+            if smart and role == "review":
+                holds[key] = now + 900
             if code == "schema" and role != "review":
                 s["fix"].setdefault(role, ["strict JSON schema"])
             if s["fails"][role] >= 3 and role != "review" and not api.split:
@@ -1097,15 +1128,15 @@ def produce(n, api, review, pool):
             if code == "length" and model not in ("free", ""):
                 s["avoid"][role] = [model]
         events.append(event)
-        if groups is not None:
+        if groups is not None and not partial_review:
             event["assessed"] = [
                 {"role": part, "model": owner, "language": int(part not in groups)}
                 for part, names in s["owners"].items()
                 for owner in names
             ]
-        if role == "review" and ok and not groups:
-            s.update(verdict="PASS", reviewer=model, route=route)
-        if groups is not None:
+        if role == "review" and ok and not groups and not partial_review:
+            s.update(verdict="PASS", reviewer=model, route=key if smart else route)
+        if groups is not None and not partial_review:
             if api.v161:
                 event["assessed"].extend(
                     {
@@ -1133,6 +1164,9 @@ def produce(n, api, review, pool):
             from .free_routes import weight
 
             event["rating"] = weight(events, task, model, event["provider"]) or 0
+        if partial_review:
+            save("CP07", event)
+            continue
         save(
             ("CP03" if task == "dialog1" and "dialogue_ok" in s else LABELS[role])
             if ok
@@ -1143,6 +1177,6 @@ def produce(n, api, review, pool):
             defer()
         if code == "400_policy":
             defer()
-        if role == "review" and ok and not groups:
-            return u, s["source"], s["trace"] + ["reviewed by " + route]
+        if role == "review" and ok and not groups and not partial_review:
+            return u, s["source"], s["trace"] + ["reviewed by " + s["route"]]
     defer()
