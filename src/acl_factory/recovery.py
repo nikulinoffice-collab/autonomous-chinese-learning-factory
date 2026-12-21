@@ -330,6 +330,9 @@ class Job:
 
 
 def bootstrap(store):
+    # A startup probe must not replace an expired lease required by retry_script.
+    if request(store, "status").get("verified",0)>0:
+        return "ready"
     state = request(store, "claim")
     if state.get("busy"):
         return "busy"

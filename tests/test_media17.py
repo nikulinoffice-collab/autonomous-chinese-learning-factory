@@ -51,7 +51,9 @@ def test_budget_partition():
     rows = [("luna", "x" * n) for n in range(1, 90)]
     for slots in range(1, 8):
         parts = list(aura.batches(rows, slots))
-        assert [row for part in parts for row in part] == rows and len(parts) == min(3, max(1, slots - 1))
+        assert [row for part in parts for row in part] == rows and len(parts) == min(
+            3, max(1, slots - 1)
+        )
     with pytest.raises(aura.Denied):
         list(aura.batches(rows, 0))
 
@@ -108,3 +110,26 @@ def test_legacy_approval_fence():
     assert memory.binding(2, [], {}, {}, [], "a") != memory.binding(
         2, [], {}, {"x": 1}, [], "a"
     )
+
+
+def test_startup_does_not_consume_orphan_lease(monkeypatch):
+    rpc = Mock(return_value={"verified": 1})
+    monkeypatch.setattr(recovery, "request", rpc)
+    assert recovery.bootstrap(None) == "ready"
+    rpc.assert_called_once_with(None, "status")
+
+
+def test_streaming_mode(monkeypatch, tmp_path):
+    import sys
+
+    ort = Mock()
+    monkeypatch.setitem(sys.modules, "onnxruntime", ort)
+    (tmp_path / "profile").write_text("stream")
+    yunxi.engine(tmp_path)
+    assert (
+        ort.SessionOptions.return_value.graph_optimization_level
+        == ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+    )
+    (tmp_path / "profile").write_text("invalid")
+    with pytest.raises(ValueError):
+        yunxi.engine(tmp_path)

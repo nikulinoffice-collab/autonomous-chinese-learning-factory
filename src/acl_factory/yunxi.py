@@ -25,7 +25,9 @@ def prepare_audio(root, blocks, checkpoint=None):
         command = [sys.executable, "-m", "acl_factory.yunxi", str(root)]
         subprocess.run(command + ["tokens"], check=True, timeout=60)
         for index, z in enumerate(lines):
-            subprocess.run(command + [str(index)], check=True, timeout=90)
+            env = os.environ.copy()
+            env.update(MALLOC_MMAP_THRESHOLD_="65536", MALLOC_TRIM_THRESHOLD_="65536")
+            subprocess.run(command + [str(index)], check=True, timeout=90, env=env)
             if checkpoint:
                 checkpoint(z)
 
@@ -84,14 +86,22 @@ def tokens(py, vocab):
     return [vocab[c] for c in ipa + "."]
 
 
-def engine(assets):
+def engine(assets, mode=None):
     import onnxruntime as ort
 
     ort.disable_telemetry_events()
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 1
     opts.inter_op_num_threads = 1
-    opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_BASIC
+    if mode is None:
+        mode = (assets / "profile").read_text().strip()
+    if mode not in ("basic", "stream"):
+        raise ValueError("unknown Yunxi profile")
+    opts.graph_optimization_level = (
+        ort.GraphOptimizationLevel.ORT_DISABLE_ALL
+        if mode == "stream"
+        else ort.GraphOptimizationLevel.ORT_ENABLE_BASIC
+    )
     opts.enable_cpu_mem_arena = False
     opts.enable_mem_pattern = False
     opts.add_session_config_entry("session.disable_prepacking", "1")
@@ -121,7 +131,15 @@ def main(root, mode):
 
     z, ids = json.loads(inputs.read_text())[int(mode)]
     voice = np.fromfile(assets / "zm_yunxi.bin", np.float32).reshape(-1, 256)
+    import resource
+
+    print("MM17 Yunxi input", len(ids), "tokens", flush=True)
     model = engine(assets)
+    print(
+        "MM17 Yunxi loaded KiB",
+        resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+        flush=True,
+    )
 
     def render():
         x = model.run(
@@ -142,6 +160,11 @@ def main(root, mode):
         path_for(root, z).write_bytes((x * 32767).astype("<i2").tobytes())
 
     render()
+    print(
+        "MM17 Yunxi peak KiB",
+        resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
+        flush=True,
+    )
 
 
 if __name__ == "__main__":
