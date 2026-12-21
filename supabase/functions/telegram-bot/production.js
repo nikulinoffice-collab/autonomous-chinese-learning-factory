@@ -28,10 +28,10 @@ export function gateLabel(s){
     const why={assets:'Ресурсы графики',review_input:'Размер входа рецензии',run_budget:'Бюджет запуска',reserve_review:'Резерв рецензии',provider_preflight:'Проверка провайдера не подтвердила доступный бюджет',route_unavailable:'Нет подходящего маршрута',review_identity:'Нет независимого рецензента',capacity:'Лимит запуска'};
     const time=Date.parse(g.resume);
     const msg=[labels[g.reason]||'Проверка допуска'];
-    if(g.next==='review'&&Date.parse(g.reviewer_at)>Date.now())msg.push('Независимая модель не ранее '+new Date(g.reviewer_at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК');
-    if(g.last_wait && !s.busy && !s.paused)msg.push('Последняя причина · '+(why[g.last_wait]||g.last_wait));
+    if(!s.script_saved&&g.next==='review'&&Date.parse(g.reviewer_at)>Date.now())msg.push('Независимая модель не ранее '+new Date(g.reviewer_at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК');
+    if(!s.script_saved&&g.last_wait && !s.busy && !s.paused)msg.push('Последняя причина · '+(why[g.last_wait]||g.last_wait));
     if(time>Date.now())msg.push('Проверка не ранее '+new Date(time).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' МСК');
-    if(g.policy===161 && !s.busy && !s.paused && ['reserve_review','interval','backoff','ready'].includes(g.reason)){
+    if(!s.script_saved&&g.policy===161 && !s.busy && !s.paused && ['reserve_review','interval','backoff','ready'].includes(g.reason)){
         msg.push('Внутренние запросы · '+g.remaining+' доступно, '+g.minimum+' для старта, '+g.required+' до завершения без повторов');
         for(const [key,label] of [['first_release','Ближайшее освобождение'],['full_at','Бюджет всех этапов'],['tick','Проверка по расписанию']]){
             const ts=Date.parse(g[key]);
@@ -98,5 +98,23 @@ export function productionReport(s,key){
         case 'recovery':lines=[resume,ledger[0], 'Разделов с замечаниями · '+(p.issues||0)];break;
         default:lines=['Урок № '+(s.verified+1),waiting?resume:stateLabel(s.stage),p.step?'Рабочий экземпляр сохранён':'Ожидание первого этапа', ...details,'Сценарий утверждён · '+(s.script_saved?'да':'нет'),'Попыток по разделам · '+(p.attempt||0), ledger[0], waiting?'':resume];
     }
+    if(['production','recovery','progress'].includes(key))lines.unshift(...diagnostics(s));
     return [factoryMenus[key],...(lines.length?lines:['Пока нет данных STEP 15.2'])].filter(Boolean).join('\n').slice(0,3750);
+}
+
+export function diagnostics(s,now=Date.now()){
+    const w=s.worker17;
+    if(!w)return [];
+    const lines=[];
+    if(s.busy){
+        const age=Math.max(0,Math.floor((now-Date.parse(w.pulse))/1000));
+        lines.push(!Number.isFinite(age)?'Нет сигнала исполнителя':(age>=90?'⚠️ Сигнал задержан · ':'Связь с исполнителем · ')+age+' с назад');
+        if(s.lease_until)lines.push('Аренда до '+new Date(s.lease_until).toLocaleTimeString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК');
+    }
+    if(w.total>0 && ['yunxi','aura'].includes(s.stage))lines.push(stateLabel(s.stage)+' · '+w.done+'/'+w.total);
+    if(w.cached!=null)lines.push('Сохранено аудиофрагментов · '+w.cached);
+    if(w.mib!=null)lines.push('Память при последнем сигнале · '+w.mib+' МиБ, максимум по замерам '+w.peak+' МиБ');
+    if(w.failures)lines.push('Сбоев без прогресса · '+w.failures);
+    if(Date.parse(w.retry)>now)lines.push('Повтор не ранее '+new Date(w.retry).toLocaleString('ru-RU',{timeZone:'Europe/Moscow'})+' МСК');
+    return lines;
 }

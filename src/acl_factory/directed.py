@@ -7,8 +7,8 @@ from pathlib import Path
 
 from . import aura
 from .audio_qc import contour_error, inspect_clip, mastering, verify
-from .pathway import lesson_at
 from .lesson_v2 import CHANNEL, ENDS, TITLES, lesson_script
+from .pathway import lesson_at
 from .script_qa import evidence
 from .studio import RATE
 
@@ -23,10 +23,8 @@ def key(line):
 
 
 def prepare(root, n, blocks, *, cloud=True):
-    from .yunxi import prepare_audio
-
     from .recovery import current, digest
-    from .yunxi import path_for
+    from .yunxi import path_for, prepare_audio
 
     if not cloud:
         raise ValueError("voice profile")
@@ -48,11 +46,17 @@ def prepare(root, n, blocks, *, cloud=True):
             else:
                 inspect_clip(saved)
                 path_for(root, text).write_bytes(saved)
-    speak = prepare_audio(root, blocks)
-    for text, cache in missing.items():
+
+    def persist(text):
         data = path_for(root, text).read_bytes()
         inspect_clip(data)
-        job.save(cache, data)
+        job.save(missing[text], data)
+        missing.pop(text)
+        job.progress(len(chinese) - len(missing), len(chinese))
+
+    if job:
+        job.progress(len(chinese) - len(missing), len(chinese))
+    speak = prepare_audio(root, blocks, persist) if job else prepare_audio(root, blocks)
     inputs = {}
     for line in [v for block in blocks for v in block]:
         path = root / key(line)

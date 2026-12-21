@@ -8,6 +8,7 @@ import zipfile
 from contextvars import ContextVar
 from hashlib import sha256
 from pathlib import Path
+
 from .pathway import lesson_at
 
 current = ContextVar("production", default=None)
@@ -190,6 +191,7 @@ class Job:
         self.history = state["history"]
         self.n = len(self.history) + 1
         self.stage = "reconcile"
+        self.watch = None
         self.keys = set(state["keys"])
 
     def call(self, op, **kw):
@@ -198,6 +200,13 @@ class Job:
     def mark(self, stage):
         self.stage = stage
         self.call("stage", value=stage)
+        if self.watch:
+            self.watch.advance()
+
+    def progress(self, done, total):
+        if self.watch:
+            self.watch.advance(done, total)
+            self.watch.beat()
 
     def save(self, key, data):
         self.call("part", key=key, data=digest(data) + base64.b64encode(data).decode())
@@ -227,7 +236,7 @@ class Job:
                 z.extract("lesson.mp4", Path(path) / "lesson")
                 self.store.preview(Path(path), n, "daily")
             self.call("preview", number=n)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001 - retain recovery state on worker errors
             print("preview queued", n, type(exc).__name__, flush=True)
 
     def run(self, make):
@@ -280,7 +289,7 @@ class Job:
                     self.save(f"zip-{i // CHUNK:02}", data[i : i + CHUNK])
                 pending = digest(data)
                 self.call("pending", sha=pending)
-            self.stage = "upload"
+            self.mark("upload")
             self.store.lease = self.state["token"]
             self.store.put(f"{n:02}.zip", data)
         if pending and digest(data) != pending:
@@ -339,12 +348,18 @@ def bootstrap(store):
 def process(store, make):
     # Bootstrap the single pinned legacy package before scheduling today's work.
     for _ in range(2):
-        state = request(store, "claim")
+        state = request(store, "claim", protocol=17)
         if state.get("busy"):
             return "busy"
         job = Job(store, state)
         token = current.set(job)
         try:
+            if state.get("lease17"):
+                from .watchdog import Watchdog
+
+                job.watch = Watchdog(job)
+                job.watch.beat()
+                job.watch.thread.start()
             result = job.run(make)
         except Exception as exc:
             reason = (
@@ -367,6 +382,8 @@ def process(store, make):
             job.mark("failed/" + job.stage + "/" + reason)
             raise
         finally:
+            if job.watch:
+                job.watch.close()
             current.reset(token)
             job.call("release")
         if result != "verified 1" or job.stage != "reconcile":

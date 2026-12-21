@@ -12,7 +12,7 @@ def path_for(root, text):
     return root / (hashlib.sha256(text.encode()).hexdigest() + ".zh")
 
 
-def prepare_audio(root, blocks):
+def prepare_audio(root, blocks, checkpoint=None):
     lines = {
         x.text: x.phrase.pinyin
         for b in blocks
@@ -21,11 +21,13 @@ def prepare_audio(root, blocks):
     }
     if lines:
         (root / "mandarin.json").write_text(json.dumps(lines))
-        subprocess.run(
-            [sys.executable, "-m", "acl_factory.yunxi", str(root)],
-            check=True,
-            timeout=360,
-        )
+        # Tokenization and ONNX never need to occupy RAM simultaneously.
+        command = [sys.executable, "-m", "acl_factory.yunxi", str(root)]
+        subprocess.run(command + ["tokens"], check=True, timeout=60)
+        for index, z in enumerate(lines):
+            subprocess.run(command + [str(index)], check=True, timeout=90)
+            if checkpoint:
+                checkpoint(z)
 
     def speak(lang, text, slow):
         data = path_for(root, text).read_bytes()
@@ -92,20 +94,36 @@ def engine(assets):
     opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_BASIC
     opts.enable_cpu_mem_arena = False
     opts.enable_mem_pattern = False
+    opts.add_session_config_entry("session.disable_prepacking", "1")
     return ort.InferenceSession(
-        str(assets / "q.onnx"), opts, providers=["CPUExecutionProvider"]
+        str(assets / "paged.onnx"), opts, providers=["CPUExecutionProvider"]
     )
 
 
-def main(root):
-    import numpy as np
+def main(root, mode):
 
     assets = Path(os.getenv("MANDARIN_ASSETS", "/opt/mandarin"))
-    vocab = json.loads((assets / "tokenizer.json").read_text())["model"]["vocab"]
+    inputs = root / "ids.json"
+    if mode == "tokens":
+        vocab = json.loads((assets / "tokenizer.json").read_text())["model"]["vocab"]
+        inputs.write_text(
+            json.dumps(
+                [
+                    (z, tokens(py, vocab))
+                    for z, py in json.loads(
+                        (root / "mandarin.json").read_text()
+                    ).items()
+                ]
+            )
+        )
+        return
+    import numpy as np
+
+    z, ids = json.loads(inputs.read_text())[int(mode)]
     voice = np.fromfile(assets / "zm_yunxi.bin", np.float32).reshape(-1, 256)
     model = engine(assets)
-    for z, py in json.loads((root / "mandarin.json").read_text()).items():
-        ids = tokens(py, vocab)
+
+    def render():
         x = model.run(
             None,
             {
@@ -123,6 +141,8 @@ def main(root):
         x *= min(0.105 / np.sqrt(np.mean(x * x)), 0.83 / max(abs(x)))
         path_for(root, z).write_bytes((x * 32767).astype("<i2").tobytes())
 
+    render()
+
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]))
+    main(Path(sys.argv[1]), sys.argv[2])

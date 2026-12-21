@@ -129,7 +129,7 @@ class Store:
         token = os.environ["STORAGE_WORKER_TOKEN"]
         if not re.fullmatch(r"[a-f0-9]{64}", token):
             raise ValueError("storage worker token")
-        conn = HTTPSConnection(host, timeout=100)
+        conn = HTTPSConnection(host, timeout=12 if path=="job" else 100)
         headers = {
             "Authorization": "Bearer " + token,
             "x-upsert": "false",

@@ -104,10 +104,46 @@ def synthesize(lines):
     if units > LIMIT:
         raise Denied("budget")
     account, token = credentials()
-    ledger = RemoteLedger()
-    ledger.reserve("aura", units)
     deadline = time.monotonic() + 600
+    slots = 1
+    total = len(clips) + len(unique)
+    if job and job.state.get("lease17"):
+        capacity = job.call("aura17", units=units)
+        slots = capacity["slots"]
+        if not slots or capacity["available"] < units:
+            raise Denied("quota")
+        job.progress(len(clips), total)
+    for batch in batches(unique, slots):
+        if time.monotonic() > deadline:
+            raise Denied("deadline")
+        if job and job.watch:
+            job.watch.beat()
+        send_batch(batch, clips, account, token, job, cache, deadline, total)
+    print("Aura verified", len(clips), "clips", units, "characters", flush=True)
+    return clips
 
+
+def batches(rows, slots):
+    # At most three tickets. Keep one for recovery whenever possible.
+    if slots < 1:
+        raise Denied("quota")
+    count = min(3, max(1, slots - 1), len(rows))
+    pending = list(rows)
+    while count:
+        target = sum(len(t) for _, t in pending) / count
+        size = 0
+        for i, (_, text) in enumerate(pending, 1):
+            size += len(text)
+            if count > 1 and (size >= target or len(pending) - i == count - 1):
+                break
+        yield pending[:i]
+        pending = pending[i:]
+        count -= 1
+
+
+def send_batch(unique, clips, account, token, job, cache, deadline, total):
+    ledger = RemoteLedger()
+    ledger.reserve("aura", sum(len(t) for _, t in unique))
     conn = http.client.HTTPSConnection(HOST, timeout=20)
     status = 503
     headers = {}
@@ -140,9 +176,8 @@ def synthesize(lines):
             clips[voice, text] = decode(data)
             if job:
                 job.save(cache(voice, text), clips[voice, text])
+                job.progress(len(clips), total)
         status = 200
-        print("Aura verified", len(clips), "clips", units, "characters", flush=True)
-        return clips
     finally:
         conn.close()
         ledger.observe("aura", status, headers)

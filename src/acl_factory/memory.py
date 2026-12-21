@@ -64,6 +64,36 @@ def payload(u):
     }
 
 
+def binding(n, history, plan, body, trace, source):
+    # Change these versions when educational or validation semantics change.
+    contract = {"schema": 1, "curriculum": 152, "validation": 1}
+    return sha256(
+        json.dumps(
+            [contract, n, [x["sha"] for x in history], plan, body, trace, source],
+            sort_keys=True,
+            allow_nan=False,
+        ).encode()
+    ).hexdigest()
+
+
+def reviewed_checkpoint(state, d):
+    from .staged import digest
+
+    cp = (state.get("work152") or [None])[0] or {}
+    data = cp.get("data") or {}
+    owners = data.get("owners", {})
+    return (
+        cp.get("hash") == digest(data)
+        and data.get("stage") == "CP08"
+        and data.get("verdict") == "PASS"
+        and data.get("body") == d["body"]
+        and data.get("version") == d["version"]
+        and data.get("reviewer")
+        and owners.keys() >= {"words", "dialogs", "grammar"}
+        and all(data["reviewer"] not in names for names in owners.values())
+    )
+
+
 def approved(job):
     n = job.n
     mem = index(job.history)
@@ -104,7 +134,18 @@ def approved(job):
     ).hexdigest()
     d = job.state["draft"]
     if d:
-        if d["version"] != version or not d["trace"][-1].startswith("reviewed by "):
+        valid = (
+            d["binding17"]
+            == binding(n, job.history, plan, d["body"], d["trace"], d["source"])
+            if "binding17" in d
+            else d["version"] == version or reviewed_checkpoint(job.state, d)
+        )
+        if (
+            not valid
+            or d["plan"] != plan
+            or not d["trace"]
+            or not d["trace"][-1].startswith("reviewed by ")
+        ):
             raise ValueError("stale approval")
         return parse(json.dumps(d["body"]), review, plan), d["source"], d["trace"]
     api = Budget(ledger=lesson_ledger())
@@ -122,6 +163,7 @@ def approved(job):
             "version": version,
             "plan": plan,
             "body": payload(u),
+            "binding17": binding(n, job.history, plan, payload(u), trace, source),
             "source": source,
             "trace": trace,
         },
