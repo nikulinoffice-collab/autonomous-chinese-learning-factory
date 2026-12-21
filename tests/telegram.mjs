@@ -130,3 +130,8 @@ test('16.1 separates release, full budget, check, rows and HTTP',()=>{
  for(const t of ['13:23:15','14:00:00','13:25:00','🟡 🔧 ▫️ 🟡','HTTP 429','сохранено 2/4'])assert.ok(p.includes(t),t);
  assert.match(view(s,'models').text,/принято 1\/2/);
 });
+test('16.2 separates OpenRouter free counter and 429 cause',()=>{
+ const s={...state,production:{recent:[{role:'dialog2',model:'m',code:'quota',provider:'openrouter',http_status:429,limit_source:'upstream_provider_shared_pool',preflight_remaining:44,preflight_limit:50}]}};
+ assert.match(view(s,'budget').text,/44\/50 у провайдера/);
+ assert.match(view(s,'repairs').text,/общий пул поставщика/);
+});

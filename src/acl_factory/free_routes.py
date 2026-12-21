@@ -40,7 +40,7 @@ def probe(name):
     host, path, var = {
         "cloudflare": (
             "api.cloudflare.com",
-            f"/client/v4/accounts/{account}/ai/models/{CF_MODEL}",
+            f"/client/v4/accounts/{account}/ai/models/search?per_page=100",
             "CLOUDFLARE_API_TOKEN",
         ),
         "openrouter": ("openrouter.ai", "/api/v1/key", "OPENROUTER_API_KEY"),
@@ -69,8 +69,11 @@ def probe(name):
     if name == "cloudflare":
         result["listed"] = (
             body.get("success") is True
-            and isinstance(body.get("result"), dict)
-            and body["result"].get("name") == CF_MODEL
+            and isinstance(body.get("result"), list)
+            and any(
+                isinstance(item, dict) and item.get("name") == CF_MODEL
+                for item in body["result"]
+            )
         )
     print("MM162", name, json.dumps(result, separators=(",", ":")), flush=True)
     return result
@@ -176,7 +179,8 @@ def weight(events, role, model, provider):
     useful = [
         e
         for e in rows
-        if e.get("code") in ("valid", "pass") or e.get("preserved_rows", 0) > 0
+        if e.get("code") in ("valid", "pass")
+        or (e.get("valid_rows", 0) > 0 and e.get("preserved_rows", 0) > 0)
     ]
     generated = [
         e
@@ -198,10 +202,14 @@ def weight(events, role, model, provider):
     partial = sum(
         1
         for e in generated
-        if e.get("code") == "fields" and e.get("preserved_rows", 0) > 0
+        if e.get("code") == "fields"
+        and e.get("valid_rows", 0) > 0
+        and e.get("preserved_rows", 0) > 0
     )
     value += 30 * ((1 + len(useful)) / (2 + len(generated)) - 0.5) + 3 * partial
-    value -= min(34, 12 * failures) + min(55, 28 * len(empty))
+    accepted = sum(e.get("code") in ("valid", "pass") for e in generated)
+    value += min(20, 12 * accepted)
+    value -= min(40, 16 * failures) + min(55, (18 if accepted else 28) * len(empty))
     if generated and not useful and len(generated) >= 2:
         value -= 10
     return round(max(0, min(100, value)), 2)

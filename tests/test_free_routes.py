@@ -197,3 +197,26 @@ def test_account(status, sent, kind):
     event = {"sent": sent, "http_status": status}
     f.account(event, SimpleNamespace(probes={}), "openrouter")
     assert event["accounting"] == kind
+
+
+def test_catalogue_probes(monkeypatch):
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "a" * 32)
+    monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "stub")
+    monkeypatch.setenv("GROQ_API_KEY", "stub")
+
+    def get(host, path, _):
+        if host == "api.cloudflare.com":
+            assert "/ai/models/search?" in path
+            return 200, {"success": True, "result": [{"name": f.CF_MODEL}]}
+        assert host == "api.groq.com" and path.endswith("/models")
+        return 200, {"data": [{"id": f.GROQ}]}
+
+    monkeypatch.setattr(f, "get_metadata", get)
+    assert f.probe("groq")["listed"] and f.probe("cloudflare")["listed"]
+
+
+def test_rejected_does_not_get_credit_for_earlier_rows():
+    e = {"model": "demo", "sent": True, "role": "dialog2", "code": "quota"}
+    assert f.weight([e], "dialog2", "demo", "openrouter") == f.weight(
+        [{**e, "preserved_rows": 3}], "dialog2", "demo", "openrouter"
+    )

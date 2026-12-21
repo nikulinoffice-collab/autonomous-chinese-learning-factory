@@ -25,7 +25,7 @@ export function gateLabel(s){
     if(s.paused)return 'Пауза по команде владельца';
     if(!g)return 'Возможность повтора проверяется автоматически.';
     const labels={paused:'Пауза',busy:'Исполнитель занят',pending:'Сверка ZIP',preview:'Повтор превью',storage:'Недостаточно места для ZIP и превью',buffer_full:'Резерв заполнен',daily_done:'Суточная цель выполнена',aura:'Ожидание квоты озвучки',reserve_review:'Резерв запросов для завершения и рецензии',backoff:'Задержка после ошибки',interval:'Интервал между запусками',ready:'Допуск открыт'};
-    const why={assets:'Ресурсы графики',review_input:'Размер входа рецензии',run_budget:'Бюджет запуска',reserve_review:'Резерв рецензии',route_unavailable:'Нет подходящего маршрута',review_identity:'Нет независимого рецензента',capacity:'Лимит запуска'};
+    const why={assets:'Ресурсы графики',review_input:'Размер входа рецензии',run_budget:'Бюджет запуска',reserve_review:'Резерв рецензии',provider_preflight:'Проверка провайдера не подтвердила доступный бюджет',route_unavailable:'Нет подходящего маршрута',review_identity:'Нет независимого рецензента',capacity:'Лимит запуска'};
     const time=Date.parse(g.resume);
     const msg=[labels[g.reason]||'Проверка допуска'];
     if(g.last_wait && !s.busy && !s.paused)msg.push('Последняя причина · '+(why[g.last_wait]||g.last_wait));
@@ -54,11 +54,14 @@ export function productionReport(s,key){
     }
     if(p.gate?.rows)details.push('🟡 Локальная проверка · 🔧 Правка · 🟢 Сцена проверена · ✅ Рецензия');
     const budget=Object.entries(s.resources||{}).map(([k,r])=>k+' · '+(!r.enabled?'отключён':Math.max(0,r.cap-r.used)+' из '+r.cap+' осталось'+(!r.ready?' · ожидание':'')));
+    const probe=events.find(e=>Number.isInteger(e.preflight_remaining));
+    if(probe)budget.push('OpenRouter перед последним измеренным запросом · '+probe.preflight_remaining+'/'+probe.preflight_limit+' у провайдера');
+    const rateLabels={openrouter_free_tier_per_minute:'минутный лимит OpenRouter',openrouter_free_tier_per_day:'суточный лимит OpenRouter',upstream_provider_shared_pool:'общий пул поставщика',model:'лимит модели',unknown:'источник не указан'};
     const ledger=events.map(e=>{
         const current=e.output_limit, next=e.next_limit;
         const limit=Number.isInteger(current)?'лимит '+current+
             (Number.isInteger(next)&&next>current?' → '+next:'')+' токенов':'';
-        return [names[e.role],e.model,reasons[e.code]||e.code,limit,e.sent===false?'без отправки':'',e.http_status?'HTTP '+e.http_status:'',e.scope==='model'?'модель':e.scope==='provider'?'провайдер':'',e.latency_ms?e.latency_ms+' мс':'',Number.isInteger(e.preserved_rows)?'сохранено '+e.preserved_rows+'/4':'',e.error_codes?.join(', '),e.issues?.join(', ')].filter(Boolean).join(' · ');
+        return [names[e.role],e.model,reasons[e.code]||e.code,limit,e.sent===false?'без отправки':'',e.http_status?'HTTP '+e.http_status:'',rateLabels[e.limit_source],e.reset_seconds?'ожидание по ответу '+e.reset_seconds+' с':'',e.scope==='model'?'модель':e.scope==='provider'?'провайдер':'',e.latency_ms?e.latency_ms+' мс':'',Number.isInteger(e.preserved_rows)?'сохранено '+e.preserved_rows+'/4':'',e.error_codes?.join(', '),e.issues?.join(', ')].filter(Boolean).join(' · ');
     });
     const resume=gateLabel(s);
     let lines;
