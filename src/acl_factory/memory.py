@@ -89,6 +89,7 @@ def approved(job):
                 "staged.py",
                 "step16.py",
                 "step161.py",
+                "free_routes.py",
                 "routing152.py",
                 "gateway.py",
                 "course_engine.py",

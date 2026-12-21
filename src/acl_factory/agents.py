@@ -334,6 +334,10 @@ def generate(n, api, review=()):
     known = getattr(api, "history", {})
     if hasattr(api, "history"):
         pool = [r for r in pool if not r.startswith("cf/")]
+        if (getattr(getattr(api,"job",None),"state",{}).get("gate") or {}).get("policy")==161:
+            from . import free_routes
+            if os.getenv("CLOUDFLARE_API_TOKEN","").strip():pool.append(free_routes.CF)
+            pool=free_routes.prepare(api,pool,endpoints)
     if known and not plan:
         # Prioritize earlier appearances of this theme within the same prompt budget.
         related = [

@@ -379,4 +379,6 @@ if __name__ == "__main__":
 
         if os.getenv("PAUSED") != "true":
             threading.Thread(target=reconcile, daemon=True).start()
+            from .free_routes import startup
+            threading.Thread(target=startup, daemon=True).start()
     HTTPServer(("0.0.0.0", int(os.getenv("PORT", "8080"))), Handler).serve_forever()

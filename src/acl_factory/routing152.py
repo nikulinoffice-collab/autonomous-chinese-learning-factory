@@ -100,10 +100,10 @@ def choose(api, pool, role, authors, events, avoid):
         ):
             continue
         targets = [ROUTES[route][-1]]
-        if route == OR and (review or avoid or events):
+        if route == OR and (review or avoid or events or getattr(api, "smart", False)):
             if not hasattr(api, "free_ids"):
                 api.free_ids = fetch_free()
-            targets = api.free_ids + [OR]
+            targets = api.free_ids + ([] if getattr(api, "smart", False) else [OR])
         for key in targets:
             params = getattr(getattr(api, "free_ids", None), "params", {})
             if key in params and "max_tokens" not in params[key]:
@@ -151,6 +151,25 @@ def choose(api, pool, role, authors, events, avoid):
                 rank += 8
             if not review and route == OR:
                 rank += 5
+            if getattr(api, "smart", False):
+                from .free_routes import weight
+
+                provider = ROUTES[route][0]
+                rank = weight(events, role, name, provider)
+                if rank is None:
+                    continue
+                if key in params and "reasoning" in params[key]:
+                    rank -= 14
+                if route == OR and not review:
+                    rank -= 3
+                if route != OR and review:
+                    rank += 4
+                if provider == "cloudflare" and not review:
+                    rank += 6
+                if provider == "groq" and not review:
+                    rank -= 12
+                if provider == "openrouter" and api.rate_state.get(provider, 0) >= 2:
+                    rank -= 12
             choices.append((rank, slots, route, key))
     if not choices:
         return None
@@ -243,6 +262,12 @@ def invoke(api, route, key, text, role):
     actual = identity(api.models[route])
     if actual in ("", "auto", "free", "unknown", "default", "router"):
         raise Denied("anonymous")
+    if (
+        getattr(api, "smart", False)
+        and route != OR
+        and actual != identity(ROUTES[route][-1])
+    ):
+        raise Denied("model mismatch")
     if key != OR and route == OR and actual != identity(key):
         raise Denied("model mismatch")
     return raw, actual, round((time.monotonic() - start) * 1000)

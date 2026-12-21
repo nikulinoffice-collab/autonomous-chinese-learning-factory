@@ -637,9 +637,26 @@ def produce(n, api, review, pool):
             ):
                 needed = 2
             if available < needed:
+                if (
+                    getattr(api, "smart", False)
+                    and api.probes
+                    and not any(api.calls.values())
+                    and (
+                        api.blocked
+                        or api.probes.get("openrouter", {}).get("remaining", 999)
+                        < needed
+                    )
+                ):
+                    s.update(
+                        wait_reason="provider_preflight",
+                        retry_at=int(time.time()) + 900,
+                        preflight=api.probes,
+                    )
                 defer("reserve_review")
         choice = routes.choose(api, pool, task, authors, events, avoid)
         if not choice:
+            if getattr(api, "smart", False):
+                s["preflight"] = api.probes
             if api.split:
                 s["wait_reason"] = (
                     "review_identity" if role == "review" else "route_unavailable"
@@ -952,6 +969,11 @@ def produce(n, api, review, pool):
                 if code == "quota" and not event["sent"]:
                     event["code"] = "local_quota"
                 step161.telemetry(api, s, event, task, started)
+                if getattr(api, "smart", False):
+                    from . import free_routes
+
+                    free_routes.account(event, api, routes.ROUTES[route][0])
+                    s["preflight"] = api.probes
                 if role == "dialogs":
                     local_avoid = s.setdefault("avoid161", {})
                     if ok:
@@ -994,6 +1016,10 @@ def produce(n, api, review, pool):
         event["rating"] = (step161.quality if api.v161 else routes.score)(
             events, task, model
         )
+        if getattr(api, "smart", False):
+            from .free_routes import weight
+
+            event["rating"] = weight(events, task, model, event["provider"]) or 0
         save(
             ("CP03" if task == "dialog1" and "dialogue_ok" in s else LABELS[role])
             if ok

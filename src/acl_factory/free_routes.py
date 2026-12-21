@@ -1,0 +1,226 @@
+"""Fixed-host GET probes, allowlisted rate signals and evidence-based ranking."""
+
+import http.client
+import json
+import os
+import re
+import time
+
+from .quota import _delay, _number
+
+CF = "cf/gemma-4-26b"
+CF_MODEL = "@cf/google/gemma-4-26b-a4b-it"
+OR = "openrouter/free"
+GROQ = "openai/gpt-oss-20b"
+
+
+def get_metadata(host, path, token):
+    conn = http.client.HTTPSConnection(host, timeout=5)
+    try:
+        conn.request(
+            "GET",
+            path,
+            headers={"Authorization": "Bearer " + token, "Accept": "application/json"},
+        )
+        res = conn.getresponse()
+        if res.status != 200:
+            return res.status, {}
+        obj = json.loads(res.read(512000))
+        return 200, obj if isinstance(obj, dict) else {}
+    except (OSError, ValueError, RecursionError, http.client.HTTPException):
+        return 0, {}
+    finally:
+        conn.close()
+
+
+def probe(name):
+    account = os.getenv("CLOUDFLARE_ACCOUNT_ID", "").strip()
+    if name == "cloudflare" and not re.fullmatch("[0-9a-fA-F]{32}", account):
+        return {"status": 0}
+    host, path, var = {
+        "cloudflare": (
+            "api.cloudflare.com",
+            f"/client/v4/accounts/{account}/ai/models/{CF_MODEL}",
+            "CLOUDFLARE_API_TOKEN",
+        ),
+        "openrouter": ("openrouter.ai", "/api/v1/key", "OPENROUTER_API_KEY"),
+        "groq": ("api.groq.com", "/openai/v1/models", "GROQ_API_KEY"),
+    }[name]
+    token = os.getenv(var, "").strip()
+    if not token:
+        return {"status": 0}
+    status, body = get_metadata(host, path, token)
+    result = {"status": status}
+    data = body.get("data")
+    if name == "openrouter" and isinstance(data, dict):
+        count = data.get("free_model_daily_requests")
+        if isinstance(count, dict) and all(
+            type(count.get(k)) == int and 0 <= count[k] <= 10**8
+            for k in ("limit", "used", "remaining")
+        ):
+            result.update({k: count[k] for k in ("limit", "used", "remaining")})
+        if type(data.get("is_free_tier")) == bool:
+            result["free_tier"] = data["is_free_tier"]
+    if name == "groq" and isinstance(data, list):
+        result["listed"] = any(
+            isinstance(x, dict) and x.get("id") == GROQ and x.get("active", True)
+            for x in data
+        )
+    if name == "cloudflare":
+        result["listed"] = (
+            body.get("success") is True
+            and isinstance(body.get("result"), dict)
+            and body["result"].get("name") == CF_MODEL
+        )
+    print("MM162", name, json.dumps(result, separators=(",", ":")), flush=True)
+    return result
+
+
+def startup():
+    for name in ("openrouter", "cloudflare", "groq"):
+        probe(name)
+
+
+def prepare(api, pool, routes):
+    from .lesson_budget import RemoteLedger
+
+    if not isinstance(api.ledger, RemoteLedger):
+        return pool
+    api.smart = True
+    api.probes = {}
+    api.resources = {k: dict(v) for k, v in (api.resources or {}).items()}
+    output = []
+    for route in pool:
+        name = routes[route][0]
+        state = api.resources.get(name, {})
+        if not state.get("ready") or not state.get("enabled"):
+            continue
+        if name in ("groq", "cloudflare", "openrouter"):
+            info = probe(name)
+            api.probes[name] = info
+            if name == "openrouter" and "remaining" in info:
+                state["cap"] = min(state["cap"], state["used"] + info["remaining"])
+            if (
+                info["status"] != 200
+                or info.get("remaining") == 0
+                or (name != "openrouter" and not info.get("listed"))
+            ):
+                api.blocked.add(name)
+                continue
+        output.append(route)
+    return output
+
+
+def rate(data, headers):
+    err = data.get("error") if isinstance(data, dict) else None
+    if not isinstance(err, dict):
+        err = data if isinstance(data, dict) else {}
+    meta = err.get("metadata")
+    if not isinstance(meta, dict):
+        meta = {}
+    raw = meta.get("headers")
+    merged = {
+        str(k).lower(): v
+        for obj in (raw if isinstance(raw, dict) else {}, headers)
+        for k, v in obj.items()
+    }
+    source = meta.get("limit_source")
+    if source not in (
+        "openrouter_free_tier_per_minute",
+        "openrouter_free_tier_per_day",
+        "upstream_provider_shared_pool",
+        "openrouter_key_limit",
+        "openrouter_credits",
+    ):
+        msg = str(err.get("message", ""))[:300].lower()
+        if "free-models-per-day" in msg:
+            source = "openrouter_free_tier_per_day"
+        elif "free-models-per-min" in msg:
+            source = "openrouter_free_tier_per_minute"
+        elif "temporarily rate-limited upstream" in msg:
+            source = "upstream_provider_shared_pool"
+        elif meta.get("scope") == "model":
+            source = "model"
+        else:
+            source = "unknown"
+    now = time.time()
+    value = str(merged.get("x-ratelimit-reset", ""))
+    reset = int(value) if re.fullmatch("[0-9]{1,13}", value) else 0
+    if reset > 10**11:
+        reset /= 1000
+    delay = max(_delay(merged.get("retry-after"), now), reset - now)
+    return {
+        "limit_source": source,
+        "rate_limit": _number(merged.get("x-ratelimit-limit")),
+        "rate_left": _number(merged.get("x-ratelimit-remaining")),
+        "reset_seconds": min(604800, int(delay + 0.999)),
+    }
+
+
+def weight(events, role, model, provider):
+    # Evaluate delivery on a route, and usable output across related tasks.
+    from .step161 import quality
+
+    family = ("dialog1", "dialog2") if role in ("dialog1", "dialog2") else (role,)
+    rows = [
+        e
+        for e in events
+        if e.get("sent")
+        and e.get("model") == model
+        and e.get("role") in family
+        and e.get("provider", "zai" if model == "glm47flash" else "openrouter")
+        == provider
+    ][-10:]
+    recent = rows[-4:]
+    failures = sum(e.get("code") == "quota" for e in recent)
+    useful = [
+        e
+        for e in rows
+        if e.get("code") in ("valid", "pass") or e.get("preserved_rows", 0) > 0
+    ]
+    generated = [
+        e
+        for e in rows
+        if e.get("code") in ("valid", "pass", "length", "schema", "fields", "rejected")
+    ]
+    empty = [
+        e
+        for e in generated[-4:]
+        if e.get("code") == "length"
+        and not e.get("chars")
+        and e.get("reasoning_tokens")
+    ]
+    new = [e for e in generated[-4:] if e.get("chars")]
+    cutoff = int(time.time()) - 3600
+    if len(empty) >= 2 and not new and empty[-1].get("epoch", 0) > cutoff:
+        return None
+    value = quality([e for e in events if e in rows or "language" in e], role, model)
+    partial = sum(
+        1
+        for e in generated
+        if e.get("code") == "fields" and e.get("preserved_rows", 0) > 0
+    )
+    value += 30 * ((1 + len(useful)) / (2 + len(generated)) - 0.5) + 3 * partial
+    value -= min(34, 12 * failures) + min(55, 28 * len(empty))
+    if generated and not useful and len(generated) >= 2:
+        value -= 10
+    return round(max(0, min(100, value)), 2)
+
+
+def account(event, api, name):
+    event.update(provider=name, epoch=int(time.time()))
+    if name == "openrouter":
+        info = api.probes.get(name, {})
+        for k in ("remaining", "limit", "used"):
+            if k in info:
+                event["preflight_" + k] = info[k]
+    status = event.get("http_status")
+    event["accounting"] = (
+        "local"
+        if not event["sent"]
+        else "rejected"
+        if status in (400, 401, 402, 403, 404, 429)
+        else "response"
+        if status == 200
+        else "uncertain"
+    )

@@ -6,10 +6,18 @@ import os
 import re
 import time
 
+from . import free_routes as free
 from .quota import Denied
 
 # (provider, secret, host, path, model). Never accept URLs or keys from agents.
 ROUTES = {
+    free.CF: (
+        "cloudflare",
+        "CLOUDFLARE_API_TOKEN",
+        "api.cloudflare.com",
+        "/client/v4/accounts/{account}/ai/v1/chat/completions",
+        free.CF_MODEL,
+    ),
     "openai/gpt-oss-20b": (
         "groq",
         "GROQ_API_KEY",
@@ -112,7 +120,10 @@ def post(host, path, token, body):
                     {
                         "category": rejection(detail),
                         **(
-                            {"scope": scope429(detail)}
+                            {
+                                "scope": scope429(detail),
+                                "signals": free.rate(detail, response.headers),
+                            }
                             if response.status == 429
                             else {}
                         ),
@@ -167,6 +178,7 @@ class Budget:
                 "glm-4.7-flash",
                 "openai/gpt-oss-20b",
                 "cf/gpt-oss-120b",
+                free.CF,
             ):
                 raise Denied("not_free")
             if name in ("groq", "cloudflare") and not isinstance(
@@ -189,6 +201,12 @@ class Budget:
             "messages": [{"role": "user", "content": prompt}],
             "max_tokens": limit,
         }
+        if route == free.CF:
+            if not getattr(self, "smart", False) or not self.probes.get(
+                "cloudflare", {}
+            ).get("listed"):
+                raise Denied("not_free")
+            body["chat_template_kwargs"] = {"enable_thinking": False}
         if name == "groq":
             body["reasoning_effort"] = "low"
         if name == "zai":
@@ -269,6 +287,16 @@ class Budget:
 
                 self.measurements = metrics(data)
                 self.http_status = status or None
+                if status == 429:
+                    signals = free.rate(data, headers[0] if headers else {})
+                    if (
+                        name == "openrouter"
+                        and self.transport is post
+                        and isinstance(data, dict)
+                        and isinstance(data.get("signals"), dict)
+                    ):
+                        signals = data["signals"]
+                    self.measurements.update(signals)
                 self.usage = (data.get("usage") or {}) if isinstance(data, dict) else {}
                 if job:
                     usage = data.get("usage") if isinstance(data, dict) else None
@@ -309,11 +337,21 @@ class Budget:
                 from .lesson_budget import throttle
 
                 direct = getattr(self, "direct_free", None)
+                if status == 429:
+                    observed = {
+                        **dict(observed),
+                        "retry-after": str(self.measurements["reset_seconds"]),
+                    }
                 scoped = bool(
                     direct
                     and status == 429
                     and isinstance(data, dict)
-                    and (data.get("scope") == "model" or scope429(data) == "model")
+                    and (
+                        data.get("scope") == "model"
+                        or scope429(data) == "model"
+                        or self.measurements.get("limit_source")
+                        in ("upstream_provider_shared_pool", "model")
+                    )
                 )
                 self.scope = (
                     ("model" if scoped else "provider") if status == 429 else None
