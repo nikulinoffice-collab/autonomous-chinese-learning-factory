@@ -122,3 +122,11 @@ test('Step 16 shows gate, clips expired timestamps and protects token report',()
  assert.match(view(s,'tokens').text,/рассуждение 70/);
  assert.doesNotMatch(view(s,'tokens').text,/SECRET/);
 });
+test('16.1 separates release, full budget, check, rows and HTTP',()=>{
+ const gate={policy:161,reason:'reserve_review',minimum:2,remaining:1,required:3,first_release:'2099-01-01T10:23:15Z',full_at:'2099-01-01T11:00:00Z',tick:'2099-01-01T10:25:00Z',
+ rows:{dialog2:['LOCAL_VALID','NEEDS_REPAIR','EMPTY','LOCAL_VALID']},task_stats:[{task:'dialog2',model:'m',accepted:1,sent:2,limited:1,truncated:0,tokens:111,unknown:1}]};
+ const s={...state,stage:'script/wait_capacity',production:{gate,recent:[{role:'dialog2',model:'m',http_status:429,code:'quota',preserved_rows:2}]}};
+ const p=view(s,'production').text;
+ for(const t of ['13:23:15','14:00:00','13:25:00','🟡 🔧 ▫️ 🟡','HTTP 429','сохранено 2/4'])assert.ok(p.includes(t),t);
+ assert.match(view(s,'models').text,/принято 1\/2/);
+});

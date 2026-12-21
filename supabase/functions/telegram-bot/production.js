@@ -10,7 +10,7 @@ Object.assign(reasons,{
     '400_token_budget':'HTTP 400 · ограничение токенов провайдера',
     '400_policy':'HTTP 400 · ограничение политики провайдера',
     '400_bad_request':'HTTP 400 · причина не распознана',
-    quota:'Лимит запросов',http_401:'Ошибка авторизации',http_402:'Требуется баланс',
+    local_quota:'Локальный запрет до отправки',quota:'Лимит запросов',http_401:'Ошибка авторизации',http_402:'Требуется баланс',
     http_403:'Доступ запрещён',http_502:'Ошибка шлюза',http_503:'Сервис недоступен',
     transport_or_schema:'Ошибка соединения или структуры ответа',incomplete:'Ответ не завершён',length:'Ответ оборвался по длине',
 });
@@ -30,6 +30,14 @@ export function gateLabel(s){
     const msg=[labels[g.reason]||'Проверка допуска'];
     if(g.last_wait && !s.busy && !s.paused)msg.push('Последняя причина · '+(why[g.last_wait]||g.last_wait));
     if(time>Date.now())msg.push('Проверка не ранее '+new Date(time).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+' МСК');
+    if(g.policy===161 && !s.busy && !s.paused && ['reserve_review','interval','backoff','ready'].includes(g.reason)){
+        msg.push('Внутренние запросы · '+g.remaining+' доступно, '+g.minimum+' для старта, '+g.required+' до завершения без повторов');
+        for(const [key,label] of [['first_release','Ближайшее освобождение'],['full_at','Бюджет всех этапов'],['tick','Проверка по расписанию']]){
+            const ts=Date.parse(g[key]);
+            if(ts>Date.now())msg.push(label+' · '+new Date(ts).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'})+' МСК');
+        }
+        if(g.reason==='ready')msg.push('Допуск не гарантирует ответ провайдера.');
+    }
     return msg.join('\n');
 }
 export function productionReport(s,key){
@@ -39,12 +47,18 @@ export function productionReport(s,key){
         const partial=sections.includes('partial_'+k) || (k==='dialogs' && sections.some(x=>/^dialog[12]$/.test(x)));
         return (done?'✅ ':partial?'◐ ':'⏳ ')+names[k];
     });
+    for(const [key,rows] of Object.entries(p.gate?.rows||{})){
+        if(!Array.isArray(rows)||!['dialog1','dialog2'].includes(key)) continue;
+        const icons={EMPTY:'▫️',LOCAL_VALID:'🟡',NEEDS_REPAIR:'🔧',CONTEXT_VALID:'🟢',APPROVED:'✅'};
+        details.push(names[key]+' · '+rows.map(v=>icons[v]||'▫️').join(' '));
+    }
+    if(p.gate?.rows)details.push('🟡 Локальная проверка · 🔧 Правка · 🟢 Сцена проверена · ✅ Рецензия');
     const budget=Object.entries(s.resources||{}).map(([k,r])=>k+' · '+(!r.enabled?'отключён':Math.max(0,r.cap-r.used)+' из '+r.cap+' осталось'+(!r.ready?' · ожидание':'')));
     const ledger=events.map(e=>{
         const current=e.output_limit, next=e.next_limit;
         const limit=Number.isInteger(current)?'лимит '+current+
             (Number.isInteger(next)&&next>current?' → '+next:'')+' токенов':'';
-        return [names[e.role],e.model,reasons[e.code]||e.code,limit,e.issues?.join(', ')].filter(Boolean).join(' · ');
+        return [names[e.role],e.model,reasons[e.code]||e.code,limit,e.sent===false?'без отправки':'',e.http_status?'HTTP '+e.http_status:'',e.scope==='model'?'модель':e.scope==='provider'?'провайдер':'',e.latency_ms?e.latency_ms+' мс':'',Number.isInteger(e.preserved_rows)?'сохранено '+e.preserved_rows+'/4':'',e.error_codes?.join(', '),e.issues?.join(', ')].filter(Boolean).join(' · ');
     });
     const resume=gateLabel(s);
     let lines;
@@ -52,7 +66,7 @@ export function productionReport(s,key){
         case 'tokens':lines=[...Object.entries(p.gate?.cost||{}).map(([k,c])=>names[k]+' · '+c.tokens+' токенов, вызовов '+c.calls+', без данных '+c.unknown),...events.map(e=>[names[e.role],e.model,e.code,'вход '+(e.prompt_tokens??'—'),'выход '+(e.completion_tokens??'—'),'рассуждение '+(e.reasoning_tokens??'—'),'символов '+(e.chars??'—'),'строк '+(e.items??'—'),'лимит '+(e.output_limit??'—'),e.finish_reason,e.native_finish_reason].filter(Boolean).join(' · '))];break;
         case 'budget':lines=[...budget,'Aura · '+s.aura_reserved_today+'/3400 символов UTC','Внутренние лимиты за скользящие 24 часа.'];break;
         case 'buffer':lines=['В очереди · '+(p.buffer??0),'Из них запланировано · '+(p.scheduled??0),'Опубликовано · '+(p.published??0),p.gate?.cap?'Предел · '+p.gate.cap:'Приватный архив ограничен объёмом', gateLabel(s),p.active?'Автопубликация включена':'Автопубликация выключена',(p.buffer??0)<2?'⚠️ Резерв ниже минимума':'Резерв достаточен'];break;
-        case 'models':lines=(p.scores||[]).map(x=>names[x.role]+' · '+x.model+' · '+x.rating+'/100 · попыток '+x.calls);break;
+        case 'models':lines=p.gate?.task_stats?.length ? ['До 100 отправленных запросов · локальные результаты',...p.gate.task_stats.map(x=>(names[x.task]||x.task)+' · '+x.model+' · принято '+x.accepted+'/'+x.sent+' · лимит '+x.limited+' · обрыв '+x.truncated+' · токены '+(x.tokens??'—')+' · без данных '+x.unknown)] : (p.scores||[]).map(x=>names[x.role]+' · '+x.model+' · '+x.rating+'/100 · попыток '+x.calls);break;
         case 'repairs':lines=ledger;break;
         case 'recovery':lines=[resume,ledger[0], 'Разделов с замечаниями · '+(p.issues||0)];break;
         default:lines=['Урок № '+(s.verified+1),waiting?resume:stateLabel(s.stage),p.step?'Рабочий экземпляр сохранён':'Ожидание первого этапа', ...details,'Сценарий утверждён · '+(s.script_saved?'да':'нет'),'Попыток по разделам · '+(p.attempt||0), ledger[0], waiting?'':resume];

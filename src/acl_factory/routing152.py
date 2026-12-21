@@ -119,6 +119,11 @@ def choose(api, pool, role, authors, events, avoid):
                 continue
             # Prefer independent providers for review, keep the router as fallback.
             rank = score(events, role, name)
+            if getattr(api, "v161", False):
+                from .step161 import quality
+
+                rank = quality(events, role, name)
+                rank -= 12 * api.profile.get("routes", {}).get(key, {}).get("zeros", 0)
             if getattr(api, "split", False):
                 # Short structured tasks favour routes without reasoning. Never
                 # send a rejected optional parameter again on the same model.
@@ -129,7 +134,10 @@ def choose(api, pool, role, authors, events, avoid):
                 recent = [
                     e
                     for e in events
-                    if e["role"] == role and e["model"] == name and "code" in e
+                    if e["role"] == role
+                    and e["model"] == name
+                    and "code" in e
+                    and e.get("sent", True)
                 ][-5:]
                 rank -= 12 * sum(
                     e["code"] in ("length", "schema", "fields", "400_output")
@@ -151,7 +159,10 @@ def choose(api, pool, role, authors, events, avoid):
         # A new model must not repeat a known bad toggle on this task.
         api.skip_reasoning_toggle = any(
             e.get("code") == "400_reasoning"
-            and (e["role"] == role or e["model"] == identity(key))
+            and (
+                (e["role"] == role and not getattr(api, "v161", False))
+                or e["model"] == identity(key)
+            )
             for e in events
         )
     return route, key
@@ -170,6 +181,10 @@ OUTPUT_STEPS = {
 
 def output_limit(role, profile, text):
     steps = OUTPUT_STEPS[role]
+    if role in ("dialog1", "dialog2"):
+        steps = {1: (400, 600, 800), 2: (600, 800, 1000)}.get(
+            profile.get("repair_count"), steps
+        )
     level = min(len(steps) - 1, max(0, profile.get("level", 0)))
     available = 4000 - 256 - len(text.encode())
     if available < 1:
@@ -211,13 +226,17 @@ def invoke(api, route, key, text, role):
             and api.models.get(route)
         ):
             api.failed_identity = identity(api.models[route])
-        if str(exc) in (
-            "quota",
-            "disabled",
-            "cooldown",
-            "http_401",
-            "http_402",
-            "http_403",
+        if (
+            str(exc)
+            in (
+                "quota",
+                "disabled",
+                "cooldown",
+                "http_401",
+                "http_402",
+                "http_403",
+            )
+            and getattr(api, "scope", None) != "model"
         ):
             api.blocked.add(ROUTES[route][0])
         raise

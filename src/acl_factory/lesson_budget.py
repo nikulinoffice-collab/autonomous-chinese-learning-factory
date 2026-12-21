@@ -78,3 +78,18 @@ def lesson_ledger():
     ):
         return RemoteLedger()
     return Ledger("/tmp/mandarin-v2-quota.sqlite")
+
+
+def throttle(state, key, status, headers):
+    import random
+
+    if status == 200:
+        state.pop(key, None)
+    if status != 429:
+        return 0
+    count = state[key] = min(state.get(key, 0) + 1, 5)
+    delay = (300, 900, 2700, 7200, 21600)[count - 1]
+    retry = _delay(
+        {k.lower(): v for k, v in headers.items()}.get("retry-after"), time.time()
+    )
+    return max(int(retry + 0.999), min(21600, delay + random.randint(0, 30)))

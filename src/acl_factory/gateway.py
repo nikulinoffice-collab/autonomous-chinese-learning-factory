@@ -77,6 +77,14 @@ def rejection(data):
     return "bad_request"
 
 
+def scope429(data):
+    error = data.get("error") if isinstance(data, dict) else None
+    meta = error.get("metadata") if isinstance(error, dict) else None
+    if isinstance(meta, dict) and meta.get("scope") == "model":
+        return "model"
+    return "provider"
+
+
 def post(host, path, token, body):
     connection = http.client.HTTPSConnection(
         host, timeout=85 if host == "api.z.ai" else 40
@@ -101,7 +109,14 @@ def post(host, path, token, body):
                     detail = {}
                 return (
                     response.status,
-                    {"category": rejection(detail)},
+                    {
+                        "category": rejection(detail),
+                        **(
+                            {"scope": scope429(detail)}
+                            if response.status == 429
+                            else {}
+                        ),
+                    },
                     response.headers,
                 )
             if host == "api.z.ai":
@@ -253,6 +268,7 @@ class Budget:
                 from .step16 import metrics
 
                 self.measurements = metrics(data)
+                self.http_status = status or None
                 self.usage = (data.get("usage") or {}) if isinstance(data, dict) else {}
                 if job:
                     usage = data.get("usage") if isinstance(data, dict) else None
@@ -288,8 +304,32 @@ class Budget:
                             },
                         },
                     )
+            observed = headers[0] if headers else {}
+            if getattr(self, "v161", False):
+                from .lesson_budget import throttle
+
+                direct = getattr(self, "direct_free", None)
+                scoped = bool(
+                    direct
+                    and status == 429
+                    and isinstance(data, dict)
+                    and (data.get("scope") == "model" or scope429(data) == "model")
+                )
+                self.scope = (
+                    ("model" if scoped else "provider") if status == 429 else None
+                )
+                self.wait_seconds = throttle(
+                    self.rate_state, direct if scoped else name, status, observed
+                )
+                if direct and status == 200:
+                    self.rate_state.pop(direct, None)
+                if status == 429 and not scoped:
+                    observed = {**dict(observed), "retry-after": str(self.wait_seconds)}
+                if scoped and self.ledger is not None:
+                    # DB enforces a brief provider-wide cooling period as well.
+                    self.blocked.add(name)
             if self.ledger is not None:
-                self.ledger.observe(name, status, headers[0] if headers else {})
+                self.ledger.observe(name, status, observed)
             print(
                 "API",
                 name,
@@ -346,6 +386,12 @@ class Budget:
                         and used >= limit
                     )
                 )
+                if (
+                    self.truncated
+                    and getattr(self, "v161", False)
+                    and isinstance(choice.get("message"), dict)
+                ):
+                    self.fragment = choice["message"].get("content")
                 raise Denied("incomplete")
             if not isinstance(choices[0].get("message"), dict):
                 raise Denied("transport_or_schema")
