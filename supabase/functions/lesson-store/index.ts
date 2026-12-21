@@ -40,6 +40,15 @@ Deno.serve(async (req: Request) => {
     return new Response(r.ok ? r.body : null,{status:r.ok ? 200 : 409,
       headers:{"content-type":"application/json","cache-control":"no-store"}});
   }
+  // Legacy physical paths are read-only after the edition switch.
+  const edition = await fetch(Deno.env.get("SUPABASE_URL") + "/rest/v1/rpc/mm18_edition", {
+    method:"POST", headers:new Headers({...Object.fromEntries(headers),"content-type":"application/json"}),
+    redirect:"error", body:"{}"
+  });
+  const active = edition.ok ? await edition.json() : null;
+  if (active !== "pilot" && active !== "step18") return new Response(null,{status:503});
+  const prefix = active === "step18" ? "step18/" : "";
+  const storagePath = list ? path : path.replace(bucket + "/", bucket + "/" + prefix);
   let offset = 0;
   if (list) {
     const page = await req.json().catch(() => null);
@@ -57,9 +66,9 @@ Deno.serve(async (req: Request) => {
     const check = await rpc({op:"authorize",token,sha,number:Number(path.slice(bucket.length+1,-4))});
     if (!check.ok || (await check.json()).ok !== true) return new Response(null,{status:409});
   }
-  const response = await fetch(Deno.env.get("SUPABASE_URL") + "/storage/v1/object/" + path, {
+  const response = await fetch(Deno.env.get("SUPABASE_URL") + "/storage/v1/object/" + storagePath, {
     method:req.method, headers, redirect:"error",
-    body:list ? JSON.stringify({prefix:"",limit:100,offset,sortBy:{column:"name",order:"asc"}}) : write ? bytes : undefined
+    body:list ? JSON.stringify({prefix,limit:100,offset,sortBy:{column:"name",order:"asc"}}) : write ? bytes : undefined
   });
   return new Response(response.ok ? response.body : null, {status:response.status,
     headers:{"content-type":get ? "application/zip" : "application/json","cache-control":"no-store"}});

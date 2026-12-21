@@ -11,7 +11,10 @@ globalThis.Deno = {serve: f => handler=f, env:{get:k=>({
 })[k]}};
 const calls = [];
 globalThis.fetch = async (url, opts) => {
+  if(url.endsWith("/mm18_edition"))return Response.json("step18");
   calls.push(url);
+  if(url.includes("/list/"))assert.equal(JSON.parse(opts.body).prefix,"step18/");
+  else assert.ok(url.endsWith("/step18/01.zip"));
   assert.equal(opts.headers.get("apikey"),"stub");
   assert.equal(opts.headers.get("x-upsert"),"false");
   assert.equal(opts.headers.has("authorization"),false);
@@ -37,10 +40,12 @@ await check("POST","mandarin-private/031.zip",404);
 await check("POST","mandarin-private/00.zip",404);
 let authorized;
 globalThis.fetch = async (url, opts) => {
+  if(url.endsWith("/mm18_edition"))return Response.json("step18");
   if(url.endsWith("/mm12")){
     authorized=JSON.parse(opts.body).p.number;
     return Response.json({ok:true});
   }
+  assert.ok(url.endsWith("/step18/"+authorized+".zip"));
   return new Response("ok");
 };
 for (const n of [31,100,1000]) {

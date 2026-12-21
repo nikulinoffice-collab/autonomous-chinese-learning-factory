@@ -1,6 +1,6 @@
 import { tg, headers, url } from './base.js';
 export async function archive(entry, n) {
-    const res = await fetch(url + '/storage/v1/object/authenticated/mandarin-private/' + String(n).padStart(2, '0') + '.zip', { headers, signal: AbortSignal.timeout(35000) });
+    const res = await fetch(url + '/storage/v1/object/authenticated/mandarin-private/' + (entry.edition==='step18'?'step18/':'') + String(n).padStart(2, '0') + '.zip', { headers, signal: AbortSignal.timeout(35000) });
     if (!res.ok)
         throw Error('Storage ' + res.status);
     const raw = new Uint8Array(await res.arrayBuffer());
