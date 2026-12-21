@@ -41,6 +41,13 @@ export function gateLabel(s){
     }
     return msg.join('\n');
 }
+export function routerBudget(r){
+    const reset=new Date(r.reset_at).toLocaleString('ru-RU',{timeZone:'Europe/Moscow',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+    return ['OpenRouter · '+r.used+'/'+r.cap+' учтено, остаток '+r.available+(r.ready?'':' · ожидание'),
+        'Сброс в '+reset+' МСК (00:00 UTC)',
+        'Попытки с начала суток UTC · '+r.attempts+'/'+r.attempt_cap,
+        r.external_limit?'Последняя сверка · у провайдера осталось '+(r.external_limit-r.external_used)+'/'+r.external_limit+' · запас 5':'Остаток уточняется перед генерацией'].join('\n');
+}
 export function productionReport(s,key){
     const p=s.production||{}, events=p.recent||[], sections=p.sections||[], waiting=s.stage.includes('wait_capacity');
     const details=Object.keys(names).map(k=>{
@@ -67,9 +74,9 @@ export function productionReport(s,key){
         'элементов '+x.gained,x.gained&&!x.gaps?Math.round(x.measured_tokens/x.gained)+' ток./элемент':'',
         x.gaps?'без данных о токенах '+x.gaps:''
     ].filter(Boolean).join(' · '));
-    const budget=Object.entries(s.resources||{}).map(([k,r])=>k+' · '+(!r.enabled?'отключён':Math.max(0,r.cap-r.used)+' из '+r.cap+' осталось'+(!r.ready?' · ожидание':'')));
+    const budget=Object.entries(s.resources||{}).map(([k,r])=>k==='openrouter'&&r.enabled&&r.reset_at?routerBudget(r):k+' · '+(!r.enabled?'отключён':Math.max(0,r.cap-r.used)+' из '+r.cap+' осталось'+(!r.ready?' · ожидание':'')));
     const probe=events.find(e=>Number.isInteger(e.preflight_remaining));
-    if(probe)budget.push('OpenRouter перед последним измеренным запросом · '+probe.preflight_remaining+'/'+probe.preflight_limit+' у провайдера');
+    if(probe&&!s.resources?.openrouter?.reset_at)budget.push('OpenRouter перед последним измеренным запросом · '+probe.preflight_remaining+'/'+probe.preflight_limit+' у провайдера');
     const rateLabels={openrouter_free_tier_per_minute:'минутный лимит OpenRouter',openrouter_free_tier_per_day:'суточный лимит OpenRouter',upstream_provider_shared_pool:'общий пул поставщика',model:'лимит модели',unknown:'источник не указан'};
     const ledger=events.map(e=>{
         const current=e.output_limit, next=e.next_limit;
@@ -83,7 +90,7 @@ export function productionReport(s,key){
     let lines;
     switch(key){
         case 'tokens':lines=[...efficiency,...Object.entries(p.gate?.cost||{}).map(([k,c])=>names[k]+' · '+c.tokens+' токенов, вызовов '+c.calls+', без данных '+c.unknown),...events.map(e=>[names[e.role],e.model,e.code,'вход '+(e.prompt_tokens??'—'),'выход '+(e.completion_tokens??'—'),'рассуждение '+(e.reasoning_tokens??'—'),'символов '+(e.chars??'—'),'строк '+(e.items??'—'),'лимит '+(e.output_limit??'—'),e.finish_reason,e.native_finish_reason].filter(Boolean).join(' · '))];break;
-        case 'budget':lines=[...budget,'Aura · '+s.aura_reserved_today+'/3400 символов UTC','Внутренние лимиты за скользящие 24 часа.'];break;
+        case 'budget':lines=[...budget,'Aura · '+s.aura_reserved_today+'/3400 символов UTC','Groq, Z.AI и Cloudflare Text · скользящие 24 часа.'];break;
         case 'buffer':lines=['В очереди · '+(p.buffer??0),'Из них запланировано · '+(p.scheduled??0),'Опубликовано · '+(p.published??0),p.gate?.cap?'Предел · '+p.gate.cap:'Приватный архив ограничен объёмом', gateLabel(s),p.active?'Автопубликация включена':'Автопубликация выключена',(p.buffer??0)<2?'⚠️ Резерв ниже минимума':'Резерв достаточен'];break;
         case 'models':lines=p.gate?.task_stats?.length ? ['До 100 отправленных запросов · локальные результаты',...p.gate.task_stats.map(x=>(names[x.task]||x.task)+' · '+[x.provider,x.model,x.rating!=null?'рейтинг '+x.rating:''].filter(Boolean).join(' · ')+' · принято '+x.accepted+'/'+x.sent+' · лимит '+x.limited+' · обрыв '+x.truncated+' · токены '+(x.tokens??'—')+' · без данных '+x.unknown)] : (p.scores||[]).map(x=>names[x.role]+' · '+x.model+' · '+x.rating+'/100 · попыток '+x.calls);break;
         case 'efficiency':lines=efficiency.length?['STEP 16.3 · до 100 последних отправок',...efficiency]:['Пока нет измерений STEP 16.3'];break;

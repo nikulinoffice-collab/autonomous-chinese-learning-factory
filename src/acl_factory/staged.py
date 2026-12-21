@@ -505,6 +505,8 @@ def produce(n, api, review, pool):
 
     def save(stage, event=None):
         s["stage"] = stage
+        if getattr(api, "sync_router", False):
+            s["preflight"] = api.probes
         s["checkpoints"] = ["CP01"]
         if "words" in s["body"] and "words" not in s["fix"]:
             s["checkpoints"].append("CP02")
@@ -1069,6 +1071,17 @@ def produce(n, api, review, pool):
                     if role == "review":
                         event["new_units"] = int(ok)
                     free_routes.account(event, api, routes.ROUTES[route][0])
+                    if (
+                        getattr(api, "sync_router", False)
+                        and route == routes.OR
+                        and event["sent"]
+                    ):
+                        measured = free_routes.probe("openrouter")
+                        if "remaining" in measured:
+                            api.probes["openrouter"] = measured
+                            event["postflight_remaining"] = measured["remaining"]
+                            if not free_routes.headroom(measured):
+                                api.blocked.add("openrouter")
                     s["preflight"] = api.probes
                 if role == "dialogs":
                     local_avoid = s.setdefault("avoid161", {})

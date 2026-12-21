@@ -49,16 +49,26 @@ def probe(name):
     token = os.getenv(var, "").strip()
     if not token:
         return {"status": 0}
+    started = time.time_ns() // 1000000
     status, body = get_metadata(host, path, token)
     result = {"status": status}
     data = body.get("data")
     if name == "openrouter" and isinstance(data, dict):
         count = data.get("free_model_daily_requests")
-        if isinstance(count, dict) and all(
-            type(count.get(k)) == int and 0 <= count[k] <= 10**8
-            for k in ("limit", "used", "remaining")
+        if (
+            isinstance(count, dict)
+            and all(
+                type(count.get(k)) == int and 0 <= count[k] <= 10**8
+                for k in ("limit", "used", "remaining")
+            )
+            and (
+                count["used"] + count["remaining"] == count["limit"]
+                and 0 < count["limit"] <= 10**8
+                and started // 86400000 == time.time_ns() // 86400000000000
+            )
         ):
             result.update({k: count[k] for k in ("limit", "used", "remaining")})
+            result["sample_ms"] = started
         if type(data.get("is_free_tier")) == bool:
             result["free_tier"] = data["is_free_tier"]
     if name == "groq" and isinstance(data, list):
@@ -84,6 +94,35 @@ def startup():
         probe(name)
 
 
+def headroom(info):
+    if info.get("status") != 200 or not all(
+        type(info.get(k)) == int and info[k] >= 0
+        for k in ("limit", "used", "remaining")
+    ):
+        return 0
+    if info["limit"] != info["used"] + info["remaining"]:
+        return 0
+    return max(0, min(45 - info["used"], info["remaining"] - 5))
+
+
+def check_router(api):
+    """Refresh before every subsequent dispatch and whenever a probe is stale."""
+    from .quota import Denied
+
+    info = api.probes.get("openrouter", {})
+    now = time.time_ns() // 1000000
+    observed = info.get("sample_ms", 0)
+    if (
+        api.calls.get("openrouter")
+        or now // 86400000 != observed // 86400000
+        or not 0 <= now - observed < 15000
+    ):
+        info = api.probes["openrouter"] = probe("openrouter")
+    if not headroom(info):
+        api.blocked.add("openrouter")
+        raise Denied("quota")
+
+
 def prepare(api, pool, routes):
     from .lesson_budget import RemoteLedger
 
@@ -96,18 +135,19 @@ def prepare(api, pool, routes):
     for route in pool:
         name = routes[route][0]
         state = api.resources.get(name, {})
+        if name == "openrouter" and state.get("enabled"):
+            info = api.probes[name] = probe(name)
+            api.sync_router = True
+            available = min(headroom(info), state.get("available", 45))
+            if not available:
+                api.blocked.add(name)
+                continue
+            state["cap"] = min(state["cap"], state["used"] + available)
         if not state.get("ready") or not state.get("enabled"):
             continue
-        if name in ("groq", "cloudflare", "openrouter"):
-            info = probe(name)
-            api.probes[name] = info
-            if name == "openrouter" and "remaining" in info:
-                state["cap"] = min(state["cap"], state["used"] + info["remaining"])
-            if (
-                info["status"] != 200
-                or info.get("remaining") == 0
-                or (name != "openrouter" and not info.get("listed"))
-            ):
+        if name in ("groq", "cloudflare"):
+            info = api.probes[name] = probe(name)
+            if info["status"] != 200 or not info.get("listed"):
                 api.blocked.add(name)
                 continue
         output.append(route)
@@ -128,6 +168,8 @@ def rate(data, headers):
         for k, v in obj.items()
     }
     source = meta.get("limit_source")
+    if source == "openrouter_free_tier_daily":
+        source = "openrouter_free_tier_per_day"
     if source not in (
         "openrouter_free_tier_per_minute",
         "openrouter_free_tier_per_day",

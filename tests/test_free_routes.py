@@ -111,7 +111,17 @@ def test_rejection_not_quality():
 
 def test_independent_route(monkeypatch):
     api = gateway.Budget(ledger=lesson_budget.RemoteLedger())
-    monkeypatch.setattr(f, "probe", lambda *_: {"status": 200, "listed": True})
+    monkeypatch.setattr(
+        f,
+        "probe",
+        lambda *_: {
+            "status": 200,
+            "listed": True,
+            "used": 0,
+            "limit": 50,
+            "remaining": 50,
+        },
+    )
     api.resources = {
         p: {"enabled": True, "ready": True, "cap": 4, "used": 0}
         for p in ("cloudflare", "openrouter")

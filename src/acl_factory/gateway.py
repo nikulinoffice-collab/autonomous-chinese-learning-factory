@@ -260,6 +260,8 @@ class Budget:
                 structured = True
                 body["response_format"] = spec
         self.failure = None
+        if name == "openrouter" and getattr(self, "sync_router", False):
+            free.check_router(self)
         if self.ledger is not None:
             self.ledger.reserve(name, reserve)
         self.calls[name] = self.calls.get(name, 0) + 1
@@ -403,6 +405,16 @@ class Budget:
                 self.wait_seconds = throttle(
                     self.rate_state, direct if scoped else name, status, observed
                 )
+                if (
+                    status == 429
+                    and name == "openrouter"
+                    and self.measurements.get("limit_source")
+                    == "openrouter_free_tier_per_day"
+                ):
+                    self.wait_seconds = max(
+                        self.measurements.get("reset_seconds", 0),
+                        86400 - int(time.time()) % 86400,
+                    )
                 if direct and status == 200:
                     self.rate_state.pop(direct, None)
                 if status == 429 and not scoped:

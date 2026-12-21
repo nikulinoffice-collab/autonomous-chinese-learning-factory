@@ -1,8 +1,8 @@
 """Local policy limits, not provider billing guarantees. Use unbilled accounts only."""
-from contextlib import closing, contextmanager
-from email.utils import parsedate_to_datetime
 import sqlite3
 import time
+from contextlib import closing, contextmanager
+from email.utils import parsedate_to_datetime
 
 
 class Denied(Exception):
@@ -13,6 +13,7 @@ class Denied(Exception):
 # UTF-8 bytes + answer tokens + margin for text, and work units for tools.
 # Never use the text estimate as a measure of Cloudflare neurons or dollars.
 CAPS = {name: (7, 28_000) for name in ("zai", "cloudflare", "openrouter")}
+CAPS["openrouter"] = (45, 180_000)
 CAPS["groq"] = (14, 56_000)
 CAPS.update({name: (7, 7) for name in ("exa", "firecrawl", "ocr", "horde", "mistral-list")})
 
@@ -65,10 +66,11 @@ class Ledger:
         with self._db() as db:
             now = self.clock()
             db.execute("DELETE FROM quota_calls WHERE ts<=?", (now - 86400,))
+            day = now - now % 86400 if name == "openrouter" else now - 86400
             n, used, minute = db.execute(
-                """SELECT count(*), coalesce(sum(units),0),
+                """SELECT count(*) filter(where ts>=?), coalesce(sum(units) filter(where ts>=?),0),
                    coalesce(sum(CASE WHEN ts>? THEN units ELSE 0 END),0)
-                   FROM quota_calls WHERE name=?""", (now - 60, name)).fetchone()
+                   FROM quota_calls WHERE name=?""", (day, day, now - 60, name)).fetchone()
             if n >= daily_calls or used + units > daily_units or minute + units > 8000:
                 raise Denied("quota")
             hint = db.execute("SELECT until,observed,requests,tokens FROM quota_hints WHERE name=?",
@@ -109,8 +111,8 @@ class Ledger:
         now = self.clock()
         with self._db() as db:
             used = {name: (n, units) for name, n, units in db.execute(
-                "SELECT name,count(*),sum(units) FROM quota_calls WHERE ts>? GROUP BY name",
-                (now - 86400,))}
+                "SELECT name,count(*),sum(units) FROM quota_calls WHERE ts>? AND (name!='openrouter' OR ts>=?) GROUP BY name",
+                (now - 86400, now - now % 86400))}
             cooldown = dict(db.execute("SELECT name,until FROM quota_hints WHERE until>?", (now,)))
         return {name: {"calls": used.get(name, (0, 0))[0], "limit": count,
                        "units": used.get(name, (0, 0))[1], "unit_limit": cap,

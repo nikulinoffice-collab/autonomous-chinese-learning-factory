@@ -143,3 +143,12 @@ test('STEP 16.3 reports only measured performance and retained units',()=>{
  s.production.gate.task_stats[0].gaps=1;
  assert.doesNotMatch(view(s,'efficiency').text,/150 ток/);
 });
+test('OpenRouter resets at UTC midnight in both views, independent of rolling attempts',()=>{
+ const s={...state,resources:{openrouter:{enabled:true,ready:true,used:7,cap:45,attempts:18,attempt_cap:60,available:38,reset_at:'2026-12-22T00:00:00Z'}},quota:[{name:'openrouter',calls:40,enabled:true}]};
+ for(const cmd of ['limits','budget']){
+  const text=view(s,cmd).text;
+  assert.match(text,/03:00 МСК/);
+  assert.match(text,/7\/45 учтено, остаток 38/);
+  assert.doesNotMatch(text,/40\/45/);
+ }
+});

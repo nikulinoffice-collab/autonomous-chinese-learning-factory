@@ -1,4 +1,4 @@
-import {factoryMenus,productionReport,stateLabel,gateLabel} from './production.js';
+import {factoryMenus,routerBudget,productionReport,stateLabel,gateLabel} from './production.js';
 import {panels,courseReport} from './course.js';
 export const commands = { ...factoryMenus,...panels, youtube:'YouTube', queue:'Очередь', published:'Опубликовано', storage:'Хранилище', analytics:'Аналитика', monetization:'Монетизация', pause_publish:'Остановить очередь YouTube', resume_publish:'Возобновить очередь YouTube', health:'Диагностика', providers:'Провайдеры', restore:'Архив по номеру', start: 'Главное меню', status: 'Состояние', videos: 'Видеотека', latest: 'Последний урок', scripts: 'Сценарии', agents: 'Модели и решения', limits: 'Лимиты', stats: 'Прогресс курса', errors: 'Сбои', pause: 'Приостановить', resume: 'Возобновить', retry: 'Повторить после сбоя', schedule: 'Расписание', settings: 'Настройки', notifications: 'Уведомления', report: 'Отчёт за неделю', help: 'Справка' };
 const btn = (text, callback_data) => ({ text, callback_data });
@@ -104,7 +104,7 @@ export function view(s, cmd) {
             text = week(s) + '\n\n' + acceptance(s);
             break;
         case 'limits':
-            text = ['💳 Лимиты', 'Aura · ' + s.aura_reserved_today + '/3400 символов UTC', 'Оценка · ' + Math.round(s.aura_reserved_today * 2.72727) + ' Neurons', 'ZIP и превью · ' + mb(s.bytes), 'База · ' + mb(s.database), 'Резервы за 24 часа', ...s.quota.map(x => { const r = s.resources?.[x.name]; return x.name + ' · ' + (x.enabled ? x.calls + '/' + (r?.cap ?? 7) + (Date.parse(r?.retry) > Date.now() ? ' · до ' + clock(r.retry) + ' МСК' : '') : 'выключен'); }), 'Фактические счета и внешний трафик не измерены.'].join('\n');
+            text = ['💳 Лимиты', 'Aura · ' + s.aura_reserved_today + '/3400 символов UTC', 'Оценка · ' + Math.round(s.aura_reserved_today * 2.72727) + ' Neurons', 'ZIP и превью · ' + mb(s.bytes), 'База · ' + mb(s.database), 'Резервы провайдеров', ...s.quota.map(x => { const r = s.resources?.[x.name]; if(x.name==="openrouter"&&r?.enabled&&r.reset_at)return routerBudget(r); return x.name + ' · ' + (x.enabled ? x.calls + '/' + (r?.cap ?? 7) + (Date.parse(r?.retry) > Date.now() ? ' · до ' + clock(r.retry) + ' МСК' : '') : 'выключен'); }), 'Фактические счета и внешний трафик не измерены.'].join('\n');
             break;
         case 'agents':
             text = ['🧠 Решения последнего выпуска', ...(s.history.at(-1)?.record.models || ['Нет данных раннего формата']), 'Последние обращения', ...s.recent_calls.slice(-10).map(c => [clock(c.at), c.role, c.model || c.route, c.status, c.tokens?.total_tokens ?? 'usage отсутствует'].join(' · ')), 'Модели выпуска доступны в разделе «Материал».'].join('\n');
