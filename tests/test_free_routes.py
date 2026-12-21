@@ -7,7 +7,7 @@ import pytest
 
 from acl_factory import free_routes as f
 from acl_factory import gateway, lesson_budget
-from acl_factory import routing152 as routing
+from acl_factory import model_routing as routing
 from acl_factory.agents import identity
 
 

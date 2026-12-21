@@ -19,12 +19,41 @@ def preflight():
     return len(CATALOG)
 
 
-def audit(n, blocks, u):
+def audit(n, blocks, u, *, paired=True):
     if len(blocks) != 12 or not all(blocks):
         raise ValueError("sections")
     lines = [x for b in blocks for x in b]
-    spoken = [x.text for x in lines if x.phrase]
-    counts = Counter(spoken)
+    counts = Counter(x.text for x in lines if x.phrase and x.echo != 1)
+    if paired:
+        for i, block in enumerate(blocks):
+            for j, line in enumerate(block):
+                if not line.echo and line.style != "slow":
+                    continue
+                if (
+                    line.echo not in (1, 2)
+                    or i not in (3, 4, 5, 7)
+                    or not line.phrase
+                    or line.hidden
+                ):
+                    raise ValueError("repetition placement")
+                start = j if line.echo == 1 else j - 1
+                if start < 0 or start + 1 >= len(block):
+                    raise ValueError("repetition incomplete")
+                a, b = block[start : start + 2]
+                if (
+                    (a.echo, b.echo, a.style, b.style) != (1, 2, "model", "slow")
+                    or a.phrase != b.phrase
+                    or not 0.4 <= a.gap <= 1.2
+                    or b.gap < 4
+                ):
+                    raise ValueError("repetition pair")
+        for idx, targets in ((4, u.scenes[0]), (5, u.examples), (7, u.scenes[1])):
+            if [x.phrase for x in blocks[idx] if x.echo == 2] != list(targets):
+                raise ValueError("repetition coverage")
+        if (not u.plan or u.plan["kind"] == "learn") and [
+            x.phrase for x in blocks[3] if x.echo == 2
+        ] != list(u.words):
+            raise ValueError("repetition vocabulary")
     for x in lines:
         if x.phrase and (
             x.phrase not in u.approved
@@ -75,16 +104,17 @@ def audit(n, blocks, u):
         "quiz": quiz,
         "turns": turns,
         "isolated_max": standalone,
+        "echo_pairs": sum(x.echo == 2 for x in lines),
         "english_characters": chars,
         "review": [p.hanzi for p in u.review],
     }
 
 
-def evidence(n, events, u):
+def evidence(n, events, u, *, paired=True):
     from .lesson_v2 import ENDS, TITLES
 
     blocks = [[x for *_, j, x in events if i == j] for i in range(12)]
-    result = audit(n, blocks, u)
+    result = audit(n, blocks, u, paired=paired)
     first = next(s for s, _, _, _, x in events if x.phrase)
     if first > 250 or [
         max(e for _, _, e, j, _ in events if i == j) for i in range(12)

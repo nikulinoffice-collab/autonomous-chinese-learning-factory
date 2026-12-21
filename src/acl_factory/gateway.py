@@ -263,7 +263,7 @@ class Budget:
             and getattr(self, "shape", None)
             and not self.profile.get("skip_schema")
         ):
-            from .step163 import schema
+            from .section_repair import schema
 
             spec = schema(self.shape)
             extra = len(json.dumps(spec).encode())
@@ -320,7 +320,7 @@ class Budget:
                             flush=True,
                         )
             finally:
-                from .step16 import metrics
+                from .script_state import metrics
 
                 self.measurements = metrics(data)
                 if name == "groq" and getattr(self, "smart", False):

@@ -17,9 +17,9 @@ from acl_factory import (
     gateway,
     lesson_budget,
     staged,
-    step163,
+    section_repair,
 )
-from acl_factory import routing152 as routing
+from acl_factory import model_routing as routing
 
 
 def run(j, seq, monkeypatch, requests):
@@ -96,14 +96,14 @@ def test_word_slot(data):
     )
 
     def accept(o):
-        return step163.accept(
+        return section_repair.accept(
             o, "words", s, api, (), "author", staged.apply_section, staged.normalize
         )
 
     d = deepcopy(data[0])
     d["words"][1] = None
     assert not accept(d)
-    assert step163.request(s, "words", api)[0] == {"words": [["ZH", "EN"]]}
+    assert section_repair.request(s, "words", api)[0] == {"words": [["ZH", "EN"]]}
     assert api.edit_limit == 100
     assert accept({"words": [data[0]["words"][1]]})
     assert s["body"] == data[0]
@@ -125,13 +125,13 @@ def test_review_targets_only_one_example(data, monkeypatch):
 
 @pytest.mark.parametrize("bad", ["2.5", "-1", "2026", "5th", "ID5", "5/6"])
 def test_non_counts(bad):
-    assert step163.clean(bad, "homework") == bad
+    assert section_repair.clean(bad, "homework") == bad
 
 
 def test_normalization():
-    assert step163.clean(" 5  words！", "homework") == "five words!"
+    assert section_repair.clean(" 5  words！", "homework") == "five words!"
     with pytest.raises(ValueError):
-        step163.project({"other": []}, ["words"], {})
+        section_repair.project({"other": []}, ["words"], {})
 
 
 def test_quarantine(monkeypatch):

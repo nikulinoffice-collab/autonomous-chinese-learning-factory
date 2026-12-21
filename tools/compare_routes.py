@@ -5,7 +5,7 @@ import re
 import sys
 
 from acl_factory.free_routes import weight
-from acl_factory.routing152 import score
+from acl_factory.model_routing import score
 
 
 def report(events):

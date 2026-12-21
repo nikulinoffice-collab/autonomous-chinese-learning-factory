@@ -1,5 +1,7 @@
 # Mandarin Minutes
 
+[STEP 18 · Повторы, ИИ и компактное меню Telegram](docs/STEP18.md)
+
 [STEP 17 · Озвучка и восстановление](docs/STEP17.md)
 
 [STEP 16.5 · Независимая рецензия и доступность моделей](docs/STEP165.md)

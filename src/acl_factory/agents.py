@@ -287,7 +287,7 @@ def acoustic_prompt(request, n):
     section = int(section)
     field = (
         "scene",
-        "scene",
+        "dialogs",
         "words",
         "words",
         "dialogs",
@@ -305,9 +305,9 @@ def acoustic_prompt(request, n):
     if isinstance(targets, list):
         indices = range(len(targets))
         if field == "dialogs":
-            indices = range(4) if section == 4 else range(4, 8)
+            indices = range(4) if section in (1,4) else range(4, 8) if section==7 else indices
         idx = (max if problem == "overflow" else min)(
-            indices, key=lambda k: len(targets[k][1])
+            indices, key=lambda k: len(targets[k][0 if section==1 else 1])
         )
     goal = "shorten" if problem == "overflow" else "expand"
     prompt = (
@@ -330,7 +330,6 @@ def generate(n, api, review=()):
     pool = [r for r in ROUTES if os.getenv(endpoints[r][1], "").strip()]
     plan = getattr(api, "course_plan", None)
     history = getattr(api, "verified", ())
-    base = writer_prompt(n, review, plan, history)
     known = getattr(api, "history", {})
     if hasattr(api, "history"):
         pool = [r for r in pool if not r.startswith("cf/")]
@@ -338,6 +337,11 @@ def generate(n, api, review=()):
             from . import free_routes
             if os.getenv("CLOUDFLARE_API_TOKEN","").strip():pool.append(free_routes.CF)
             pool=free_routes.prepare(api,pool,endpoints)
+    if plan and plan.get("policy") == 152 and hasattr(api, "job"):
+        from .staged import produce
+
+        return produce(n, api, review, pool)
+    base = writer_prompt(n, review, plan, history)
     if known and not plan:
         # Prioritize earlier appearances of this theme within the same prompt budget.
         related = [
@@ -365,10 +369,6 @@ def generate(n, api, review=()):
             if len((base + z).encode()) > 2220:
                 break
             base += z + ","
-    if plan and plan.get("policy") == 152 and hasattr(api, "job"):
-        from .staged import produce
-
-        return produce(n, api, review, pool)
     if plan and hasattr(api, "job"):
         from .repair import run
 

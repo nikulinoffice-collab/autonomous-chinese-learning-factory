@@ -223,7 +223,7 @@ def rate(data, headers):
 
 def useful_result(e):
     return int(
-        e.get("code") in ("valid", "pass")
+        e.get("code") in ("valid", "pass", "part_pass")
         or bool(e.get("new_units"))
         or (
             e.get("code") == "rejected"
@@ -240,7 +240,6 @@ def useful_result(e):
 
 def weight(events, role, model, provider):
     # Evaluate delivery on a route, and usable output across related tasks.
-    from .step161 import quality
 
     family = ("dialog1", "dialog2") if role in ("dialog1", "dialog2") else (role,)
     rows = [
@@ -292,60 +291,58 @@ def weight(events, role, model, provider):
             repeat += 1
         if repeat >= 3 and last.get("epoch", 0) > time.time() - 900:
             return None
-    recent = rows[-4:]
-    failures = sum(e.get("code") == "quota" for e in recent)
-    useful = [e for e in rows if useful_result(e)]
     generated = [
         e
         for e in rows
-        if e.get("code") in ("valid", "pass", "length", "schema", "fields", "rejected")
+        if e.get("code")
+        in ("valid", "pass", "part_pass", "rejected", "length", "fields", "schema")
     ]
-    empty = [
-        e
-        for e in generated[-4:]
-        if e.get("code") == "length"
-        and not e.get("chars")
-        and e.get("reasoning_tokens")
-    ]
-    new = [e for e in generated[-4:] if e.get("chars")]
-    cutoff = int(time.time()) - 3600
-    if len(empty) >= 2 and not new and empty[-1].get("epoch", 0) > cutoff:
+    if (
+        len(generated) >= 2
+        and all(
+            e.get("code") == "length" and not useful_result(e) for e in generated[-2:]
+        )
+        and generated[-1].get("epoch", 0) > time.time() - 3600
+    ):
         return None
-    value = quality(
+
+    # Neutral prior for unseen models and missing usage. Rejections from
+    # transport affect only availability. A valid review may request changes.
+    def score(samples):
+        values = list(samples)
+        return (1 + sum(values)) / (2 + len(values))
+
+    delivery = score(useful_result(e) for e in generated)
+    measured = [
+        e for e in generated if type(e.get("tokens")) is int and e["tokens"] > 0
+    ]
+    efficiency = score(useful_result(e) / (1 + e["tokens"] / 1000) for e in measured)
+    language = score(
         [
-            {**e, "useful": useful_result(e)}
+            e["language"]
             for e in events
-            if e in rows or "language" in e
-        ],
-        role,
-        model,
+            if e.get("role") in family
+            and e.get("model") == model
+            and e.get("language") in (0, 1)
+        ][-10:]
     )
-    partial = sum(
-        1
+    uptime = score(int(e in generated or e.get("http_status") == 200) for e in rows)
+    speed = score(
+        e["speed"]
         for e in generated
-        if e.get("code") == "fields"
-        and e.get("valid_rows", 0) > 0
-        and e.get("preserved_rows", 0) > 0
+        if isinstance(e.get("speed"), (int, float)) and 0 <= e["speed"] <= 1
     )
-    value += 30 * ((1 + len(useful)) / (2 + len(generated)) - 0.5) + 3 * partial
-    accepted = sum(e.get("code") in ("valid", "pass") for e in generated)
-    value += min(20, 12 * accepted)
-    value -= min(40, 16 * failures) + min(55, (18 if accepted else 28) * len(empty))
-    if generated and not useful and len(generated) >= 2:
-        value -= 10
+    value = 40 * delivery + 25 * efficiency + 20 * language + 10 * uptime + 5 * speed
+    waste = sum(
+        1
+        for e in generated[-4:]
+        if not useful_result(e)
+        and (e.get("completion_tokens") or 0) > 0
+        and (e.get("reasoning_tokens") or 0) > 0.7 * e["completion_tokens"]
+    )
+    value -= min(24, 12 * waste)
     if repeat >= 2:
         value -= 15
-    gained = sum(e.get("new_units", 0) for e in generated)
-    if gained:
-        value += min(10, 4 * gained / len(generated))
-        known = [e for e in generated if type(e.get("tokens")) == int]
-        if known:
-            value += 5 / (
-                1
-                + sum(e["tokens"] for e in known)
-                / max(1, sum(e.get("new_units", 0) for e in known))
-                / 300
-            )
     return round(max(0, min(100, value)), 2)
 
 

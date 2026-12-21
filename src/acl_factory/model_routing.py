@@ -150,40 +150,6 @@ def choose(api, pool, role, authors, events, avoid):
                 continue
             if key in api.unavailable:
                 continue
-            # Prefer independent providers for review, keep the router as fallback.
-            rank = score(events, role, name)
-            if getattr(api, "v161", False):
-                from .step161 import quality
-
-                rank = quality(events, role, name)
-                rank -= 12 * api.profile.get("routes", {}).get(key, {}).get("zeros", 0)
-            if getattr(api, "split", False):
-                # Short structured tasks favour routes without reasoning. Never
-                # send a rejected optional parameter again on the same model.
-                if key in params and "reasoning" in params[key]:
-                    options = getattr(api, "profile", {}).get("routes", {}).get(key, {})
-                    if not options.get("omit_reasoning"):
-                        rank -= 10
-                recent = [
-                    e
-                    for e in events
-                    if e["role"] == role
-                    and e["model"] == name
-                    and "code" in e
-                    and e.get("sent", True)
-                ][-5:]
-                rank -= 12 * sum(
-                    e["code"] in ("length", "schema", "fields", "400_output")
-                    for e in recent
-                )
-                if key == OR and len(targets) > 1:
-                    rank -= 12
-            if key == OR and (review or avoid):
-                rank -= 25
-            if review and route != OR:
-                rank += 8
-            if not review and route == OR:
-                rank += 5
             if getattr(api, "smart", False):
                 from .free_routes import weight
 
@@ -205,6 +171,45 @@ def choose(api, pool, role, authors, events, avoid):
                     rank += 8 if role == "grammar" else -4
                 if provider == "openrouter" and api.rate_state.get(provider, 0) >= 2:
                     rank -= 12
+            else:
+                # Prefer independent providers for review, keep the router as fallback.
+                rank = score(events, role, name)
+                if getattr(api, "v161", False):
+                    from .dialogue_generation import quality
+
+                    rank = quality(events, role, name)
+                    rank -= 12 * api.profile.get("routes", {}).get(key, {}).get(
+                        "zeros", 0
+                    )
+                if getattr(api, "split", False):
+                    # Short structured tasks favour routes without reasoning. Never
+                    # send a rejected optional parameter again on the same model.
+                    if key in params and "reasoning" in params[key]:
+                        options = (
+                            getattr(api, "profile", {}).get("routes", {}).get(key, {})
+                        )
+                        if not options.get("omit_reasoning"):
+                            rank -= 10
+                    recent = [
+                        e
+                        for e in events
+                        if e["role"] == role
+                        and e["model"] == name
+                        and "code" in e
+                        and e.get("sent", True)
+                    ][-5:]
+                    rank -= 12 * sum(
+                        e["code"] in ("length", "schema", "fields", "400_output")
+                        for e in recent
+                    )
+                    if key == OR and len(targets) > 1:
+                        rank -= 12
+                if key == OR and (review or avoid):
+                    rank -= 25
+                if review and route != OR:
+                    rank += 8
+                if not review and route == OR:
+                    rank += 5
             choices.append((rank, slots, route, key))
     if not choices:
         return None

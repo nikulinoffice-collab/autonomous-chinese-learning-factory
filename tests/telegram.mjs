@@ -152,3 +152,12 @@ test('OpenRouter resets at UTC midnight in both views, independent of rolling at
   assert.doesNotMatch(text,/40\/45/);
  }
 });
+test('STEP 18 compact menu, details and usage coverage',async()=>{
+ const {publicCommands}=await import(root+'menu.js');
+ assert.deepEqual(Object.keys(publicCommands),'start status latest videos course budget youtube errors report settings'.split(' '));
+ const main=s=>view(s,'start').reply_markup.inline_keyboard.flat().map(b=>b.callback_data);
+ assert.equal(main(state).length,8);
+ assert.ok(main({...state,stage:'failed/render'}).includes('errors'));
+ assert.equal(view(state,'course').text,view(state,'curriculum').text);
+ assert.match(view({...state,usage18:{lesson:2,sent:4,measured:2,tokens:300,cut:150}},'budget').text,/2\/4 с данными · 300 ток/);
+});

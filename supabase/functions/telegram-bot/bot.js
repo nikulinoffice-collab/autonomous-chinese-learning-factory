@@ -1,6 +1,6 @@
 import { diagnostics } from './production.js';
 import { rpc, tg, url } from './base.js';
-import { view, week, commands, acceptance } from './menu.js';
+import { view, week, commands, publicCommands, acceptance } from './menu.js';
 import { archive, deliver, teaching } from './media.js';
 const dbFor = uid => (op, data = {}) => rpc('mm_console', { p: { op, uid, ...data } });
 const files = { video: 'lesson.mp4', zip: 'lesson.zip', srt: 'lesson.srt', script: 'script.json', cover: 'cover.png' };
@@ -15,7 +15,7 @@ export async function handle(uid, u) {
     if (!cb) {
         const match = /^\/schedule\s+([0-9]{1,2},[0-9]{1,2},[0-9]{1,2})$/.exec(cmd);
         const name = cmd.slice(1).split(/[ @]/)[0];
-        cmd = cmd.startsWith('/') && Object.hasOwn(commands, name) ? name : 'help';
+        cmd = cmd.startsWith('/') && (Object.hasOwn(publicCommands, name) || ['schedule','restore','pause','resume','retry','pause_publish','resume_publish'].includes(name)) ? name : 'help';
         if (match) {
             const hours = match[1].split(',').map(Number);
             if (new Set(hours).size === 3 && hours.every(h => h >= 3 && h <= 23))
@@ -24,7 +24,7 @@ export async function handle(uid, u) {
     }
     if (!cb && /^\/restore [1-9][0-9]*$/.test(u.message?.text || ''))
         cmd = 'restore:' + u.message.text.split(' ')[1];
-    if (cmd === 'providers') cmd = 'limits';
+    if (cmd === 'course') cmd = 'curriculum';
     if (cmd === 'refresh')
         cmd = 'start';
     const s = await db('command', { seq: u.update_id, cmd });
@@ -113,8 +113,11 @@ export async function flush(uid) {
                 await deliver(uid, s, e.n, files.video, db, '✅ Урок ' + e.n + ' · ' + (r.topic || 'Mandarin Minutes') + '\nВведено · ' + r.introduced.length + ' · повторение · ' + r.review.length + (r.turns ? '\nЗадания · ' + r.turns + ' · диалоги · ' + r.dialogues : '') + '\nАрхив проверен. Материалы в /videos');
             }
             else {
-                const text = e.kind.includes('wait_capacity') ? '⏳ Урок '+e.n+' · работа приостановлена до следующей попытки. Подробности в /recovery' : e.kind === 'exhausted' && s.production?.scheduled>0 ? 'Производственное окно завершено. Видео по расписанию · '+s.production.scheduled+' · /buffer' : e.kind === 'trial' ? acceptance(s) : e.kind === 'weekly' ? week(s) : e.kind === 'complete' ? '🎓 Выпущено уроков · ' + e.n + '. Следующий урок № ' + (e.n + 1) : e.kind === 'quota' ? '⚠️ Зарезервировано более 90% суточной квоты Aura' : e.kind === 'recovered' ? '✅ Работа восстановлена' : e.kind === 'exhausted' ? '🔴 Последнее окно прошло без выпуска. Проверьте /errors' : e.kind === 'offline' ? '🔴 Render не подтвердил запуск. Проверьте /status' : '⚠️ Урок ' + e.n + ' · ' + e.kind + '\nПроверить /status и /limits' + (e.kind.includes('script') ? '\nПоследний ответ ИИ · ' + (s.recent_calls.at(-1)?.status || 'нет данных') : '');
+                // Capacity waits are visible in status. A missed window still alerts.
+                if (!e.kind.includes('wait_capacity')) {
+                const text = e.kind === 'exhausted' && s.production?.scheduled>0 ? 'Производственное окно завершено. Видео по расписанию · '+s.production.scheduled+' · /status' : e.kind === 'trial' ? acceptance(s) : e.kind === 'weekly' ? week(s) : e.kind === 'complete' ? '🎓 Выпущено уроков · ' + e.n + '. Следующий урок № ' + (e.n + 1) : e.kind === 'quota' ? '⚠️ Зарезервировано более 90% суточной квоты Aura' : e.kind === 'recovered' ? '✅ Работа восстановлена' : e.kind === 'exhausted' ? '🔴 Последнее окно прошло без выпуска. Проверьте /errors' : e.kind === 'offline' ? '🔴 Render не подтвердил запуск. Проверьте /status' : '⚠️ Урок ' + e.n + ' · ' + e.kind + '\nПроверить /status и /budget' + (e.kind.includes('script') ? '\nПоследний ответ ИИ · ' + (s.recent_calls.at(-1)?.status || 'нет данных') : '');
                 await tg('sendMessage', { chat_id: uid, text });
+                }
             }
         }
         catch (err) {

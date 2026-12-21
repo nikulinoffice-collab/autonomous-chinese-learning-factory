@@ -14,10 +14,10 @@ from acl_factory import free_routes as f
 from acl_factory import (
     gateway,
     lesson_budget,
-    review165,
+    script_review,
     staged,
 )
-from acl_factory import routing152 as routing
+from acl_factory import model_routing as routing
 
 
 def test_groq_metadata(monkeypatch):
@@ -149,7 +149,7 @@ def test_scope(monkeypatch):
 def test_compact():
     def parse(row):
         return staged.verdict(
-            review165.expand(json.dumps({"verdict": "FAIL", "issues": [row]})),
+            script_review.expand(json.dumps({"verdict": "FAIL", "issues": [row]})),
             {"dialogs": [1]},
         )
 
@@ -165,7 +165,7 @@ def test_compact():
 
 
 def test_scope_restart(data, monkeypatch):
-    monkeypatch.setattr(review165, "SIMPLE_BYTES", 1)
+    monkeypatch.setattr(script_review, "SIMPLE_BYTES", 1)
     j = job()
     sent = []
     with pytest.raises(ValueError, match="capacity"):

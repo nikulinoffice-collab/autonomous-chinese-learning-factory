@@ -4,7 +4,7 @@ import json
 from hashlib import sha256
 from pathlib import Path
 
-from .agents import OFFSETS, generate, parse, writer_prompt
+from .agents import OFFSETS, generate, parse
 from .curriculum import Phrase
 from .gateway import Budget
 from .lesson_budget import lesson_ledger
@@ -107,7 +107,8 @@ def approved(job):
         json.dumps(
             [
                 n,
-                writer_prompt(n, review, plan, job.history),
+                plan,
+                [[p.hanzi, p.pinyin, p.gloss] for p in review],
                 [x["sha"] for x in job.history],
             ]
         ).encode()
@@ -117,12 +118,12 @@ def approved(job):
                 "agents.py",
                 "repair.py",
                 "staged.py",
-                "step16.py",
-                "step161.py",
-                "step163.py",
-                "review165.py",
+                "script_state.py",
+                "dialogue_generation.py",
+                "section_repair.py",
+                "script_review.py",
                 "free_routes.py",
-                "routing152.py",
+                "model_routing.py",
                 "gateway.py",
                 "course_engine.py",
                 "lesson_v2.py",

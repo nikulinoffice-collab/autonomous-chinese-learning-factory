@@ -139,6 +139,11 @@ def prompt(s, role, api, base):
     ]
     if defects:
         context["defects"] = defects[:10]
+    for action in s["fix"].get(role, []):
+        if len(action) == 5 and action[4] in ("SHORTEN", "EXPAND"):
+            field, idx = action[:2]
+            original = s["body"][field]
+            context["timing"] = [action[4], original if idx is None else original[idx]]
     previous = s["body"]
     if "grammar" in shape and previous.get("grammar"):
         context["replace_rule"] = previous["grammar"]

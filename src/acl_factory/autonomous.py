@@ -45,6 +45,35 @@ def plan(n, gateway):
     return rows, "openrouter/free"
 
 
+def verify_decode(video):
+    result = subprocess.run(
+        [
+            "ffmpeg",
+            "-v",
+            "info",
+            "-nostats",
+            "-xerror",
+            "-threads",
+            "1",
+            "-i",
+            str(video),
+            "-vf",
+            "blackdetect=d=2:pix_th=0.1:pic_th=0.98",
+            "-f",
+            "null",
+            "-",
+        ],
+        check=True,
+        stderr=subprocess.PIPE,
+        timeout=240,
+    )
+
+    if any(
+        float(t) >= 2 for t in re.findall(rb"black_duration:([0-9.]+)", result.stderr)
+    ):
+        raise ValueError("sustained black frames")
+
+
 def build(root, n):
     started = time.monotonic()
     voice = os.getenv("STUDIO_VOICE", "draft")
@@ -70,23 +99,7 @@ def build(root, n):
             package = root / "retry"
             render(package, n, voice)
     video = package / "lesson.mp4"
-    subprocess.run(
-        [
-            "ffmpeg",
-            "-v",
-            "error",
-            "-xerror",
-            "-threads",
-            "1",
-            "-i",
-            str(video),
-            "-f",
-            "null",
-            "-",
-        ],
-        check=True,
-        timeout=240,
-    )
+    verify_decode(video)
     captions = (package / "lesson.srt").read_text()
     if voice == "directed":
         report = json.loads((package / "teaching.json").read_text())
@@ -129,7 +142,7 @@ class Store:
         token = os.environ["STORAGE_WORKER_TOKEN"]
         if not re.fullmatch(r"[a-f0-9]{64}", token):
             raise ValueError("storage worker token")
-        conn = HTTPSConnection(host, timeout=12 if path=="job" else 100)
+        conn = HTTPSConnection(host, timeout=12 if path == "job" else 100)
         headers = {
             "Authorization": "Bearer " + token,
             "x-upsert": "false",
@@ -240,6 +253,7 @@ def check_lesson():
 def distribute():
     try:
         from .distribution import tick
+
         tick(Store())
     except Exception as exc:
         print("Distribution deferred", type(exc).__name__, flush=True)
@@ -273,11 +287,13 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_HEAD(self):
         from .public_site import serve
+
         if not serve(self):
             self.send_error(404)
 
     def do_GET(self):
         from .public_site import serve
+
         if serve(self):
             return
         if self.path.startswith("/oauth/youtube/"):
@@ -297,12 +313,18 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         from .public_site import CONNECT, ORIGIN
+
         if self.path in CONNECT:
-            if (self.headers.get("Origin") != ORIGIN or self.headers.get("Content-Length") != "9"
-                    or self.headers.get("Transfer-Encoding") or self.rfile.read(9) != b"agree=yes"):
+            if (
+                self.headers.get("Origin") != ORIGIN
+                or self.headers.get("Content-Length") != "9"
+                or self.headers.get("Transfer-Encoding")
+                or self.rfile.read(9) != b"agree=yes"
+            ):
                 self.send_error(403)
                 return
             from .youtube_link import handle
+
             return handle(self, Store())
         secret = os.environ["CRON_SECRET"]
         if self.path not in (
@@ -317,7 +339,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_error(403)
             return
         if os.getenv("PAUSED") == "true" or (
-            self.path not in ("/daily","/distribution") and os.getenv("ALLOW_DIAGNOSTICS") != "true"
+            self.path not in ("/daily", "/distribution")
+            and os.getenv("ALLOW_DIAGNOSTICS") != "true"
         ):
             self.send_error(503)
             return
@@ -352,7 +375,11 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             threading.Thread(
-                target=distribute if self.path=="/distribution" else run if self.path == "/daily" else check_lesson
+                target=distribute
+                if self.path == "/distribution"
+                else run
+                if self.path == "/daily"
+                else check_lesson
             ).start()
         except RuntimeError:
             lock.release()
@@ -380,5 +407,6 @@ if __name__ == "__main__":
         if os.getenv("PAUSED") != "true":
             threading.Thread(target=reconcile, daemon=True).start()
             from .free_routes import startup
+
             threading.Thread(target=startup, daemon=True).start()
     HTTPServer(("0.0.0.0", int(os.getenv("PORT", "8080"))), Handler).serve_forever()

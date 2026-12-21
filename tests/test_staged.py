@@ -8,7 +8,7 @@ import pytest
 from acl_factory import agents as a
 from acl_factory import course_engine as ce
 from acl_factory import gateway, memory
-from acl_factory import routing152 as routing
+from acl_factory import model_routing as routing
 from acl_factory import staged as s
 
 PASS = {"verdict": "PASS", "issues": []}

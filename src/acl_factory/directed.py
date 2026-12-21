@@ -121,7 +121,7 @@ def fit(blocks, n, root):
             x[2] = max(
                 40 if x[2] >= 40 else 12 if x is slots[-1] else 6, x[2] + remaining()
             )
-        if remaining() < 0 and i in (0, 2):
+        if remaining() < 0 and i in (0, 2, 7):
             # Preserve prompts and response time. Only tighten short transitions.
             for x in slots[:-1]:
                 if x[2] < 40:
@@ -132,13 +132,19 @@ def fit(blocks, n, root):
         ordinary_cap = 30
         if i in (0, 1, 11) and remaining() > sum(30 - x[2] for x in slots):
             ordinary_cap = 38
+
+        def cap(slot):
+            if slot[0].echo == 1:
+                return 10
+            return 80 if slot[2] >= 40 else ordinary_cap
+
         while remaining() > 0:
             for x in slots:
                 if not remaining():
                     break
-                if x[2] < (80 if x[2] >= 40 else ordinary_cap):
+                if x[2] < cap(x):
                     x[2] += 1
-            if all(x[2] >= (80 if x[2] >= 40 else ordinary_cap) for x in slots):
+            if all(x[2] >= cap(x) for x in slots):
                 break
         # Small deficits can be absorbed as extra thinking time, within a hard cap.
         if 0 < remaining() <= 20:
@@ -249,6 +255,11 @@ def encode(root, out, n, events, cloud=True):
             timeout=30,
         )
     )["streams"]
+    expected = json.loads((out / "motion.json").read_text())["resolution"]
+    if [
+        [x.get("width"), x.get("height")] for x in streams if x["codec_type"] == "video"
+    ] != [expected]:
+        raise ValueError("resolution mismatch")
     if sorted(x["codec_name"] for x in streams) != ["aac", "h264", "mov_text"] or any(
         abs(float(x["duration"]) - 600) > 0.05
         for x in streams
@@ -257,11 +268,11 @@ def encode(root, out, n, events, cloud=True):
         raise ValueError("invalid media")
 
 
-def render_directed(out, n, copy, source, trace):
+def render_directed(out, n, copy, source, trace, *, paired=True):
     lesson = lesson_at(n)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
-        blocks = lesson_script(n, copy)
+        blocks = lesson_script(n, copy, paired=paired)
         from .art import register
         from .recovery import current
 
@@ -286,7 +297,7 @@ def render_directed(out, n, copy, source, trace):
                 else:
                     job.stage = "timing_limit"
             raise
-        report = evidence(n, events, copy)
+        report = evidence(n, events, copy, paired=paired)
         if current.get():
             current.get().mark("render")
         out.mkdir()

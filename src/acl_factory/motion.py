@@ -239,6 +239,16 @@ def shots(root, n, events, key, cloud, lean):
     yield LAST, closing
 
 
+def mux_audio(cmd):
+    for retry in range(2):
+        try:
+            subprocess.run(cmd, check=True, timeout=300)
+            return retry
+        except subprocess.SubprocessError:
+            if retry:
+                raise
+
+
 def render(root, out, n, events, key, cloud, filter_audio):
     import shutil
 
@@ -248,90 +258,87 @@ def render(root, out, n, events, key, cloud, filter_audio):
     art.poster(n).save(out / "cover.png")
     part = root / "silent.mp4"
     video = out / "lesson.mp4"
+    if shutil.disk_usage(root).free < 64 * 1024**2:
+        raise OSError("insufficient space for render")
+    since = time.monotonic()
+    mux_retries = 0
     for attempt in range(2):
-        since = time.monotonic()
-        lean = cloud_host or bool(attempt)
+        lean = cloud_host
         width, height = (1280, 720) if lean else (1920, 1080)
         # Retry with stronger compression at the same canvas size.
         last = -1
         count = 0
-        try:
-            with av.open(str(part), "w") as mux:
-                stream = mux.add_stream("libx264", rate=FPS)
-                stream.width = width
-                stream.height = height
-                stream.pix_fmt = "yuv420p"
-                stream.codec_context.time_base = Fraction(1, FPS)
-                stream.codec_context.thread_count = 2
-                stream.options = {
-                    "preset": "veryfast",
-                    "crf": str((28 if lean else 26) + attempt * 4),
-                    "bf": "0",
-                    "g": "450",
-                    "sc_threshold": "0",
-                    "tune": "stillimage",
-                    "rc-lookahead": "4",
-                }
-                for tick, im in shots(root, n, events, key, cloud, lean):
-                    if tick <= last:
-                        raise ValueError("nonmonotone frames")
-                    f = av.VideoFrame.from_image(im).reformat(
-                        width=width, height=height, format="yuv420p"
-                    )
-                    f.pts = last = tick
-                    for packet in stream.encode(f):
-                        mux.mux(packet)
-                    count += 1
-                for packet in stream.encode():
+        with av.open(str(part), "w") as mux:
+            stream = mux.add_stream("libx264", rate=FPS)
+            stream.width = width
+            stream.height = height
+            stream.pix_fmt = "yuv420p"
+            stream.codec_context.time_base = Fraction(1, FPS)
+            stream.codec_context.thread_count = 2
+            stream.options = {
+                "preset": "veryfast",
+                "crf": str((28 if lean else 26) + attempt * 4),
+                "bf": "0",
+                "g": "450",
+                "sc_threshold": "0",
+                "tune": "stillimage",
+                "rc-lookahead": "4",
+            }
+            for tick, im in shots(root, n, events, key, cloud, lean):
+                if tick <= last:
+                    raise ValueError("nonmonotone frames")
+                f = av.VideoFrame.from_image(im).reformat(
+                    width=width, height=height, format="yuv420p"
+                )
+                f.pts = last = tick
+                for packet in stream.encode(f):
                     mux.mux(packet)
-            if last != LAST or count < 800:
-                raise ValueError("timeline")
-            subprocess.run(
-                [
-                    "ffmpeg",
-                    "-v",
-                    "error",
-                    "-y",
-                    "-i",
-                    str(part),
-                    "-i",
-                    str(root / "speech.wav"),
-                    "-i",
-                    str(out / "lesson.srt"),
-                    "-map",
-                    "0:v",
-                    "-map",
-                    "1:a",
-                    "-map",
-                    "2:s",
-                    "-c:s",
-                    "mov_text",
-                    "-metadata:s:s:0",
-                    "language=eng",
-                    "-c:v",
-                    "copy",
-                    "-af",
-                    filter_audio,
-                    "-ar",
-                    str(RATE),
-                    "-c:a",
-                    "aac",
-                    "-b:a",
-                    "64k",
-                    "-movflags",
-                    "+faststart",
-                    str(video),
-                ],
-                check=True,
-                timeout=300,
-            )
-            if video.stat().st_size > 15_400_000:
-                raise ValueError("video budget")
+                count += 1
+            for packet in stream.encode():
+                mux.mux(packet)
+        if last != LAST or count < 800:
+            raise ValueError("timeline")
+        mux_retries += mux_audio(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-y",
+                "-i",
+                str(part),
+                "-i",
+                str(root / "speech.wav"),
+                "-i",
+                str(out / "lesson.srt"),
+                "-map",
+                "0:v",
+                "-map",
+                "1:a",
+                "-map",
+                "2:s",
+                "-c:s",
+                "mov_text",
+                "-metadata:s:s:0",
+                "language=eng",
+                "-c:v",
+                "copy",
+                "-af",
+                filter_audio,
+                "-ar",
+                str(RATE),
+                "-c:a",
+                "aac",
+                "-b:a",
+                "64k",
+                "-movflags",
+                "+faststart",
+                str(video),
+            ],
+        )
+        if video.stat().st_size <= 15_400_000:
             break
-        except (ValueError, OSError, subprocess.SubprocessError) as exc:
-            if attempt:
-                raise
-            print("motion retry", type(exc).__name__, flush=True)
+    else:
+        raise ValueError("video budget")
     stats = {
         "size": video.stat().st_size,
         "frames": count,
@@ -341,6 +348,7 @@ def render(root, out, n, events, key, cloud, filter_audio):
         "timebase_fps": FPS,
         "profile": "compact" if lean else "full",
         "retry": attempt,
+        "mux_retries": mux_retries,
         "voices": "Orpheus + Luna + Yunxi" if cloud else "Joe + Yunxi",
     }
     print("motion verified", json.dumps(stats), flush=True)

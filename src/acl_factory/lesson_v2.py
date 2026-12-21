@@ -1,6 +1,6 @@
 """Curriculum-grounded scripts. Numbers in the timeline are seconds."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .agents import generate
 from .pathway import lesson_at
@@ -33,6 +33,7 @@ class Line:
     hidden: bool = False
     optional: bool = False
     speaker: str = "orpheus"
+    echo: int = 0
 
 
 def write_copy(n, day):
@@ -76,7 +77,24 @@ def tone(p):
     )[tones[0]]
 
 
-def lesson_script(n, u):
+def teaching_pairs(blocks):
+    # Choose quiz items before adding deliberate second hearings.
+    for i in (3, 4, 5, 7):
+        result = []
+        for line in blocks[i]:
+            if line.style == "slow" and line.phrase:
+                result.extend(
+                    [
+                        replace(line, style="model", gap=0.8, echo=1),
+                        replace(line, echo=2),
+                    ]
+                )
+            else:
+                result.append(line)
+        blocks[i] = result
+
+
+def lesson_script(n, u, *, paired=True):
     first, second = u.scenes
     topic = u.scene if u.plan else lesson_at(n).topic
     context, responses = list(first), list(second)
@@ -283,5 +301,15 @@ def lesson_script(n, u):
             blocks[8][0] = Line("Practice both roles from memory.")
     from .script_qa import audit
 
-    audit(n, blocks, u)
+    if paired:
+        # The old tone tips already contained a third, isolated demonstration.
+        if not revisiting:
+            blocks[3] = [
+                line
+                for line in blocks[3]
+                if not (line.phrase and line.style == "model")
+            ]
+        blocks[7][5] = replace(blocks[7][5], optional=True)
+        teaching_pairs(blocks)
+    audit(n, blocks, u, paired=paired)
     return blocks

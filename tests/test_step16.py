@@ -13,7 +13,7 @@ from test_staged import (
     execute,
 )
 
-from acl_factory import gateway, staged, step16
+from acl_factory import gateway, staged, script_state
 
 
 def job():
@@ -111,7 +111,7 @@ def test_one_lower(data):
 
 
 def test_no_text():
-    fields = step16.metrics(
+    fields = script_state.metrics(
         {
             "choices": [
                 {
@@ -147,7 +147,7 @@ def test_migration(data):
         execute(j, [answers(data)[0], ("", 503)])
     j.state_now.pop("schema16")
     j.state["work152"] = j.state["work152"][:1]
-    j.state_now["version"] = step16.PREDECESSOR
+    j.state_now["version"] = script_state.PREDECESSOR
     j.state["work152"][0]["hash"] = staged.digest(j.state_now)
     execute(j, answers(data)[1:])
     assert j.state_now["body"]["words"] == data[0]["words"]
@@ -157,7 +157,7 @@ def test_migration(data):
 def test_reasoning_rejection_across_routes():
     from types import SimpleNamespace
 
-    from acl_factory import routing152 as routing
+    from acl_factory import model_routing as routing
 
     routes = routing.Catalogue(["lab/a:free", "lab/b:free", "lab/c:free"])
     routes.params = {k: {"reasoning", "max_tokens"} for k in routes}
@@ -185,7 +185,7 @@ def test_reasoning_rejection_across_routes():
 
 def test_contract_and_safe_shape(data):
     state = {"body": data[0], "split": True, "fix": {}, "fails": {}}
-    prompt = step16.prompt(state, {"goal": "test", "limit": 8})
+    prompt = script_state.prompt(state, {"goal": "test", "limit": 8})
     schema = json.loads(prompt[prompt.rindex("{") :])
     assert list(schema) == ["dialogs"] and len(schema["dialogs"]) == 4
     for value, expected in [
@@ -195,7 +195,7 @@ def test_contract_and_safe_shape(data):
         ({"other": ["SECRET"]}, "no_dialogs"),
         (dict(schema, extra="SECRET"), "extra_keys"),
     ]:
-        fields = step16.metrics(
+        fields = script_state.metrics(
             {"choices": [{"message": {"content": json.dumps(value)}}]}
         )
         assert fields["dialog_shape"] == expected and "SECRET" not in repr(fields)

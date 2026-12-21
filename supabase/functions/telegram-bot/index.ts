@@ -1,5 +1,5 @@
 import { archive } from './media.js';
-import { commands } from './menu.js';
+import { publicCommands as commands } from './menu.js';
 import { handle, flush } from './bot.js';
 import { rpc, probe, tg } from './base.js';
 import { register, identify } from './auth.js';
@@ -16,6 +16,13 @@ Deno.serve(async (req) => {
             return new Response(null, { status: 403 });
         if (worker) {
             const action = new URL(req.url).pathname.split('/').pop();
+            if (action === 'commands') {
+                const list = Object.entries(commands).map(([command,description]) => ({command,description}));
+                await tg('setMyCommands',{commands:list});
+                const live = await tg('getMyCommands');
+                return Response.json({count:live.length, matched:live.length===list.length &&
+                    list.every((c,i)=>live[i].command===c.command && live[i].description===c.description)});
+            }
             if (action === 'register')
                 return Response.json(await register(auth, Object.entries(commands).map(([command, description]) => ({ command, description }))));
             if (action === 'tick') {

@@ -592,7 +592,9 @@ def frame(
         "YOUR TURN"
         if practice
         else "LISTEN"
-        if line.hidden
+        if line.hidden or line.echo==1
+        else "LISTEN AGAIN"
+        if line.echo==2
         else "MANDARIN"
         if line.phrase
         else "MIA"

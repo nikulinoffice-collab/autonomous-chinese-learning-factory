@@ -288,20 +288,21 @@ def rebuild(store,n,backup):
 
     check_backup(backup)
     preflight()
+    paired=bool(json.loads(backup["teaching.json"]).get("echo_pairs"))
     if (Path(__file__).with_name("standard.json").read_text()!=backup["standard"]
-        and digest(backup["standard"].encode()) not in {"ecac9b077aad39a00b0c23c9b014288832f1b232d69100507f0239a12b9eec09","3ff71b771dd24f36b0445df95988b9234a364aa4598237369cd4006574cda8ab"}):
+        and digest(backup["standard"].encode()) not in {"7e3c23ee2a3b6f5f3a2fea59ef5e3b351fc0d3a94b0e4fc9c1b792ed4229d301","ecac9b077aad39a00b0c23c9b014288832f1b232d69100507f0239a12b9eec09","3ff71b771dd24f36b0445df95988b9234a364aa4598237369cd4006574cda8ab"}):
         raise Stop("standard_changed")
     draft=backup["draft"]
     review=tuple(Phrase(*x) for x in backup["selected"])
     u=parse(json.dumps(draft["body"]),review,draft.get("plan"))
     lines=json.loads(backup["script.json"])
-    iterator=iter(x.text for b in lesson_script(n,u) for x in b)
+    iterator=iter(x.text for b in lesson_script(n,u,paired=paired) for x in b)
     if any(x["spoken"] not in iterator for x in lines):
         raise Stop("script_changed")
     with tempfile.TemporaryDirectory() as path:
         root=Path(path)
         out=root/"lesson"
-        render_directed(out,n,u,draft["source"],draft["trace"])
+        render_directed(out,n,u,draft["source"],draft["trace"],paired=paired)
         identity=lambda rows:[(x["speaker"],x["section"],x["spoken"]) for x in rows]
         if identity(lines)!=identity(json.loads((out/"script.json").read_text())):
             raise Stop("restore_mismatch")
