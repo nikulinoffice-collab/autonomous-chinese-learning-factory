@@ -450,11 +450,11 @@ def accept(raw, role, s, api, review, model, apply, normalize):
         if f"{field}[{i}]" in errors:
             rows[i] = None
         elif rows[i]:
-            from .agents import normalize_hanzi
+            from .agents import join_clauses, normalize_hanzi
             from .repair import bounds
 
             rows[i] = [
-                normalize_hanzi(rows[i][0], *bounds(field, api.course_plan)),
+                normalize_hanzi(rows[i][0] if field == "words" else join_clauses(rows[i][0]), *bounds(field, api.course_plan)),
                 rows[i][1],
             ]
     if field in errors and all(rows):

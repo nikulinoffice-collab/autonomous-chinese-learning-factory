@@ -24,22 +24,17 @@ def key(line):
 
 def prepare(root, n, blocks, *, cloud=True):
     from .recovery import current, digest
-    from .yunxi import path_for, prepare_audio
+    from .yunxi import path_for, prepare_audio, script
 
     if not cloud:
         raise ValueError("voice profile")
     job = current.get()
-    chinese = {
-        line.text: line.phrase.pinyin
-        for block in blocks
-        for line in block
-        if line.phrase
-    }
+    chinese = script(blocks)
     missing = {}
     if job:
         job.mark("yunxi")
-        for text, py in chinese.items():
-            cache = "pcm-" + digest(("yunxi/" + text + "/" + py).encode())
+        for text, (py, marks) in chinese.items():
+            cache = "pcm-" + digest(("yunxi/" + marks + "/" + py).encode())
             saved = job.load(cache)
             if saved is None:
                 missing[text] = cache
@@ -149,6 +144,7 @@ def encode(root, out, n, events, cloud=True):
     if not cloud:
         raise ValueError("voice profile")
     from . import motion
+    from .punctuation import marked
 
     subs = []
     details = []
@@ -172,7 +168,7 @@ def encode(root, out, n, events, cloud=True):
             caption = (
                 "Listen closely"
                 if line.hidden
-                else f"{line.text}   {line.phrase.pinyin}\n{line.phrase.gloss}"
+                else f"{marked(line.text, line.phrase.gloss)}   {line.phrase.pinyin}\n{line.phrase.gloss}"
                 if line.phrase
                 else line.text
             )

@@ -76,10 +76,12 @@ ASKS = re.compile(
 )
 NOT_ASKING = re.compile("没什么|谁都|哪都|什么都|怎么都")
 BARE = re.compile(
-    r"(?i)\bwhere(?:'s| is| are) (?!(?:the|a|an|my|your|his|her|our|their|its|this|that|these|those|it|he|she|they|we|you|everyone|everybody|all|some)\b)[a-z]"
+    r"\b[Ww]here(?:'s| is| are) (?!(?:the|a|an|my|your|his|her|our|their|its|this|that|these|those|it|he|she|they|we|you|everyone|everybody|all|some)\b)[a-z]"
 )
-# 吗 cannot close a sentence that already has a question word.
+# 吗 cannot close a sentence that already has a question word. In 吃点什么吗 and 有什么问题吗
+# the word means "something", in 你知道他是谁吗 it belongs to what is known.
 DOUBLE_ASK = re.compile("(?:什么|怎么|哪|谁|多少|还是|有没有).*吗$")
+SOMETHING = re.compile("(?:[一有]?[点些]儿?|有)(?:什么|谁|哪)|(?:知道|记得|明白|听说|告诉我).*(?:什么|怎么|哪|谁|多少)")
 MIN_HANZI = 14
 MIN_FIRST = 9  # 你好 / 你好吗 / 我很好 / 谢谢 is a complete talk, 请喝茶 / 谢谢 / 好喝吗 / 很好喝 too
 SHORT_TURNS = 9  # courses whose turns are at most this long may keep such talks
@@ -91,6 +93,11 @@ def full_sentence(z):
 
 def asks(z):
     return bool(ASKS.search(z)) and not NOT_ASKING.search(z)
+
+
+def invites(z, reply):
+    """我们去看电影吧 / 好我很想去 is a proposal and its answer, 请喝茶 / 谢谢 an offer and its answer."""
+    return len(z) > 2 and (z.endswith("吧") and not z.startswith("好吧") or z.startswith("请") and "谢" in reply)
 
 
 def polish(z, english):
@@ -119,7 +126,8 @@ def scene(rows, least=MIN_HANZI):
     if sum(len(z) for z, _ in rows) < least:
         return {"scene": "TOO_THIN use fuller natural turns"}
     questions = [e.endswith("?") for _, e in rows]
-    if not any(a and not b for a, b in zip(questions, questions[1:], strict=False)):
+    offers = [invites(a[0], b[0]) for a, b in zip(rows, rows[1:], strict=False)]
+    if not any((a or o) and not b for a, o, b in zip(questions, offers, questions[1:], strict=False)):
         return {"scene": "NO_REPLY one person must ask and the other must answer"}
     errors = {}
     if len(loose) == 2:
@@ -127,7 +135,7 @@ def scene(rows, least=MIN_HANZI):
     if questions[-1]:
         errors["4"] = "NO_ENDING answer or settle it, not a question"
     for i, (z, e) in enumerate(rows):
-        if DOUBLE_ASK.search(z):
+        if DOUBLE_ASK.search(z) and not SOMETHING.search(z):
             errors[str(i + 1)] = "DOUBLE_QUESTION drop 吗 after a question word"
         if BARE.search(e):
             errors[str(i + 1)] = "ENGLISH_ARTICLE use the, a or my"

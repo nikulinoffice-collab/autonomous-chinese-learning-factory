@@ -154,9 +154,8 @@ def row_value(row, p):
         or not all(isinstance(v, str) for v in row)
     ):
         raise ValueError("pair")
-    # A pause inside one spoken turn is natural. The renderer shows Hanzi only.
-    z = re.sub("(?<=[一-鿿])[，、,] ?(?=[一-鿿])", "", row[0])
-    z = agents.normalize_hanzi(z, *repair.bounds("dialogs", p))
+    # A pause inside one spoken turn is natural.
+    z = agents.normalize_hanzi(agents.join_clauses(row[0]), *repair.bounds("dialogs", p))
     agents.reading(z)
     return [z, story.polish(z, agents.english(row[1], story.ENGLISH_WORDS))]
 

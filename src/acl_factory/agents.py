@@ -163,8 +163,13 @@ def same_sounds(py, z):
     now = reading(z).split()
     old = py.split()
     return len(old) == len(now) and all(
-        a == b or a.translate(PLAIN) == b for a, b in zip(old, now)
+        a == b or a.translate(PLAIN) == b or (a, b) in (("bù", "bú"), ("shuí", "shéi")) for a, b in zip(old, now)
     )
+
+
+def join_clauses(value):
+    """你好，你好吗 is one spoken line. punctuation.py puts the pause back for the voice and the screen."""
+    return re.sub("(?<=[一-鿿])[，、,] ?(?=[一-鿿])", "", value) if isinstance(value, str) else value
 
 
 def normalize_hanzi(value, lower, upper):
@@ -200,6 +205,8 @@ def parse(raw, review, plan=None):
     }:
         raise ValueError("schema")
 
+    from .punctuation import voiced
+
     def rows(items, count, word=False):
         if not isinstance(items, list) or len(items) not in count:
             raise ValueError("row count")
@@ -218,7 +225,8 @@ def parse(raw, review, plan=None):
             if word and plan and z in plan["meanings"]:
                 g = plan["meanings"][z]
             words = 5 if word else ENGLISH_WORDS if plan else 8
-            out.append(Phrase(z, reading(z), english(g, words)))
+            g = english(g, words)
+            out.append(Phrase(z, voiced(z, g, reading(z)), g))
         return tuple(out)
 
     words = rows(obj["words"], (6, 7, 8), True)

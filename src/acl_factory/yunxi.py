@@ -12,12 +12,22 @@ def path_for(root, text):
     return root / (hashlib.sha256(text.encode()).hexdigest() + ".zh")
 
 
+def script(blocks):
+    """{characters: [reading, the same characters with commas and an end mark]}"""
+    from .punctuation import marked
+
+    out = {}
+    for x in (x for b in blocks for x in b if x.phrase):
+        text = marked(x.text, getattr(x.phrase, "gloss", ""))
+        # A word that is also a whole sentence keeps the calm reading of the word.
+        if x.text not in out or len(text) < len(out[x.text][1]):
+            out[x.text] = [x.phrase.pinyin, text]
+    return out
+
+
 def prepare_audio(root, blocks, checkpoint=None):
     lines = {
-        x.text: x.phrase.pinyin
-        for b in blocks
-        for x in b
-        if x.phrase and not path_for(root, x.text).exists()
+        z: row for z, row in script(blocks).items() if not path_for(root, z).exists()
     }
     if lines:
         (root / "mandarin.json").write_text(json.dumps(lines))
@@ -61,7 +71,24 @@ def prepare_audio(root, blocks, checkpoint=None):
     return speak
 
 
-def tokens(py, vocab, z=""):
+MARKS = {"，": ",", "？": "?", "！": "!", "。": "."}
+
+
+def tokens(py, vocab, z="", text=""):
+    """Each clause has its own tones: a pause keeps 好 low in 你好，你好吗."""
+    from .punctuation import clauses
+
+    syllables, parts, out, at = py.split(), clauses(text), [], 0
+    if "".join(part for part, _ in parts) != z or len(syllables) != len(z):
+        return sounds(py, vocab, z) + [vocab["."]]
+    for part, mark in parts:
+        said = " ".join(syllables[at : at + len(part)])
+        out += sounds(said, vocab, part) + [vocab.get(MARKS[mark], vocab["."])]
+        at += len(part)
+    return out
+
+
+def sounds(py, vocab, z=""):
     from misaki.transcription import pinyin_to_ipa
     from pypinyin.contrib.tone_convert import to_normal
 
@@ -83,7 +110,7 @@ def tokens(py, vocab, z=""):
         ("̯", ""),
     ]:
         ipa = ipa.replace(src, dst)
-    return [vocab[c] for c in ipa + "."]
+    return [vocab[c] for c in ipa]
 
 
 def engine(assets, mode=None):
@@ -119,8 +146,8 @@ def main(root, mode):
         inputs.write_text(
             json.dumps(
                 [
-                    (z, tokens(py, vocab, z))
-                    for z, py in json.loads(
+                    (z, tokens(py, vocab, z, text))
+                    for z, (py, text) in json.loads(
                         (root / "mandarin.json").read_text()
                     ).items()
                 ]

@@ -766,7 +766,12 @@ def test_checked_tables_do_not_change_by_accident():
     from hashlib import sha256
 
     tables = json.dumps([starter.POOL, starter.FACTS, starter.NAMES], ensure_ascii=False)
-    assert sha256(tables.encode()).hexdigest() == "8ee53326d7eea85bbb78bb650531def22b9cc0f8389e2a6b42c6f00af94bd99c"
+    assert sha256(tables.encode()).hexdigest() == "714b1210819a845343b00d85bd9ceefbcc7e2e8434e4588c8cb766b23d745015"
+
+
+def test_every_word_has_its_own_translation():
+    glosses = [g for _, g in starter.POOL]
+    assert not {g for g in glosses if glosses.count(g) > 1}
 
 
 def test_a_lesson_needs_a_word_to_ask_with(tool):

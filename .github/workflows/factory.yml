@@ -11,8 +11,6 @@ on:
         description: Curriculum level
         required: true
         default: HSK1
-  schedule:
-    - cron: "17 6 * * 1"
 
 permissions:
   contents: read

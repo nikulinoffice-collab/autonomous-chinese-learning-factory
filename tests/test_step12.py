@@ -219,6 +219,27 @@ def test_saved_script(monkeypatch, markers, tmp_path):
     writer.assert_called_once()
 
 
+def test_an_approved_lesson_survives_a_new_plan(monkeypatch):
+    """After an update the plan may differ. The reviewed lesson is finished with its own plan."""
+    from acl_factory import course_engine
+
+    j = Mock(n=1, history=[])
+    plan = {"kind": "learn", "policy": 152, "old": True}
+    body, trace = {"words": []}, ["reviewed by r"]
+    draft = dict(version="old", plan=plan, body=body, trace=trace, source="w",
+                 binding17=memory.binding(1, [], plan, body, trace, "w"))
+    j.state = {"draft": draft}
+    monkeypatch.setattr(course_engine, "prepare", lambda *a: ({"kind": "learn", "new": True}, ()))
+    monkeypatch.setattr(memory, "parse", lambda raw, review, used: (json.loads(raw), used))
+    monkeypatch.setattr(memory, "generate", Mock(side_effect=AssertionError))
+    assert memory.approved(j) == ((body, plan), "w", trace)
+    changes = dict(plan={**plan, "old": False}, body={"words": [1]}, trace=["w"], source="r", binding17="0")
+    for key, value in changes.items():
+        j.state = {"draft": {**draft, key: value}}
+        with pytest.raises(ValueError, match="stale approval"):
+            memory.approved(j)
+
+
 def test_saved_audio(tmp_path, monkeypatch):
     monkeypatch.setattr(yunxi.subprocess, "run", Mock(side_effect=AssertionError))
     yunxi.path_for(tmp_path, "X").write_bytes(b"X")

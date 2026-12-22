@@ -91,7 +91,8 @@ def normalize(body, p, review, known, history=()):
             try:
                 if not isinstance(row, list) or len(row) != 2:
                     raise ValueError("pair")
-                z = a.normalize_hanzi(row[0], *bounds(key, p))
+                text = row[0] if key == "words" else a.join_clauses(row[0])
+                z = a.normalize_hanzi(text, *bounds(key, p))
                 if z in local or (z in seen and key != "dialogs"):
                     raise ValueError("duplicate")
                 if key == "words":

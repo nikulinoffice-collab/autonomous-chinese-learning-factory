@@ -178,3 +178,29 @@ def test_example_labels_are_replaced():
     assert "我喝茶" in section_repair.prompt(s, "grammar", api, "")
     assert not section_repair.accept(data, "grammar", s, api, (), "a", staged.apply_section, staged.normalize)
     assert s["slots"]["grammar"]["examples"][1] is None and s["slots"]["grammar"]["examples"][0]
+
+
+@pytest.mark.parametrize("english", ["Where is Anna?", "Where is Mom?", "Where is Li Ming?", "Where's my tea?"])
+def test_a_name_needs_no_article(english):
+    rows = [["安娜在哪", english], ["她在家", "She is at home."], ["她忙吗", "Is she busy?"], ["她不忙", "She is not busy."]]
+    assert story.scene(rows, story.MIN_FIRST) == {}
+
+
+@pytest.mark.parametrize("z,wrong", [
+    ("你想吃点什么吗", False), ("你想喝些什么吗", False), ("你有什么问题吗", False), ("你知道他是谁吗", False),
+    ("你叫什么名字吗", True), ("你要吃什么吗", True), ("你去哪里吗", True), ("他是谁吗", True),
+])
+def test_a_question_word_may_mean_something(z, wrong):
+    rows = [[z, "Really, do you?"], ["有我想问你", "Yes, I want to ask you."], ["好你说吧", "Sure, go ahead."], ["谢谢你", "Thank you."]]
+    assert ("1" in story.scene(rows)) == wrong
+
+
+def test_an_invitation_needs_no_question():
+    rows = [["今天天气很好", "The weather is nice today."], ["我们去看电影吧", "Let's go to the movies."],
+            ["好我很想去", "Sure, I'd love to go."], ["那我们走吧", "Then let's go."]]
+    assert story.scene(rows) == {}
+    offer = [["你好安娜", "Hello, Anna."], ["请喝茶", "Please have some tea."], ["谢谢你", "Thank you."], ["不客气", "You're welcome."]]
+    assert story.scene(offer, story.MIN_FIRST) == {}
+    alone = [["今天天气很好", "The weather is nice today."], ["我很喜欢北京", "I like Beijing a lot."],
+             ["我也喜欢北京", "I like Beijing too."], ["好吧我们走了", "All right, we are leaving."]]
+    assert "NO_REPLY" in story.scene(alone)["scene"]

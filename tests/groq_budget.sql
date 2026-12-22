@@ -17,12 +17,12 @@ begin
  assert pg_temp.answer(200,7200,100)=60;
  assert pg_temp.answer(400,7100,100)=60, 'a malformed answer keeps the ceiling';
  assert pg_temp.answer(500,7000)=60, 'an outage has no headers';
- assert pg_temp.answer(429,6900,100)=60, 'a rate limit older than an hour';
- assert pg_temp.answer(429,60,100)=7, 'a fresh rate limit';
+ assert pg_temp.answer(429,60,100)=60, 'one busy model does not stop the others';
+ assert pg_temp.answer(429,59)=60, 'a rate limit without headers';
  assert pg_temp.answer(200,30,20)=12, 'a smaller account';
  assert pg_temp.answer(200,29,100,6000)=7, 'an account with fewer tokens';
  assert pg_temp.answer(200,28,100)=60;
- assert pg_temp.answer(403,27)=7, 'access refused';
+ assert pg_temp.answer(403,27)=60, 'the ledger waits after a refusal, the ceiling stays';
  delete from lesson_private.script_events;
  perform pg_temp.answer(200,10,100);
 

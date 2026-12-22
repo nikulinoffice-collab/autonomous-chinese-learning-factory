@@ -12,6 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from .lesson_v2 import TITLES
 from .pathway import lesson_at, slot
+from .punctuation import beside
 from .tones import tone
 
 INK = "#18294A"
@@ -531,6 +532,7 @@ def vocab(d, p, active, stroke, anim):
     syllables = SYL[p.hanzi]
     count = len(syllables)
     spacing = min(207, 617 // count)
+    marks = beside(p.hanzi, p.gloss)
     for j, (ch, syl) in enumerate(zip(p.hanzi, syllables, strict=True)):
         x = 394 + (j - (count - 1) / 2) * spacing
         t = tone(syl)
@@ -540,7 +542,11 @@ def vocab(d, p, active, stroke, anim):
                 (x - spacing * 0.46, 205, x + spacing * 0.46, 494), 25, "#FFF1C8"
             )
         if stroke is None:
-            label(d, (x, 298), ch, min(134, spacing - 14), color)
+            size = min(134, spacing - 14)
+            label(d, (x, 298), ch, size, color)
+            if marks[j]:
+                low = 0.2 if marks[j] in "，。" else 0.05
+                label(d, (x + size * 0.47, 298 + size * low), marks[j], max(34, round(size * 0.55)), INK, "lm")
         else:
             side = min(151, spacing - 20)
             d.rectangle(

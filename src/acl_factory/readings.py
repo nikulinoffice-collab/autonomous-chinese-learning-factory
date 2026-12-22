@@ -259,4 +259,10 @@ def adjust(z, syllables):
     for i, ch in enumerate(z):
         if ch == "一":
             out[i] = one(z, i, out[i + 1] if i + 1 < len(z) else "")
+        elif ch == "谁":
+            out[i] = "shéi"  # Textbooks teach shéi, the dictionary lists shuí first.
+    # The screen shows the spoken tone of 不 as it does for 一: bú shì, bù hǎo.
+    for i, ch in enumerate(z[:-1]):
+        if ch == "不" and out[i] == "bù" and set(out[i + 1]) & FALLING:
+            out[i] = "bú"
     return out

@@ -134,6 +134,7 @@ def approved(job):
                 "neutral.json",
                 "second.json",
                 "readings.py",
+                "punctuation.py",
                 "script_qa.py",
                 "memory.py",
             )
@@ -141,20 +142,24 @@ def approved(job):
     ).hexdigest()
     d = job.state["draft"]
     if d:
+        # The approval binds its own plan. A newer version may plan this lesson differently,
+        # the approved one is still finished as it was reviewed.
+        bound = "binding17" in d and d["plan"].get("policy") == 152
         valid = (
             d["binding17"]
-            == binding(n, job.history, plan, d["body"], d["trace"], d["source"])
-            if "binding17" in d
+            == binding(n, job.history, d["plan"], d["body"], d["trace"], d["source"])
+            if bound
             else d["version"] == version or reviewed_checkpoint(job.state, d)
         )
         if (
             not valid
-            or d["plan"] != plan
+            or not bound
+            and d["plan"] != plan
             or not d["trace"]
             or not d["trace"][-1].startswith("reviewed by ")
         ):
             raise ValueError("stale approval")
-        return parse(json.dumps(d["body"]), review, plan), d["source"], d["trace"]
+        return parse(json.dumps(d["body"]), review, d["plan"]), d["source"], d["trace"]
     api = Budget(ledger=lesson_ledger())
     api.job = job
     api.version = version
