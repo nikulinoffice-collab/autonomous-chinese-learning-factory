@@ -4,6 +4,7 @@ import itertools
 import json
 import math
 import os
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -26,11 +27,15 @@ TONES = ["#667182", "#C32D43", "#BB5704", "#008058", "#255BBD"]
 STROKES = json.loads(Path(__file__).with_name("strokes.json").read_text())
 SYL = {}
 CURRENT_TITLE = None
+CURRENT_THEME = None
+GREETING = False
 
 
 def register(u):
-    global CURRENT_TITLE
+    global CURRENT_TITLE, CURRENT_THEME, GREETING
     CURRENT_TITLE = u.scene if getattr(u, "plan", None) else None
+    CURRENT_THEME = theme_for(u) if CURRENT_TITLE else None
+    GREETING = bool(CURRENT_TITLE and GREET.search(CURRENT_TITLE.lower()))
     base.cache_clear()
     SYL.clear()
     SYL.update({p.hanzi: p.pinyin.split() for p in u.approved})
@@ -74,6 +79,39 @@ THEMES = [
     "hotel",
     "tea",
 ]
+
+
+# The drawn places and the lesson words that belong to them.
+PLACES = {
+    "tea": "tea coffee drink water milk juice sugar cup cafe restaurant eat food rice noodles meal dish dinner lunch breakfast hungry thirsty menu tasty",
+    "market": "buy buying shop shopping store market price money yuan pay cheap expensive fruit apple vegetable clothes sell",
+    "home": "home house family mom dad mother father brother sister son daughter child kid sleep bed room dog cat cook clean live",
+    "school": "school student teacher class study learn book read write character language chinese homework exam word",
+    "hotel": "hotel reservation reception luggage",
+    "train": "train station ticket travel trip bus subway airport plane car taxi ride",
+    "rain": "rain raining umbrella weather snow cloudy",
+    "party": "party birthday celebrate celebration gift holiday festival dance",
+    "city": "city street direction directions road office hospital doctor bank where turn map",
+    "park": "greet greeting hello meet meeting name introduce introducing friend goodbye walk sport run play tree",
+}
+PLACE = {word: place for place, words in PLACES.items() for word in words.split()}
+GREET = re.compile(r"\b(?:greet|hello|meet|introduc)")
+
+
+def theme_for(u):
+    """Choose the drawn place by what the lesson is about, the title counts most."""
+    votes = dict.fromkeys(PLACES, 0)
+    for text, weight in [(u.scene, 4)] + [(p.gloss, 1) for p in u.words]:
+        for word in re.findall("[a-z]+", text.lower()):
+            place = PLACE.get(word) or PLACE.get(word.removesuffix("s"))
+            if place:
+                votes[place] += weight
+    best = max(votes, key=votes.get)
+    return best if votes[best] else "park"
+
+
+def theme_of(n):
+    return CURRENT_THEME or THEMES[slot(n)]
 
 
 @lru_cache(60)
@@ -281,7 +319,7 @@ def scene(theme):
 
 
 def backdrop(im, n):
-    card = scene(THEMES[slot(n)])
+    card = scene(theme_of(n))
     im.paste(card, (768, 103), mask=mask())
 
 
@@ -295,7 +333,7 @@ def mask():
 def prop(d, n):
     d.rounded_rectangle((768, 586, 1227, 644), 26, "#D08657")
     pill(d, 768, 582, 459, 19, "#FFCF8F")
-    theme = THEMES[slot(n)]
+    theme = theme_of(n)
     if theme == "tea":
         d.ellipse((1090, 522, 1141, 569), outline=WHITE, width=11)
         d.rounded_rectangle((1023, 510, 1110, 586), 18, WHITE)
@@ -310,7 +348,7 @@ def prop(d, n):
         for j, c in enumerate((INK, GOLD, CORAL)):
             pill(d, 809 + 8 * (j % 2), 568 - j * 18, 111, 18, c)
             pill(d, 822 + 8 * (j % 2), 573 - j * 18, 91, 7, WHITE)
-    if slot(n) == 1:
+    if GREETING if CURRENT_THEME else slot(n) == 1:
         d.rounded_rectangle((952, 513, 1068, 570), 10, WHITE, INK, 3)
         label(d, (1010, 541), "HELLO", 25, BLUE)
 

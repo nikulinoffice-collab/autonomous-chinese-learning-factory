@@ -131,6 +131,7 @@ def approved(job):
                 "course_engine.py",
                 "lesson_v2.py",
                 "standard.json",
+                "neutral.json",
                 "script_qa.py",
                 "memory.py",
             )

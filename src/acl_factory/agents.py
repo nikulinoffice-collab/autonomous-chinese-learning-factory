@@ -6,12 +6,15 @@ import os
 import re
 import zipfile
 from dataclasses import dataclass
+from functools import lru_cache
+from pathlib import Path
 
 from .curriculum import Phrase
 from .gateway import Denied
 from .pathway import CATALOG, lesson_at, objective
 from .story import ENGLISH_WORDS
 
+PLAIN = str.maketrans("āēīōūǖáéíóúǘǎěǐǒǔǚàèìòùǜ", "aeiouü" * 4)
 OFFSETS = (1, 3, 7, 14, 28)
 ROUTES = ("glm-4.7-flash", "openrouter/free", "openai/gpt-oss-20b", "cf/gpt-oss-120b")
 
@@ -50,6 +53,29 @@ def english(s, limit):
     return s.strip().replace("’", "'")
 
 
+@lru_cache(1)
+def neutral():
+    """Words with a light syllable, from CC-CEDICT. See neutral.LICENSE.txt."""
+    return json.loads(Path(__file__).with_name("neutral.json").read_text("utf8"))
+
+
+def lighten(z, syllables):
+    """pypinyin gives xiè xiè and péng yǒu. Speech and textbooks have xiè xie, péng you."""
+    from pypinyin import Style, lazy_pinyin
+
+    table, out, i = neutral(), list(syllables), 0
+    while i < len(z):
+        size = next((k for k in (4, 3, 2) if z[i : i + k] in table), 1)
+        if size > 1:
+            # The word keeps its own reading, whatever stands around it.
+            word = z[i : i + size]
+            out[i : i + size] = lazy_pinyin(word, style=Style.TONE)
+            for j in table[word]:
+                out[i + int(j)] = out[i + int(j)].translate(PLAIN)
+        i += size
+    return out
+
+
 def reading(z):
     from pypinyin import Style, lazy_pinyin
 
@@ -58,7 +84,16 @@ def reading(z):
         re.fullmatch("[a-züāēīōūǖáéíóúǘǎěǐǒǔǚàèìòùǜ]+", s) for s in syllables
     ):
         raise ValueError("pinyin")
-    return " ".join(syllables)
+    return " ".join(lighten(z, syllables))
+
+
+def same_sounds(py, z):
+    """Archived lessons keep the full tones they were released with."""
+    now = reading(z).split()
+    old = py.split()
+    return len(old) == len(now) and all(
+        a == b or a.translate(PLAIN) == b for a, b in zip(old, now)
+    )
 
 
 def normalize_hanzi(value, lower, upper):
@@ -160,7 +195,7 @@ def previous(n, store):
                 pool = [Phrase(*r) for r in entries]
                 if not 6 <= len(pool) <= 8 or any(
                     not re.fullmatch("[一-鿿]{1,4}", p.hanzi)
-                    or p.pinyin != reading(p.hanzi)
+                    or not same_sounds(p.pinyin, p.hanzi)
                     or english(p.gloss, 5) != p.gloss
                     for p in pool
                 ):

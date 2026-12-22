@@ -1,0 +1,5 @@
+neutral.json is derived from CC-CEDICT, https://www.mdbg.net/chinese/dictionary?page=cc-cedict
+License: Creative Commons Attribution-ShareAlike 4.0 International,
+https://creativecommons.org/licenses/by-sa/4.0/
+Changes: only words with a light (neutral tone) syllable were kept, as positions of that
+syllable. Built by tools/build_neutral.py. The derived file is shared under the same license.

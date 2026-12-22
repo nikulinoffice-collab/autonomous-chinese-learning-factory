@@ -319,7 +319,7 @@ def rebuild(store,n,backup):
     preflight()
     paired=bool(json.loads(backup["teaching.json"]).get("echo_pairs"))
     if (Path(__file__).with_name("standard.json").read_text()!=backup["standard"]
-        and digest(backup["standard"].encode()) not in {"3392cc66b3ff9df25b22496a155d75ee0500485f8672d990f051af2cc588cf0c","7e3c23ee2a3b6f5f3a2fea59ef5e3b351fc0d3a94b0e4fc9c1b792ed4229d301","ecac9b077aad39a00b0c23c9b014288832f1b232d69100507f0239a12b9eec09","3ff71b771dd24f36b0445df95988b9234a364aa4598237369cd4006574cda8ab"}):
+        and digest(backup["standard"].encode()) not in {"e4b15f2f226a57910f0414984c5eb0d739be555357fba94ee6bf1fb09214d4e6","3392cc66b3ff9df25b22496a155d75ee0500485f8672d990f051af2cc588cf0c","7e3c23ee2a3b6f5f3a2fea59ef5e3b351fc0d3a94b0e4fc9c1b792ed4229d301","ecac9b077aad39a00b0c23c9b014288832f1b232d69100507f0239a12b9eec09","3ff71b771dd24f36b0445df95988b9234a364aa4598237369cd4006574cda8ab"}):
         raise Stop("standard_changed")
     draft=backup["draft"]
     review=tuple(Phrase(*x) for x in backup["selected"])
