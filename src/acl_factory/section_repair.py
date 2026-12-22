@@ -3,7 +3,7 @@
 import re
 from copy import deepcopy
 
-from . import starter, story
+from . import grammar_lab, starter, story
 from .repair import compact
 
 VERSION = "163.1"
@@ -105,6 +105,8 @@ def request(s, role, api):
     if "starter" in api.course_plan and {"scene", "words"} <= set(shape):
         # Comparing three ideas first gives a better topic than taking the first one.
         shape = {"ideas": "English", **shape}
+    if role == "grammar" and "grammar" in shape and grammar_lab.inventing(s, api):
+        shape = {"point": "ZH", **shape, "broken": "ZH"}
     api.shape = shape
     api.edit_count = (
         len(need) - int(field in need) + (len(gaps) if field in need else 0)
@@ -152,9 +154,21 @@ def prompt(s, role, api, base):
                 f"Examples use only vocab and known words, at most {p['turn_max']} Hanzi"
             )
         if "starter" in p:
-            context["fact_to_teach"] = starter.fact(p, b["words"]) or story.FACTS[
-                p["form"]
-            ]
+            if getattr(api, "correction", None):
+                context["fact_to_teach"] = b.get("grammar", "")
+            elif grammar_lab.inventing(s, api):
+                if "grammar" in shape:
+                    requirements.update(grammar_lab.requirements())
+                    context["earlier_rules"] = grammar_lab.earlier(api)[-10:]
+                    context["new_grammar_words"] = [
+                        w for w, _ in b["words"] if w in dict(starter.FACTS)
+                    ]
+                else:
+                    context["fact_to_teach"] = fixed["grammar"]
+            else:
+                context["fact_to_teach"] = starter.fact(p, b["words"]) or story.FACTS[
+                    p["form"]
+                ]
         elif not p.get("anchor") and p.get("form") in story.FACTS:
             context["fact_to_teach"] = story.FACTS[p["form"]]
         lines = [r[0] for r in b["dialogs"]]
@@ -287,6 +301,23 @@ def accept(raw, role, s, api, review, model, apply, normalize):
     if role == "grammar" and str(merged.get("grammar", "")).rstrip().endswith("?"):
         errors["grammar"] = "state the rule, not a question"
         valid.pop("grammar", None)
+    if (
+        role == "grammar"
+        and "grammar" in valid
+        and "grammar" not in old
+        and grammar_lab.inventing(s, api)
+    ):
+        why = grammar_lab.problem(
+            raw,
+            valid["grammar"],
+            [r if isinstance(r, list) and r else None for r in merged["examples"]],
+            s,
+            api,
+        )
+        if why:
+            errors["grammar"] = why
+            valid.pop("grammar")
+            s["rule_fails"] = s.get("rule_fails", 0) + 1
     if role == "grammar" and api.course_plan.get("closed"):
         known = {w for w, _ in s["body"]["words"]} | set(api.history)
         for i, row in enumerate(merged["examples"]):

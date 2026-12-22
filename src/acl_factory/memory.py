@@ -124,6 +124,7 @@ def approved(job):
                 "script_review.py",
                 "story.py",
                 "starter.py",
+                "grammar_lab.py",
                 "free_routes.py",
                 "model_routing.py",
                 "gateway.py",

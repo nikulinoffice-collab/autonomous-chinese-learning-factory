@@ -260,7 +260,7 @@ def instruction(role, s, api, review, u=None):
         if getattr(api, "smart", False):
             from . import script_review
 
-            return script_review.talk(s, p, digest) or script_review.prompt(
+            return script_review.single(s, p, digest) or script_review.prompt(
                 s, head, u, review, digest
             )
         audit = head + (
@@ -803,7 +803,9 @@ def produce(n, api, review, pool):
                 from . import script_review
 
                 groups = verdict(
-                    script_review.expand(raw) if smart else raw, s["body"], notices
+                    script_review.expand(raw, s, digest) if smart else raw,
+                    s["body"],
+                    notices,
                 )
                 if smart:
                     for actions in groups.values():
@@ -816,7 +818,9 @@ def produce(n, api, review, pool):
                     if groups:
                         s.pop("review165", None)
                     elif step:
-                        s[step] = script_review.talk_digest(s, digest)
+                        s["checked"][step] = script_review.step_digest(
+                            s, step, digest
+                        )
                         partial_review = True
                         code = "part_pass"
                     else:

@@ -17,7 +17,7 @@ ONE = [
      "words": [["你好", "hi"], ["你", "you"], ["我", "I"], ["他", "he"], ["很", "very"], ["好", "good"], ["吗", "?"], ["谢谢", "thanks"]]},
     {"dialogs": [["你好", "Hello!"], ["你好你好吗", "Hello! How are you?"], ["我很好谢谢", "I'm very well, thank you."], ["谢谢你", "Thank you."]]},
     {"dialogs": [["你很好", "You are very kind."], ["谢谢他好吗", "Thanks. Is he well?"], ["他很好", "He is very well."], ["很好谢谢你", "Very good, thank you."]]},
-    {"grammar": "Add this small word to the end to make a question.", "homework": "Greet two people in Mandarin",
+    {"point": "很", "broken": "很他好吗", "grammar": "Put hen between the person and the adjective.", "homework": "Greet two people in Mandarin",
      "examples": [["他很好吗", "Is he very well?"], ["我很好", "I am very well."]]},
 ]
 TWO = [
@@ -31,10 +31,10 @@ TWO = [
 THREE = [
     {"ideas": "drinks, food, family", "scene": "How to Talk About Drinks",
      "words": [["喝", "drink"], ["什么", "what"], ["茶", "tea"], ["水", "water"], ["咖啡", "coffee"], ["喜欢", "like"], ["要", "want"]]},
-    {"dialogs": [["你喝什么", "What do you drink?"], ["我喝茶", "I drink tea."], ["你喝咖啡吗", "Do you drink coffee?"], ["我不喝咖啡", "I don't drink coffee."]]},
+    {"dialogs": [["你喝什么", "What do you drink?"], ["我喝茶", "I drink tea."], ["你喝咖啡吗", "Do you drink coffee?"], ["我不要咖啡", "I don't want coffee."]]},
     {"dialogs": [["她喝什么呢", "And what does she drink?"], ["她喝水", "She drinks water."], ["老师也喝水吗", "Does the teacher drink water too?"], ["老师喜欢喝茶", "The teacher likes to drink tea."]]},
-    {"grammar": "The question word stays where the answer goes.", "homework": "Ask a friend what they drink",
-     "examples": [["他喝什么", "What does he drink?"], ["他要咖啡", "He wants coffee."]]},
+    {"point": "喝", "broken": "他咖啡喝", "grammar": "The verb always comes before the thing you drink.", "homework": "Ask a friend what they drink",
+     "examples": [["他喝什么", "What does he drink?"], ["他喝咖啡", "He drinks coffee."]]},
 ]
 
 
@@ -51,10 +51,22 @@ def tool(monkeypatch):
     return module
 
 
+def BLIND(text, broken=None, true=True):
+    """The checking model finds the odd sentence among the shuffled ones."""
+    rows = json.loads(text.split("Sentences ")[1].split(" Rule about ")[0])
+    bad = broken or ("很他好吗", "他咖啡喝", "我去旅游周末")
+    return {"wrong": [int(k) for k, z in rows.items() if z in bad], "rule_true": true}
+
+
+def reply(answers, text):
+    answer = answers.pop(0)
+    return json.dumps(answer(text) if callable(answer) else answer, ensure_ascii=False)
+
+
 def before(tool, lesson):
     history = []
     for answers in (ONE, TWO)[: lesson - 1]:
-        body = {k: v for a in answers for k, v in a.items() if k != "ideas"}
+        body = {k: v for a in answers for k, v in a.items() if k in ("scene", "words", "grammar", "examples", "homework")}
         body["dialogs"] = answers[1]["dialogs"] + answers[2]["dialogs"]
         body["words"] = [[z, starter.GLOSS[z]] for z, _ in body["words"]]
         history.append(tool.record(body, history))
@@ -66,7 +78,7 @@ def run(tool, answers, lesson, calls=12):
 
     def send(path, token, body):
         sent.append(body["messages"][0]["content"])
-        content = json.dumps(answers.pop(0), ensure_ascii=False)
+        content = reply(answers, sent[-1])
         return 200, {"model": body["model"], "usage": {"total_tokens": 9},
                      "choices": [{"finish_reason": "stop", "message": {"content": content}}]}
 
@@ -110,7 +122,7 @@ def test_only_a_new_course_uses_the_plan():
 def test_factory_invents_the_topic_within_the_level(tool):
     odd = {"ideas": "x, y, z", "scene": "Who Is in Photo", "words": ONE[0]["words"][:7] + [["十块", "ten yuan"]]}
     fix = {"scene": "How to Greet People", "words": [["谢谢", "thank you"]]}
-    data, sent, passed = run(tool, [odd, fix, *ONE[1:], FINE, OK], 1)
+    data, sent, passed = run(tool, [odd, fix, *ONE[1:], FINE, BLIND, OK], 1)
     assert passed and data["body"]["scene"] == "How to Greet People"
     assert "three different things" in sent[0] and starter.TITLE_RULE in sent[1]
     assert data["body"]["words"][0] == ["你好", "hello"]  # the checked translation
@@ -133,34 +145,35 @@ def test_unknown_words():
 
 
 def test_first_lesson_end_to_end(tool):
-    data, sent, passed = run(tool, [*ONE, FINE, OK], 1)
+    data, sent, passed = run(tool, [*ONE, FINE, BLIND, OK], 1)
     assert passed and data["body"]["words"][0] == ["你好", "hello"]
     assert "ONLY vocab and known" in sent[1] and "Talks:" in sent[4]
-    assert "Independent Mandarin audit" in sent[5]
+    assert "strict Mandarin teacher" in sent[5] and "on purpose" not in sent[5]
+    assert "Independent Mandarin audit" in sent[6]
 
 
 def test_later_lesson_uses_earlier_words(tool):
-    data, sent, passed = run(tool, [*THREE, FINE, OK], 3)
+    data, sent, passed = run(tool, [*THREE, FINE, BLIND, OK], 3)
     assert passed and '"老师"' in sent[1]
 
 
 def test_unknown_word_goes_back_to_the_writer(tool):
     bad = {"dialogs": [*ONE[1]["dialogs"][:3], ["请帮我打包", "Please pack it."]]}
     fix = {"dialogs": [ONE[1]["dialogs"][3]]}
-    data, sent, passed = run(tool, [ONE[0], bad, fix, *ONE[2:], FINE, OK], 1)
+    data, sent, passed = run(tool, [ONE[0], bad, fix, *ONE[2:], FINE, BLIND, OK], 1)
     assert passed and "UNKNOWN_WORDS" in sent[2] and "打包" not in str(data["body"])
 
 
 def test_talk_check_reopens_only_the_bad_turn(tool):
     fail = {"scenes": [{"happens": "Greeting.", "bad": []}, {"happens": "Odd reply.", "bad": [4]}]}
     new = ["他很好谢谢你", "He is very well, thank you."]
-    data, sent, passed = run(tool, [*ONE, fail, {"dialogs": [new]}, FINE, OK], 1)
+    data, sent, passed = run(tool, [*ONE, fail, {"dialogs": [new]}, FINE, BLIND, OK], 1)
     assert passed and data["body"]["dialogs"][:7] == ONE[1]["dialogs"] + ONE[2]["dialogs"][:3]
     assert data["body"]["dialogs"][7] == new
 
 
 def unit(tool, answers, lesson):
-    data, _, passed = run(tool, [*answers, FINE, OK], lesson)
+    data, _, passed = run(tool, [*answers, FINE, BLIND, OK], lesson)
     assert passed
     history = before(tool, lesson)
     from acl_factory import memory
@@ -210,8 +223,8 @@ ALONE = [
                  ["我们一起去吗", "Shall we go together?"], ["好我去买火车票", "Sure, I'll buy the train tickets."]]},
     {"dialogs": [["你买火车票了吗", "Did you buy the train tickets?"], ["没有票了", "There are no tickets left."],
                  ["坐飞机去好吗", "Shall we go by plane?"], ["好我喜欢坐飞机", "Sure, I like flying."]]},
-    {"grammar": "Put the time word before the verb in Mandarin.", "homework": "Plan a weekend trip with a friend",
-     "examples": [["我周末去旅游", "I travel on the weekend."], ["他今天坐火车", "He takes the train today."]]},
+    {"point": "周末", "broken": "我去旅游周末", "grammar": "Put the time word before the verb in Mandarin.", "homework": "Plan a weekend trip with a friend",
+     "examples": [["我周末去旅游", "I travel on the weekend."], ["他周末坐火车", "He takes the train on the weekend."]]},
 ]
 
 
@@ -231,16 +244,61 @@ def test_factory_continues_alone_after_the_word_list(tool):
             "introduced": [[z, agents.reading(z), starter.GLOSS[z]] for z in fresh], "review": [r.hanzi for r in review],
             "active": fresh or plan["focus"], "topic": f"Topic {len(history)}",
             "course": plan | {"grammar": f"Rule number {len(history)}", "reviewed": True}}})
-    answers, sent = [*ALONE, FINE, OK], []
+    answers, sent = [*ALONE, FINE, BLIND, OK], []
 
     def send(path, token, body):
         sent.append(body["messages"][0]["content"])
         return 200, {"model": body["model"], "usage": {"total_tokens": 9}, "choices": [
-            {"finish_reason": "stop", "message": {"content": json.dumps(answers.pop(0), ensure_ascii=False)}}]}
+            {"finish_reason": "stop", "message": {"content": reply(answers, sent[-1])}}]}
 
     job, _, passed = tool.trial(12, send, [f"test/{c}:free" for c in "abcdefgh"], history=history)
     assert passed and job.state["work152"][0]["data"]["body"]["scene"] == "Planning a Weekend Trip"
     assert "none from known" in sent[0] and "three different things" in sent[0]
     # Basic words stay visible to the writer however long the course is.
     assert all(f'"{z}"' in sent[1] for z in ("你", "我", "吗", "北京"))
-    assert "fact_to_teach" in sent[3]
+    assert "earlier_rules" in sent[3] and "Rule number" in sent[3]
+
+
+def test_false_rule_is_replaced(tool):
+    """The checker accepts the "broken" sentence, so the rule proved nothing."""
+    second = {"point": "好", "broken": "他好很吗", "grammar": "The adjective comes last in a simple statement.",
+              "examples": ONE[3]["examples"]}
+    fixed = lambda text: BLIND(text, ("他好很吗",))  # noqa: E731
+    data, sent, passed = run(tool, [*ONE, FINE, lambda text: BLIND(text, ("none",)), second, fixed, OK], 1)
+    assert passed and data["body"]["grammar"] == second["grammar"] and data["rule_fails"] == 1
+    assert sum("Talks:" in x for x in sent) == 1  # good dialogues are not checked twice
+
+
+def test_untrue_rule_with_the_right_sentence_is_rejected(tool):
+    data, _, passed = run(tool, [*ONE, FINE, lambda text: BLIND(text, true=False)], 1, calls=6)
+    assert not passed and data["rule_fails"] == 1 and "rule" not in data
+
+
+def test_prepared_fact_is_used_after_three_failures(tool):
+    bad = dict(ONE[3], broken="我喝茶")
+    again = {"point": "很", "broken": "我喝茶", "grammar": ONE[3]["grammar"]}
+    fact = {"grammar": "Put ma at the end to ask yes or no."}
+    data, sent, passed = run(tool, [*ONE[:3], bad, again, again, fact, FINE, OK], 1)
+    assert passed and data["rule_fails"] == 3 and starter.FACTS[0][1] in sent[6]
+    assert not any("strict Mandarin teacher" in x for x in sent)
+
+
+def test_what_counts_as_a_broken_example():
+    from acl_factory import grammar_lab
+
+    assert grammar_lab.variant("很他好吗", "他很好吗") and grammar_lab.variant("他是好", "他很好")
+    assert grammar_lab.variant("我有不茶", "我没有茶")
+    assert not grammar_lab.variant("他很好", "他很好") and not grammar_lab.variant("我喝茶", "他很好吗")
+
+
+def test_rule_already_taught(tool):
+    from types import SimpleNamespace
+
+    from acl_factory import grammar_lab
+
+    api = SimpleNamespace(history={}, course_plan={"turn_max": 6},
+                          verified=[{"record": {"course": {"grammar": "Put hen between a person and an adjective."}}}])
+    s = {"body": {"words": ONE[0]["words"]}}
+    assert "already taught" in grammar_lab.problem(ONE[3], ONE[3]["grammar"], ONE[3]["examples"], s, api)
+    api.verified = []
+    assert grammar_lab.problem(ONE[3], ONE[3]["grammar"], ONE[3]["examples"], s, api) is None

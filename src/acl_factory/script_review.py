@@ -1,5 +1,6 @@
 """Independent, bounded audits. Only complete coverage may unlock CP08."""
 
+from . import grammar_lab
 from .repair import compact, decode
 from .story import REVIEW, TALK
 
@@ -21,23 +22,34 @@ CATEGORIES = [
 SIMPLE_BYTES = 2544
 
 
-def talk_digest(state, digest):
-    return digest([state["body"]["dialogs"], state["owners"].get("dialogs")])
+def step_digest(state, step, digest):
+    body, owners = state["body"], state["owners"]
+    if step == "talk":
+        return digest([body["dialogs"], owners.get("dialogs")])
+    return digest([body["grammar"], body["examples"], state["rule"], owners.get("grammar")])
 
 
-def talk(state, plan, digest):
-    """The dialogue question is asked alone and only once for the same dialogues."""
+def single(state, plan, digest):
+    """Questions that are asked alone, and only once for the same text."""
     state.pop("review_step", None)
-    if not plan.get("closed") or state.get("talk") == talk_digest(state, digest):
+    if not plan.get("closed"):
         return None
-    state["review_step"] = "talk"
-    rows = state["body"]["dialogs"]
-    return TALK + compact([rows[:4], rows[4:]])
+    done = state.setdefault("checked", {})
+    steps = ["talk"] + ["rule"] * bool(grammar_lab.pending(state))
+    for step in steps:
+        if done.get(step) == step_digest(state, step, digest):
+            continue
+        state["review_step"] = step
+        if step == "rule":
+            return grammar_lab.question(state, digest)
+        rows = state["body"]["dialogs"]
+        return TALK + compact([rows[:4], rows[4:]])
+    return None
 
 
 def scenes(obj):
     """Turn the short answer into the common verdict."""
-    found = obj["scenes"]
+    found = obj.get("scenes")
     if not isinstance(found, list) or len(found) != 2:
         raise ValueError("scenes")
     issues = []
@@ -108,10 +120,13 @@ def prompt(state, head, u, review, digest):
     )
 
 
-def expand(raw):
+def expand(raw, state=None, digest=None):
     obj = decode(raw)
-    if "scenes" in obj:
+    step = (state or {}).get("review_step")
+    if step == "talk":
         obj = scenes(obj)
+    elif step == "rule":
+        obj = grammar_lab.answer(obj, state, digest)
     if type(obj.get("issues")) != list or len(obj["issues"]) > 8:
         raise ValueError("issues")
     for pos, row in enumerate(obj["issues"]):
