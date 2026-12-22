@@ -3,6 +3,9 @@
 No topic is written here. The factory invents every topic, title, dialogue and task.
 The code only holds the level: which simple words are open now, their checked
 translations, how long a turn may be, and which grammar facts are true.
+
+The word list is only a start. When it is used up, the factory keeps going and picks
+its own new words. The known-words rule and the independent review still hold.
 """
 
 import re
@@ -69,7 +72,16 @@ TITLE_RULE = "start with How to, or with a word ending in ing"
 
 
 def words_open(known):
-    return [z for z, _ in POOL if z not in known][:OPEN]
+    """The next words of the start list, or nothing once the factory is on its own."""
+    free = [z for z, _ in POOL if z not in known][:OPEN]
+    return free if len(free) >= 12 else []
+
+
+def recall(known):
+    """Words worth showing the writer: the basics every sentence needs, then the latest."""
+    known = list(known)
+    basics = [z for z, _ in POOL[:45] if z in known]
+    return basics + [z for z in known[-40:] if z not in basics]
 
 
 def lineage(history):
@@ -86,9 +98,13 @@ def extend(p, history):
     p["closed"] = True
     p["turn_max"] = 6 if size < 20 else 7 if size < 40 else p["limit"]
     free = words_open(known)
-    if p["kind"] == "learn" and len(free) >= 12:
+    if p["kind"] == "learn":
+        number = 1 + sum(x["record"]["course"]["kind"] == "learn" for x in history)
+        taught = [text for z, text in FACTS if z in known]
         p["starter"] = {
-            "number": 1 + sum(x["record"]["course"]["kind"] == "learn" for x in history),
+            "number": number,
+            # Used when a lesson brings no new grammar word: an old rule with new words.
+            "again": taught[number % len(taught)] if taught else None,
             "open": free,
             "grammar": [z for z, _ in FACTS if z in free],
             "done": [x["record"].get("topic", "") for x in history][-12:],
@@ -101,7 +117,7 @@ def extend(p, history):
 def fact(p, words):
     """The first true statement about a grammar word this lesson introduces."""
     chosen = {z for z, _ in words}
-    return next((text for z, text in FACTS if z in chosen), None)
+    return next((t for z, t in FACTS if z in chosen), p["starter"]["again"])
 
 
 def topic_defects(p, scene, rows):
@@ -111,7 +127,7 @@ def topic_defects(p, scene, rows):
         errors["scene"] = TITLE_RULE
     chosen = [r[0] for r in rows if r]
     for i, row in enumerate(rows):
-        if row and row[0] not in plan["open"]:
+        if plan["open"] and row and row[0] not in plan["open"]:
             errors[f"words[{i}]"] = row[0] + " is not in open"
     if plan["grammar"] and not set(plan["grammar"]) & set(chosen):
         errors["words"] = "include one of " + ",".join(plan["grammar"][:8])

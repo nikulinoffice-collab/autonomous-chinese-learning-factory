@@ -60,7 +60,9 @@ def prompt(s, p, learned=()):
     needed = [w for w, _ in words if not any(w in z for z in known)]
     context = {"scene": s["body"]["scene"], "goal": p["goal"], "vocab": words}
     if p.get("closed"):
-        context["known"] = [w for w in list(learned)[-60:] if w not in dict(words)]
+        context["known"] = [
+            w for w in starter.recall(learned) if w not in dict(words)
+        ]
     if prior:
         context["forbidden_lines"] = [z for z, _ in prior]
         if needed:
@@ -211,7 +213,7 @@ def accept(data, s, api, review, apply, author, partial=False):
         ]
         return False
     # Timing edits touch one line of an already approved scene.
-    least = story.MIN_FIRST if "starter" in api.course_plan else story.MIN_HANZI
+    least = story.MIN_FIRST if api.course_plan.get("turn_max", 9) <= 6 else story.MIN_HANZI
     defects = {} if getattr(api, "correction", None) else story.scene(c["rows"], least)
     if defects:
         if "scene" in defects:

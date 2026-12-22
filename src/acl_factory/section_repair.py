@@ -139,12 +139,15 @@ def prompt(s, role, api, base):
         requirements["words"] = (
             f"{len(shape.get('words', []))} words copied from open that this talk needs, "
             "enough to ask a question and answer it, with US gloss. At least one from grammar"
+            if p["starter"]["open"]
+            else f"{len(shape.get('words', []))} new everyday words this talk needs, the most common ones people say, "
+            "only one step harder than known, 1-4 simplified Hanzi, US gloss 1-5 words, none from known"
         )
     context = {"fixed": fixed}
     if role == "grammar":
         b = s["body"]
         if p.get("closed"):
-            context["known"] = list(api.history)[-60:]
+            context["known"] = starter.recall(api.history)
             context["rule"] = (
                 f"Examples use only vocab and known words, at most {p['turn_max']} Hanzi"
             )
@@ -168,7 +171,7 @@ def prompt(s, role, api, base):
         context.update(
             open=plan["open"],
             grammar=plan["grammar"],
-            known=list(api.history)[-40:],
+            known=starter.recall(api.history),
             earlier_topics=plan["done"],
         )
     else:

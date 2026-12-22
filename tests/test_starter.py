@@ -88,9 +88,9 @@ def test_level_grows_and_never_runs_out_of_grammar_or_words():
     history, seen = [], []
     while True:
         p = starter.extend({"kind": "learn", "limit": 8}, history)
-        if "starter" not in p:
-            break
         plan = p["starter"]
+        if not plan["open"]:
+            break
         assert 12 <= len(plan["open"]) <= starter.OPEN and not set(seen) & set(plan["open"])
         fresh = (plan["grammar"][:1] + [z for z in plan["open"] if z not in plan["grammar"][:1]])[:7]
         assert not starter.topic_defects(p, "How to Talk", [[z, ""] for z in fresh])
@@ -201,3 +201,46 @@ def test_simple_greeting_is_allowed_for_beginners_only():
     assert story.scene(rows, story.MIN_FIRST) == {}
     short = [["你好", "Hello!"], ["你好吗", "How are you?"], ["我很好", "I'm fine."], ["谢谢", "Thanks."]]
     assert story.scene(short, story.MIN_FIRST) == {} and "scene" in story.scene(short)
+
+
+ALONE = [
+    {"ideas": "trips, weather, health", "scene": "Planning a Weekend Trip",
+     "words": [["火车", "train"], ["飞机", "plane"], ["票", "ticket"], ["周末", "weekend"], ["一起", "together"], ["旅游", "travel"], ["我们", "we"]]},
+    {"dialogs": [["周末你想去哪里", "Where do you want to go this weekend?"], ["我想去北京旅游", "I want to travel to Beijing."],
+                 ["我们一起去吗", "Shall we go together?"], ["好我去买火车票", "Sure, I'll buy the train tickets."]]},
+    {"dialogs": [["你买火车票了吗", "Did you buy the train tickets?"], ["没有票了", "There are no tickets left."],
+                 ["坐飞机去好吗", "Shall we go by plane?"], ["好我喜欢坐飞机", "Sure, I like flying."]]},
+    {"grammar": "Put the time word before the verb in Mandarin.", "homework": "Plan a weekend trip with a friend",
+     "examples": [["我周末去旅游", "I travel on the weekend."], ["他今天坐火车", "He takes the train today."]]},
+]
+
+
+def test_factory_continues_alone_after_the_word_list(tool):
+    from acl_factory import memory
+
+    history = []
+    while True:
+        plan, review = course_engine.prepare(history, memory.index(history))
+        fresh = []
+        if plan["kind"] == "learn":
+            if not plan["starter"]["open"]:
+                break
+            first = plan["starter"]["grammar"][:1]
+            fresh = (first + [z for z in plan["starter"]["open"] if z not in first])[:7]
+        history.append({"record": {
+            "introduced": [[z, agents.reading(z), starter.GLOSS[z]] for z in fresh], "review": [r.hanzi for r in review],
+            "active": fresh or plan["focus"], "topic": f"Topic {len(history)}",
+            "course": plan | {"grammar": f"Rule number {len(history)}", "reviewed": True}}})
+    answers, sent = [*ALONE, FINE, OK], []
+
+    def send(path, token, body):
+        sent.append(body["messages"][0]["content"])
+        return 200, {"model": body["model"], "usage": {"total_tokens": 9}, "choices": [
+            {"finish_reason": "stop", "message": {"content": json.dumps(answers.pop(0), ensure_ascii=False)}}]}
+
+    job, _, passed = tool.trial(12, send, [f"test/{c}:free" for c in "abcdefgh"], history=history)
+    assert passed and job.state["work152"][0]["data"]["body"]["scene"] == "Planning a Weekend Trip"
+    assert "none from known" in sent[0] and "three different things" in sent[0]
+    # Basic words stay visible to the writer however long the course is.
+    assert all(f'"{z}"' in sent[1] for z in ("你", "我", "吗", "北京"))
+    assert "fact_to_teach" in sent[3]
