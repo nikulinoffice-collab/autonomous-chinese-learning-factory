@@ -73,7 +73,7 @@ def problem(raw, grammar, examples, s, api):
     if starter.unknown(broken, known):
         return "broken uses a word nobody taught"
     rows = [r[0] for r in examples if r]
-    if not all(point in z for z in rows):
+    if not all(starter.uses(point, z, known) for z in rows):
         return "both examples must contain point"
     if broken in rows or not any(variant(broken, z) for z in rows):
         return "broken must be an example with only the rule broken"

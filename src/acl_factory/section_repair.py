@@ -115,10 +115,41 @@ def prepared(s, role, api):
     if text and slot.get("grammar") not in PREPARED:
         slot["grammar"] = text
         point = agents.rule_word(text)
-        rows = [r if r and point in r[0] else None for r in slot.get("examples", [])]
+        words = {w for w, _ in s["body"]["words"]} | set(api.history)
+        rows = [r if r and starter.uses(point, r[0], words) else None for r in slot.get("examples", [])]
         if rows:
             # Something must stay open, or there is nothing to ask the writer for.
             slot["examples"] = [None, *rows[1:]] if all(rows) else rows
+
+
+def exhausted(s, role, api):
+    """Every prepared rule for these words was refused. Offering one again wastes requests."""
+    return bool(
+        role == "grammar"
+        and s.get("refused_facts")
+        and "starter" in api.course_plan
+        and not getattr(api, "correction", None)
+        and not grammar_lab.inventing(s, api)
+        and "grammar" not in s.get("slots", {}).get(role, {})
+        and not starter.fact(
+            api.course_plan,
+            s["body"]["words"],
+            set(api.history),
+            grammar_lab.earlier(api),
+            s["refused_facts"],
+        )
+    )
+
+
+def restart(s, day):
+    """Begin the lesson again with other words. Keep what was refused, and the model statistics."""
+    s.setdefault("dropped", []).append(s["body"].get("scene", ""))
+    s.update(body={}, owners={}, fix={}, pending={}, fails={}, avoid={}, rejections={}, restarted=day)
+    for k in (
+        "slots locked contributors candidates row_authors dialogue_ok rule rule_fails checked "
+        "review_step review165 local_qa verdict reviewer route source units"
+    ).split():
+        s.pop(k, None)
 
 
 def request(s, role, api):
@@ -215,9 +246,9 @@ def prompt(s, role, api, base):
         plan = p["starter"]
         context.update(
             open=plan["open"],
-            grammar=plan["grammar"],
+            grammar=starter.fresh_grammar(plan, s.get("refused_facts", ())),
             known=starter.recall(api.history),
-            earlier_topics=plan["done"],
+            earlier_topics=plan["done"] + s.get("dropped", []),
         )
     else:
         context["avoid"] = list(api.history)[-40:]
@@ -324,6 +355,7 @@ def accept(raw, role, s, api, review, model, apply, normalize):
             api.course_plan,
             merged.get("scene"),
             [r if isinstance(r, list) and r else None for r in rows],
+            s.get("refused_facts", ()),
         )
         for k, why in found.items():
             errors.setdefault(k, why)
@@ -362,8 +394,9 @@ def accept(raw, role, s, api, review, model, apply, normalize):
                     errors[f"examples[{i}]"] = why
     if role == "grammar" and not getattr(api, "correction", None):
         point = agents.rule_word(str(merged.get("grammar") or ""))
+        words = {w for w, _ in s["body"]["words"]} | set(api.history)
         for i, row in enumerate(merged["examples"]):
-            if point and f"examples[{i}]" not in errors and point not in row[0]:
+            if point and f"examples[{i}]" not in errors and not starter.uses(point, row[0], words):
                 errors[f"examples[{i}]"] = "use " + point + ", the rule is about it"
             if f"examples[{i}]" not in errors and not story.full_sentence(row[0]):
                 errors[f"examples[{i}]"] = "whole sentence with a person and a verb"

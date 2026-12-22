@@ -17,9 +17,13 @@ class TimingError(ValueError):
 
 
 def rewrites(issue):
-    """True when the lesson has no single line to shorten: silence, or a fixed chapter."""
+    """True when no single line can be shortened safely.
+
+    Silence and fixed chapters have no such line. Chapters 5, 6 and 9 would change an
+    example, and examples are only proved together with their rule.
+    """
     _, kind, section, _ = issue.split()
-    return kind == "underfill" or section in ("0", "2", "3")
+    return kind == "underfill" or section in ("0", "2", "3", "5", "6", "9")
 
 
 def limits(line, i, last):

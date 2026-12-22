@@ -67,12 +67,30 @@ def rule_word(rule):
     return next(iter(HANZI.findall(rule)), None)
 
 
+# Pinyin that is also an English word a rule may need.
+SHARED = frozenset("a an ban can die do fan gang he hang lie long man me men pan she so sun to women you".split())
+
+
+def names_pinyin(rule):
+    """True when the word of the rule is also written in pinyin, as in 很 or hen."""
+    z = rule_word(rule)
+    parts = [s.translate(PLAIN).replace("ü", "u") for s in reading(z).split()]
+    whole = "".join(parts)
+    said = re.sub("['’-]", "", rule.lower())
+    if any(w not in SHARED and w in (whole, *parts) for w in re.findall("[a-z]+", said)):
+        return True
+    alias = rf"{z}['\"]?[ ,(]*(?:or |also |called |pronounced |as )?{whole}\b"
+    return bool(re.search(alias, said))
+
+
 def scalar(field, value, limit):
     """English text. A grammar rule may name one Chinese word."""
     if field != "grammar" or not isinstance(value, str) or not HANZI.search(value):
         return english(value, limit)
     if len(set(HANZI.findall(value))) > 1 or len(rule_word(value)) > 4:
         raise ValueError("English field")
+    if names_pinyin(value):
+        raise ValueError("write the Chinese word in Hanzi only, never in pinyin")
     english(spoken_rule(value), limit)
     return value.strip().replace("’", "'")
 

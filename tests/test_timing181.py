@@ -72,6 +72,8 @@ def test_impossible_estimate_asks_for_a_new_text(markers, tmp_path):
 
 
 def test_which_lengths_need_a_whole_new_lesson():
+    # An example is only proved together with its rule, so it is never edited alone.
+    assert all(timing.rewrites(f"section overflow {i} -4") for i in (5, 6, 9))
     assert timing.rewrites("section underfill 7 65") and timing.rewrites("section overflow 3 -4")
     assert not timing.rewrites("section overflow 7 -4")
 

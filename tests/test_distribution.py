@@ -6,6 +6,8 @@ from datetime import datetime, timedelta, timezone
 from unittest.mock import Mock, patch
 from acl_factory import distribution as d
 
+REAL=d.YouTube
+
 
 class Distribution(unittest.TestCase):
     def test_calendar(self):
@@ -206,9 +208,9 @@ class Queue(unittest.TestCase):
             self.assertIsNone(self.tick())
         process.assert_not_called()
 
-    def refused(self,reason):
-        self.yt.report["refusal"]=["POST","/thumbnails",403,reason]
-        self.yt.call.side_effect=d.Stop("google_403")
+    def refused(self,reason,status=400):
+        self.yt.report["refusal"]=["POST","/thumbnails",status,reason]
+        self.yt.call.side_effect=d.Stop(f"google_{status}")
         self.row["data"].update(assets=None,snippet={})
         blob=io.BytesIO()
         with zipfile.ZipFile(blob,"w") as z:
@@ -229,12 +231,46 @@ class Queue(unittest.TestCase):
         return out
 
     def test_refused_cover_steps_aside_after_four_tries(self):
-        self.assertEqual(self.refused("forbidden"),["google_403"]*3+["held_7_assets"])
+        self.assertEqual(self.refused("invalidImage"),["google_400"]*3+["held_7_assets"])
         self.assertEqual(self.row["data"]["state"],"held")
         self.assertIsNone(self.row["data"]["assets"])
 
+    def test_channel_refusal_stops_the_queue_and_keeps_the_lesson(self):
+        self.assertEqual(self.refused("forbidden",403),["google_403"]*4)
+        self.assertNotEqual(self.row["data"]["state"],"held")
+        self.assertNotIn("asset_tries",self.row["data"])
+
+    def start_upload(self,status,reason):
+        """The real request code against a fake Google, so the reason is really recorded."""
+        yt=object.__new__(REAL)
+        yt.access,yt.report="x",{}
+        answer=Mock(status=status,headers={})
+        answer.read.return_value=json.dumps({"error":{"message":"private","errors":[{"reason":reason}]}}).encode()
+        with patch.object(d,"HTTPSConnection") as conn,self.assertRaises(d.Stop) as caught:
+            conn.return_value.getresponse.return_value=answer
+            d.upload(yt,{},Mock(),Mock(),b"video",{})
+        self.assertEqual(yt.report["refusal"][2:],[status,reason])
+        return str(caught.exception)
+
+    def test_refused_upload_says_why(self):
+        self.assertEqual(self.start_upload(400,"invalidTitle"),"metadata")
+        self.assertIn("metadata",d.HOLD)
+        for status,reason in ((400,"uploadLimitExceeded"),(403,"quotaExceeded"),(403,"forbidden")):
+            self.assertEqual(self.start_upload(status,reason),f"session_{status}")
+            self.assertNotIn(f"session_{status}",d.HOLD)
+
+    def test_failed_request_records_the_reason(self):
+        yt=object.__new__(REAL)
+        yt.access,yt.report="x",{}
+        answer=Mock(status=403)
+        answer.read.return_value=b'{"error":{"errors":[{"reason":"forbidden"}]}}'
+        with patch.object(d,"HTTPSConnection") as conn,self.assertRaises(d.Stop):
+            conn.return_value.getresponse.return_value=answer
+            yt.call("POST","/upload/youtube/v3/thumbnails/set?videoId=1")
+        self.assertEqual(yt.report["refusal"],["POST","/upload/youtube/v3/thumbnails/set",403,"forbidden"])
+
     def test_daily_quota_never_holds_a_lesson(self):
-        self.assertEqual(self.refused("quotaExceeded"),["google_403"]*4)
+        self.assertEqual(self.refused("quotaExceeded",403),["google_403"]*4)
         self.assertNotEqual(self.row["data"]["state"],"held")
 
     def test_refusal_keeps_only_the_reason(self):

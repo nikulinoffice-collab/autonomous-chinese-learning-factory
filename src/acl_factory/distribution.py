@@ -70,9 +70,11 @@ def metadata(n, teaching, lines, previous, prior):
     return snippet, fingerprints
 
 
-# Google also answers 403 when the daily quota is used up. Waiting helps with these.
-TEMPORARY = frozenset({"quotaExceeded","dailyLimitExceeded","rateLimitExceeded","userRateLimitExceeded","uploadRateLimitExceeded"})
+# Waiting helps with these, whatever status they come with.
+TEMPORARY = frozenset({"quotaExceeded","dailyLimitExceeded","rateLimitExceeded","userRateLimitExceeded","uploadRateLimitExceeded","uploadLimitExceeded"})
 ASSET_TRIES = 4
+# The text of this lesson is at fault. Other reasons for 400, such as the daily upload limit, are not.
+TEXT = frozenset({"invalidTitle","invalidDescription","invalidTags","invalidCategoryId","invalidVideoMetadata"})
 
 
 def refusal(data):
@@ -146,12 +148,14 @@ def upload(yt, job, save, guard, body, snippet):
     size=len(body)
     if not job.get("session"):
         guard()
-        status, headers, _=yt.call("POST","/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status&notifySubscribers=false",
+        status, headers, answer=yt.call("POST","/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status&notifySubscribers=false",
             dict(snippet=snippet,status=dict(privacyStatus="private",selfDeclaredMadeForKids=False,
                                              containsSyntheticMedia=True)),
             extra={"X-Upload-Content-Length":str(size),"X-Upload-Content-Type":"video/mp4"},raw=True)
         if status not in (200,201):
-            raise Stop("session_"+str(status))
+            why=refusal(answer)
+            yt.report["refusal"]=["POST","/upload/youtube/v3/videos",status,why]
+            raise Stop("metadata" if status==400 and why in TEXT else "session_"+str(status))
         save(state="uploading",session=headers["Location"])
         start=0
     else:
@@ -235,9 +239,10 @@ def process(yt, row, ctx, save, guard, store):
         try:
             attach(yt,video,cover,subtitles,guard)
         except Stop as e:
-            if str(e) not in ("google_400","google_403") or (yt.report.get("refusal") or [None])[-1] in TEMPORARY:
+            # 403 is about the channel, so every lesson would fail alike: stop the queue and retry later.
+            if str(e)!="google_400" or (yt.report.get("refusal") or [None])[-1] in TEMPORARY:
                 raise
-            # Never publish without a cover or subtitles, and never block the queue forever.
+            # Only this cover or these subtitles are bad. Never publish without them.
             tries=j.get("asset_tries",0)+1
             save(asset_tries=tries)
             if tries>=ASSET_TRIES:

@@ -367,3 +367,57 @@ def test_rule_text_limits():
     with pytest.raises(ValueError):
         agents.scalar("homework", "Say 很 three times", 9)
     assert not course_engine.same_word("很 goes first", "也 goes first")
+
+
+def test_rule_never_carries_pinyin():
+    for text in ("很 or hen goes before the adjective.", "Put 吗, ma, at the end.", "有 or you means have.", "什么 or shenme stays last."):
+        with pytest.raises(ValueError, match="never in pinyin"):
+            agents.scalar("grammar", text, 14)
+    for text in ("有 goes between you and the thing.", "喝 goes before the drink he wants.", "什么 stays last, let me see."):
+        assert agents.scalar("grammar", text, 14) == text
+
+
+def test_character_inside_another_word_is_not_an_example():
+    known = {"对不起", "我", "很", "忙", "不"}
+    assert not starter.uses("不", "对不起我很忙", known) and starter.uses("不", "对不起我不忙", known)
+    assert not starter.uses("在", "我现在很忙", known) and starter.uses("吗", "你好吗", known)
+
+
+NO = {"verdict": "FAIL", "issues": [["grammar", None, "P1", "grammar"]]}
+BAD = [dict(ONE[3], broken="我喝茶"), *[{"point": "很", "broken": "我喝茶", "grammar": ONE[3]["grammar"]}] * 2]
+MA = {"examples": [["他好吗", "Is he well?"], ["你很好吗", "Are you very well?"]]}
+HEN = {"examples": [["他很好", "He is very well."], ["我很好吗", "Am I very well?"]]}
+
+
+OTHER = [
+    {"ideas": "jobs, names, family", "scene": "How to Say Your Job",
+     "words": [["你", "you"], ["我", "I"], ["他", "he"], ["是", "to be"], ["不", "not"], ["老师", "teacher"], ["学生", "student"], ["吗", "?"]]},
+    {"dialogs": [["你是老师吗", "Are you a teacher?"], ["我是老师", "I am a teacher."], ["他是学生吗", "Is he a student?"], ["他不是学生", "He is not a student."]]},
+    {"dialogs": [["你是学生吗", "Are you a student?"], ["我不是学生", "I am not a student."], ["他是老师吗", "Is he a teacher?"], ["他是老师", "He is a teacher."]]},
+    {"point": "不", "broken": "他是不老师", "grammar": "Put 不 before the verb to make it negative.", "homework": "Tell a friend your job",
+     "examples": [["他不是老师", "He is not a teacher."], ["你不是学生", "You are not a student."]]},
+]
+
+
+def test_lesson_changes_words_when_every_rule_is_refused(tool):
+    blind = lambda text: BLIND(text, ("他是不老师",))  # noqa: E731
+    data, sent, passed = run(tool, [*ONE[:3], *BAD, MA, FINE, NO, HEN, NO, *OTHER, FINE, blind, OK], 1, calls=30)
+    taught = [x for x in sent if "fact_to_teach" in x and "Return ONLY" in x]
+    assert sum(starter.FACTS[0][1] in x for x in taught) == 1  # the first rule never returns
+    assert len(data["refused_facts"]) == 2 and data["dropped"] == ["How to Greet People"] and data["restarted"]
+    context = json.loads(next(x for x in sent[10:] if '"open"' in x).split("Data only ")[1])
+    assert not {"吗", "很"} & set(context["grammar"]) and "How to Greet People" in context["earlier_topics"]
+    assert passed and data["body"]["grammar"] == OTHER[3]["grammar"] and data["body"]["scene"] == "How to Say Your Job"
+
+
+def test_only_one_new_start_a_day(tool):
+    from types import SimpleNamespace
+
+    from acl_factory import section_repair
+
+    s = {"body": {"scene": "x", "words": [["吗", "?"], ["很", "very"]]}, "rule_fails": 3, "rule": {}, "slots": {"grammar": {}},
+         "refused_facts": [t for _, t in starter.FACTS[:2]], "attempt": 9, "trace": []}
+    api = SimpleNamespace(history={}, verified=[], course_plan={"starter": {"number": 1}})
+    assert section_repair.exhausted(s, "grammar", api) and not section_repair.exhausted(s, "words", api)
+    section_repair.restart(s, 5)
+    assert s["restarted"] == 5 and s["attempt"] == 9 and not s["body"] and "rule_fails" not in s and len(s["refused_facts"]) == 2

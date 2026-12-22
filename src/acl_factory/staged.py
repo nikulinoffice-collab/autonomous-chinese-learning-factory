@@ -624,6 +624,15 @@ def produce(n, api, review, pool):
         s.pop("retry_at", None)
     for _ in range(8):
         role = phase(s)
+        if smart and section_repair.exhausted(s, role, api):
+            day = int(time.time()) // 86400
+            if s.get("restarted") == day:
+                # One new start a day. The rest of the free requests stay for tomorrow.
+                s.update(wait_reason="rules", retry_at=(day + 1) * 86400)
+                defer()
+            section_repair.restart(s, day)
+            save("CP01")
+            role = phase(s)
         task = script_state.task(role, s)
         u = None
         if role == "review":

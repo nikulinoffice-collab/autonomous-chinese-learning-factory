@@ -29,7 +29,49 @@ def test_light_syllables(z, want):
     ("他教汉语", "tā jiāo hàn yǔ", [1, 1, 4, 3]), ("教室", "jiào shì", [4, 4]), ("两只猫", "liǎng zhī māo", [3, 1, 1]), ("只有", "zhǐ yǒu", [2, 3]),
 ])
 def test_reading_depends_on_the_neighbours(z, want, tones):
-    assert agents.reading(z) == want and pronounced(want) == tones
+    assert agents.reading(z) == want and pronounced(want, z) == tones
+
+
+@pytest.mark.parametrize("z,part", [
+    ("这只是水", "zhǐ"), ("那只是茶", "zhǐ"), ("这只猫", "zhī"), ("他长什么样", "zhǎng"), ("你长得很漂亮", "zhǎng"), ("团长来了", "zhǎng"),
+    ("他得病了", "dé"), ("我得第一", "dé"), ("老师得工作", "děi"), ("今天得上班", "děi"), ("我不觉得", "de"), ("我得很早去", "děi"),
+    ("教科书", "jiào"), ("家教", "jiào"), ("我去过北京", "guo"), ("我看过", "guo"), ("看过去", "guò"), ("大夫来了", "dài"), ("士大夫", "dà"),
+])
+def test_reading_keeps_listed_words(z, part):
+    assert part in agents.reading(z).split()
+
+
+@pytest.mark.parametrize("z,want", [
+    ("一周一次", "yì zhōu yí cì"), ("每周一次", "měi zhōu yí cì"), ("下周一起去", "xià zhōu yì qǐ qù"), ("下周一见", "xià zhōu yī jiàn"),
+    ("周一下午", "zhōu yī xià wǔ"), ("周一起床", "zhōu yī qǐ chuáng"), ("一个一个", "yí gè yí gè"), ("一点一点", "yì diǎn yì diǎn"),
+    ("一天一天", "yì tiān yì tiān"), ("想一想", "xiǎng yi xiǎng"),
+])
+def test_number_one(z, want):
+    assert agents.reading(z) == want
+
+
+def test_context_rules_never_change_a_listed_word():
+    from acl_factory import readings
+
+    table = readings.listed()
+    marked = set("得地长教只")
+    words = [z for z in table if set(z) & marked and 2 <= len(z) <= 5]
+    assert len(words) > 1500
+    for z in words:
+        before = [x[0] for x in table[z]]
+        after = readings.adjust(z, before)
+        changed = [(z, a, b) for c, a, b in zip(z, before, after) if c in marked and a != b and b != "de"]
+        assert not changed
+
+
+def test_only_the_number_and_the_negation_change_tone():
+    """The voice heard one in doctor and not in step."""
+    for z, want in (("医生", [1, 1]), ("医院", [1, 4]), ("跑步是", [3, 4, 4]), ("一部电影", [2, 4, 4, 3]), ("不去", [2, 4])):
+        assert pronounced(agents.reading(z), z) == want
+    from acl_factory.curriculum import Phrase
+    from acl_factory.lesson_v2 import tone
+
+    assert tone(Phrase("医生", agents.reading("医生"), "doctor")).startswith("Start high and level")
 
 
 def test_voice_gets_the_light_tone():

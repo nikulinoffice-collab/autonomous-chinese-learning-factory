@@ -61,14 +61,14 @@ def prepare_audio(root, blocks, checkpoint=None):
     return speak
 
 
-def tokens(py, vocab):
+def tokens(py, vocab, z=""):
     from misaki.transcription import pinyin_to_ipa
     from pypinyin.contrib.tone_convert import to_normal
 
     from .tones import pronounced
 
     syllables = py.split()
-    tones = pronounced(py)
+    tones = pronounced(py, z)
     ipa = "".join(
         "".join(pinyin_to_ipa(to_normal(s) + str(t))[0])
         for s, t in zip(syllables, tones, strict=True)
@@ -119,7 +119,7 @@ def main(root, mode):
         inputs.write_text(
             json.dumps(
                 [
-                    (z, tokens(py, vocab))
+                    (z, tokens(py, vocab, z))
                     for z, py in json.loads(
                         (root / "mandarin.json").read_text()
                     ).items()

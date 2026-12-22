@@ -48,7 +48,7 @@ def write_copy(n, day):
 
 
 def tone(p):
-    from .tones import MARKS as marks, pronounced
+    from .tones import MARKS as marks
 
     tones = [i for c in p.pinyin for i, m in enumerate(marks) if c in m]
     if (
@@ -59,14 +59,8 @@ def tone(p):
         return "Keep the last syllable light and short."
     if len(p.hanzi) == 2 and len(tones) == 1 and len(p.pinyin.split()) == 1:
         return "Keep the last syllable light and short."
-    if p.pinyin.startswith(("bú ", "bù ")) and tones[1:2] == [3]:
+    if p.hanzi[0] == "不" and p.pinyin.startswith(("bú ", "bù ")) and tones[1:2] == [3]:
         return "The first syllable rises before a falling tone."
-    if p.pinyin.startswith("yī ") and pronounced(p.pinyin)[0] in (2, 4):
-        return (
-            "Let the first syllable rise."
-            if pronounced(p.pinyin)[0] == 2
-            else "Drop the pitch on the first syllable."
-        )
     if tones[:2] == [2, 2]:
         return "Two third tones meet here. Let the first rise and keep the second low."
     if not tones or not any(c in m for m in marks for c in p.pinyin.split()[0]):
