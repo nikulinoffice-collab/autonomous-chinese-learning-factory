@@ -1,16 +1,21 @@
-"""Readings that depend on the neighbours of a character.
+"""How the factory reads Chinese, and how it notices that it is not sure.
 
-pypinyin looks up words. Outside its word list it falls back to one default reading, so
-hěn cháng became hěn zhǎng and shí yī diǎn became shí yì diǎn. The word list always wins:
-most rules only touch a character that stands outside every listed word. Leave a reading
-alone when the context is unclear.
+1. A sentence is cut into the words of the course first. The big dictionary only gets the
+   rest. Taking the longest dictionary word instead found hào xué, fond of learning, in
+   hǎo xué sheng, a good student.
+2. Rules read the few characters whose sound depends on their neighbours.
+3. doubts() names every character where the dictionary disagrees or where a character on
+   its own has several common readings. Another model then chooses the reading without
+   seeing ours (see script_review.voice). A sentence they disagree about is rewritten.
 """
 
 import re
+from collections import Counter, defaultdict
 from functools import lru_cache
 
 FALLING = set("àèìòùǜ")
-VERBS = "说走跑做写学唱吃睡长来过玩画讲读开打起穿听看考住"
+PLAIN = str.maketrans("āēīōūǖáéíóúǘǎěǐǒǔǚàèìòùǜ", "aeiouü" * 4)
+VERBS = "说走跑做写学唱吃睡长来过玩画讲读开打起穿听看考住卖游骑飞洗笑哭贵快慢好大小高多少早晚热冷忙累远近难"
 NEXT = "去来走学工上下吃喝买做写看说回起睡练等找打带给想多早快把先问帮坐开休准复"
 # (pattern, sound): the last matched character gets the sound.
 ALONE = [
@@ -24,28 +29,37 @@ ALONE = [
         (f"(?<![{VERBS}])得(?=[{NEXT}])", "děi"),
         # How well it is done.
         (f"(?<=[{VERBS}])得(?=.)", "de"),
-        # An adverb: a doubled word or a manner word before 地.
-        (r"(.)\1地(?![方铁图上下点址球区])", "de"),
-        ("(?:高兴|开心|认真|安静|努力|仔细|小心|快乐|轻松|大声|小声|生气|着急|热情)地", "de"),
-        ("(?<![请宗佛指])教(?![室师育学授材练堂导]|科书)", "jiāo"),
-        ("[两几这那每三四五六七八九十]只(?![是有要能会想好])", "zhī"),
+        ("(?<![请宗佛指])教(?![室师育授材练堂导]|学(?!生)|科书)", "jiāo"),
+        ("[两几这那哪每三四五六七八九十]只(?![是有要能会想好])", "zhī"),
     )
 ]
 ALWAYS = [
     (re.compile(pattern), sound)
     for pattern, sound in (
         ("[觉记值懂认舍省晓显]得", "de"),
-        ("[去吃来学喝见听说买做用住写读坐玩看](?:过)(?![去来年程头])", "guo"),
+        # An adverb: a doubled word or a manner word before 地.
+        (r"(.)\1地(?!方|铁|图|上|下|点|址|球|区)", "de"),
+        ("(?:高兴|开心|认真|安静|努力|仔细|小心|快乐|轻松|大声|小声|生气|着急|热情)地", "de"),
+        ("[去吃来学喝见听说买做用住写读坐玩看](?:过)(?![去来年程头节桥河]|生日|马路|周末)", "guo"),
         ("(?<![士卿])大(?=夫(?!人))", "dài"),
         ("(?<![士卿])大夫(?!人)", "fu"),
     )
 ]
 # 一 keeps its first tone in ordinals, dates, long numbers and a few fixed words.
 # After 周 or 期 it is Monday, unless it starts a word of its own: once a week, together.
-MONDAY = re.compile("(?<=[周期])一(?!次|直|定|共|样|遍|些|起(?!床)|下(?![午班]))")
+MONDAY = re.compile("(?<=[周期])一(?!次|直|定|共|样|遍|些|起(?![床来])|下(?![午班课雨雪]))(?<![这下上每]周一(?=起来))")
 COUNTED = re.compile(
     "(?<=[第十拜百千零〇统唯万专单])一(?![些样定])|一(?=[月号日二三四五六七八九十])"
 )
+
+
+# Readings that dictionary words show only as a light syllable, or not at all.
+EXTRA = {"得": ("de", "děi"), "地": ("de",), "教": ("jiāo",), "过": ("guo",), "着": ("zhe",), "了": ("le",)}
+SPLIT = frozenset("得地着过了的吗呢吧教只还长")  # they stand alone more often than inside a listed word
+FULL = set("āēīōūǖáéíóúǘǎěǐǒǔǚàèìòùǜ")
+# Both cuts are made of course words. Here the dictionary word is the usual one.
+KEEP = frozenset(("爱好", "少年", "年少", "茶几", "看家"))
+NEVER = frozenset(("得很", "地学"))  # 我得很早去, 认真地学
 
 
 @lru_cache(1)
@@ -55,15 +69,123 @@ def listed():
     return phrases_dict
 
 
-def outside(z):
-    """Positions that no listed word covers, taking the longest word first."""
-    table, free, i = listed(), set(), 0
-    while i < len(z):
-        size = next((k for k in range(min(5, len(z) - i), 1, -1) if z[i : i + k] in table), 1)
-        if size == 1:
-            free.add(i)
-        i += size
-    return free
+@lru_cache(1)
+def course():
+    from .starter import GLOSS
+
+    return frozenset(GLOSS)
+
+
+@lru_cache(8192)
+def word(z):
+    """The reading of one word, with its light syllables."""
+    from pypinyin import Style, lazy_pinyin
+
+    from .agents import lighten
+
+    return tuple(lighten(z, lazy_pinyin(z, style=Style.TONE)))
+
+
+def apart(a, b):
+    """Two readings that a listener would call different. A light syllable is not one."""
+    return a != b and bool(set(a) & FULL) and bool(set(b) & FULL) and {a, b} != {"shuí", "shéi"}
+
+
+def splits(z):
+    """The course words that make up a dictionary word, or None."""
+    if not z:
+        return ()
+    for k in range(min(4, len(z)), 0, -1):
+        if z[:k] in course():
+            rest = splits(z[k:])
+            if rest is not None:
+                return (z[:k], *rest)
+    return None
+
+
+@lru_cache(8192)
+def lexical(z):
+    """True when the dictionary may join these characters."""
+    if z in course() or z in KEEP:
+        return True
+    from .agents import neutral
+
+    if len(z) < 2 or z in NEVER or (z not in listed() and z not in neutral()):
+        return False
+    parts = splits(z)
+    # 都会 is all can, not a metropolis: the course taught 都 and 会.
+    return parts is None or not any(
+        apart(a, b) for a, b in zip(word(z), [s for w in parts for s in word(w)], strict=True)
+    )
+
+
+def cut(z):
+    """Words of the sentence: fewest unknown characters, then fewest words."""
+    best = [((0, 0, 0), ())]
+    for end in range(1, len(z) + 1):
+        options = []
+        for start in range(max(0, end - 5), end):
+            w, (cost, words) = z[start:end], best[start]
+            if lexical(w):
+                extra = (0, 1, int(w not in course()))
+            elif len(w) == 1:
+                extra = (int(w not in SPLIT), 1, 1)
+            else:
+                continue
+            options.append((tuple(map(sum, zip(cost, extra))), (*words, w)))
+        best.append(min(options, key=lambda x: x[0]))
+    return best[-1][1]
+
+
+@lru_cache(1)
+def table():
+    """Common readings of every character, counted in the dictionary words."""
+    count = defaultdict(Counter)
+    for z, rows in listed().items():
+        if len(z) == len(rows):
+            for ch, row in zip(z, rows):
+                if set(row[0]) & FULL:
+                    count[ch][row[0]] += 1
+    return count
+
+
+@lru_cache(4096)
+def choices(ch):
+    seen = table().get(ch, Counter())
+    often = [r for r, k in seen.items() if k >= max(3, 0.08 * sum(seen.values()))]
+    return tuple(sorted({*often, *EXTRA.get(ch, ())}))
+
+
+def read(z):
+    return adjust(z, [s for w in cut(z) for s in word(w)])
+
+
+@lru_cache(4096)
+def doubts(z):
+    """[(position, possible readings)] where a second opinion is needed."""
+    ours, found, at = read(z), {}, 0
+    inside = []
+    for w in cut(z):
+        inside.append((at, at + len(w)))
+        if len(w) == 1 and w not in course() and w not in "一不" and len(choices(w)) > 1:
+            found[at] = set(choices(w))
+        elif len(w) > 1:
+            # A rule changed a dictionary word.
+            for k, usual in enumerate(word(w)):
+                if w[k] not in "一不" and usual != ours[at + k] and (
+                    w[k] in EXTRA or usual.translate(PLAIN) != ours[at + k]
+                ):
+                    found.setdefault(at + k, set()).add(usual)
+        at += len(w)
+    for start in range(len(z)):
+        for end in range(start + 2, min(len(z), start + 5) + 1):
+            w = z[start:end]
+            if w not in listed() or any(a <= start and end <= b for a, b in inside):
+                continue
+            for k, other in enumerate(word(w)):
+                if w[k] not in "一不" and apart(other, ours[start + k]):
+                    found.setdefault(start + k, set()).add(other)
+    return tuple((i, tuple(sorted({*r, ours[i]}))) for i, r in sorted(found.items()))
 
 
 def one(z, i, following):
@@ -78,7 +200,11 @@ def one(z, i, following):
 
 
 def adjust(z, syllables):
-    out, free = list(syllables), outside(z)
+    out, free, at = list(syllables), set(), 0
+    for w in cut(z):
+        if len(w) == 1:
+            free.add(at)
+        at += len(w)
     for rules, anywhere in ((ALONE, False), (ALWAYS, True)):
         for pattern, sound in rules:
             for m in pattern.finditer(z):

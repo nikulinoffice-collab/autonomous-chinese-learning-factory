@@ -3,6 +3,7 @@ import io
 import json
 import os
 import re
+import time
 import zipfile
 from datetime import datetime, timedelta, date, timezone
 from http.client import HTTPException, HTTPSConnection
@@ -334,6 +335,9 @@ def tick(store):
         result["failure"]=str(e) if isinstance(e,Stop) else type(e).__name__
         print("Distribution stopped",result["failure"],where(e),
               (result.get("report") or {}).get("refusal") or "",flush=True)
+        if not result["failure"].startswith("held_"):
+            # The database reports a failure when it changes. The date repeats a lasting one once a day.
+            result["failure"]+=time.strftime("_%m-%d",time.gmtime())
     finally:
         request(store,"yt_finish",lease=lease,n=row.get("n",0),**result)
 

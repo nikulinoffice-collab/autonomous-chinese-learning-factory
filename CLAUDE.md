@@ -23,7 +23,7 @@
 - Диалог похож на живой разговор, название урока звучит естественно.
 
 ## Где что лежит (`src/acl_factory/`)
-- Сценарий: `agents.py` (вход `generate`, пиньинь `reading`), `readings.py` (чтение по соседним знакам), `staged.py` (шаги), `story.py` (правила диалога), `starter.py` (темы и слова), `grammar_lab.py`, `dialogue_generation.py`, `section_repair.py`, `script_review.py`, `script_qa.py`.
+- Сценарий: `agents.py` (вход `generate`, пиньинь `reading`), `readings.py` (чтение по словам курса и поиск сомнений), `staged.py` (шаги), `story.py` (правила диалога), `starter.py` (темы и слова), `grammar_lab.py`, `dialogue_generation.py`, `section_repair.py`, `script_review.py`, `script_qa.py`.
 - Модели и лимиты: `model_routing.py`, `free_routes.py`, `lesson_budget.py`, `quota.py`. На Render лимиты задаёт база (`script_cap`).
 - Урок и видео: `lesson_v2.py`, `course_engine.py`, `timing.py`, `art.py`, `motion.py`.
 - Звук: `aura.py` (английский), `yunxi.py` (китайский), `tones.py`, `audio_qc.py`.

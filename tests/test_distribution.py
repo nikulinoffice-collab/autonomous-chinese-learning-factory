@@ -1,5 +1,6 @@
 import io
 import json
+import re
 import unittest
 import zipfile
 from datetime import datetime, timedelta, timezone
@@ -7,6 +8,11 @@ from unittest.mock import Mock, patch
 from acl_factory import distribution as d
 
 REAL=d.YouTube
+
+
+def bare(failure):
+    """Without the date that repeats the alert once a day."""
+    return failure and re.sub(r"_\d\d-\d\d$","",failure)
 
 
 class Distribution(unittest.TestCase):
@@ -122,7 +128,7 @@ class Distribution(unittest.TestCase):
     def test_secret_redaction(self,client,rpc):
         d.tick(Mock())
         self.assertNotIn("sensitive",str(rpc.call_args))
-        self.assertEqual(rpc.call_args.kwargs["failure"],"ValueError")
+        self.assertRegex(rpc.call_args.kwargs["failure"],r"^ValueError_\d\d-\d\d$")
 
     def test_visibility(self):
         yt=Mock()
@@ -174,7 +180,7 @@ class Queue(unittest.TestCase):
     def tick(self):
         self.calls.clear()
         d.tick(Mock())
-        return self.calls[-1][1].get("failure")
+        return bare(self.calls[-1][1].get("failure"))
 
     def hours(self,n):
         return (datetime.now(timezone.utc)+timedelta(hours=n)).isoformat()
@@ -227,7 +233,7 @@ class Queue(unittest.TestCase):
             for _ in range(d.ASSET_TRIES):
                 self.calls.clear()
                 d.tick(store)
-                out.append(self.calls[-1][1].get("failure"))
+                out.append(bare(self.calls[-1][1].get("failure")))
         return out
 
     def test_refused_cover_steps_aside_after_four_tries(self):
@@ -239,6 +245,15 @@ class Queue(unittest.TestCase):
         self.assertEqual(self.refused("forbidden",403),["google_403"]*4)
         self.assertNotEqual(self.row["data"]["state"],"held")
         self.assertNotIn("asset_tries",self.row["data"])
+
+    def test_lasting_fault_is_reported_once_a_day(self):
+        self.yt.call.side_effect=None
+        seen=[]
+        for day in (1,1,2):
+            with patch.object(d.time,"gmtime",return_value=(2026,12,day,0,0,0,0,0,0)):
+                self.refused("forbidden",403)
+                seen.append(self.calls[-1][1]["failure"])
+        self.assertEqual(seen,["google_403_12-01","google_403_12-01","google_403_12-02"])
 
     def start_upload(self,status,reason):
         """The real request code against a fake Google, so the reason is really recorded."""

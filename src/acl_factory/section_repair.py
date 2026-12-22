@@ -122,6 +122,19 @@ def prepared(s, role, api):
             slot["examples"] = [None, *rows[1:]] if all(rows) else rows
 
 
+REFUSALS = 6  # of one section, by the reviewer
+SPENT = 36  # useful answers for one lesson. A normal lesson needs about ten.
+
+
+def stuck(s, api):
+    """The writer and the reviewer go in circles. New words are cheaper than more of the same."""
+    return bool(
+        "starter" in api.course_plan
+        and not getattr(api, "correction", None)
+        and (max(s.get("turned", {}).values(), default=0) >= REFUSALS or s.get("spent", 0) >= SPENT)
+    )
+
+
 def exhausted(s, role, api):
     """Every prepared rule for these words was refused. Offering one again wastes requests."""
     return bool(
@@ -144,7 +157,7 @@ def exhausted(s, role, api):
 def restart(s, day):
     """Begin the lesson again with other words. Keep what was refused, and the model statistics."""
     s.setdefault("dropped", []).append(s["body"].get("scene", ""))
-    s.update(body={}, owners={}, fix={}, pending={}, fails={}, avoid={}, rejections={}, restarted=day)
+    s.update(body={}, owners={}, fix={}, pending={}, fails={}, avoid={}, rejections={}, turned={}, spent=0, restarted=day)
     for k in (
         "slots locked contributors candidates row_authors dialogue_ok rule rule_fails checked "
         "review_step review165 local_qa verdict reviewer route source units"
@@ -260,6 +273,8 @@ def prompt(s, role, api, base):
     ]
     if defects:
         context["defects"] = defects[:10]
+    if s.get("unsure"):
+        context["unclear_pronunciation_never_use"] = s["unsure"][-8:]
     for action in s["fix"].get(role, []):
         if len(action) == 5 and action[4] in ("SHORTEN", "EXPAND"):
             field, idx = action[:2]
@@ -356,6 +371,13 @@ def accept(raw, role, s, api, review, model, apply, normalize):
             errors["grammar"] = "only one Chinese word in the rule"
         elif len(agents.rule_word(rule)) <= 4 and agents.names_pinyin(rule):
             errors["grammar"] = "write the Chinese word in Hanzi only, never in pinyin"
+    for k in ("grammar", "homework"):
+        text = merged.get(k)
+        if k in errors and isinstance(text, str) and not agents.HANZI.search(text) and agents.has_pinyin(text):
+            errors[k] = "no pinyin, name the word in English"
+    for i, row in enumerate(merged[field]):
+        if isinstance(row, list) and row and row[0] in s.get("unsure", ()):
+            errors.setdefault(f"{field}[{i}]", "pronunciation is unclear, use another one")
     if beginner:
         found = starter.topic_defects(
             api.course_plan,

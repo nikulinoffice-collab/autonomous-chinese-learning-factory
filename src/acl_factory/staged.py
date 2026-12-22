@@ -624,11 +624,12 @@ def produce(n, api, review, pool):
         s.pop("retry_at", None)
     for _ in range(8):
         role = phase(s)
-        if smart and section_repair.exhausted(s, role, api):
+        circles = smart and section_repair.stuck(s, api)
+        if circles or (smart and section_repair.exhausted(s, role, api)):
             day = int(time.time()) // 86400
             if s.get("restarted") == day:
                 # One new start a day. The rest of the free requests stay for tomorrow.
-                s.update(wait_reason="rules", retry_at=(day + 1) * 86400)
+                s.update(wait_reason="circles" if circles else "rules", retry_at=(day + 1) * 86400)
                 defer()
             section_repair.restart(s, day)
             save("CP01")
@@ -798,6 +799,7 @@ def produce(n, api, review, pool):
         code = "provider"
         groups = None
         partial_review = False
+        step = None
         provider_error = False
         try:
             text = (
@@ -861,6 +863,10 @@ def produce(n, api, review, pool):
                     s["avoid"][part] = s["owners"].get(part, [])
                     counts = s.setdefault("rejections", {})
                     counts[part] = counts.get(part, 0) + 1
+                    if step != "rule" and "grammar" not in flagged:
+                        # Refused rules have their own limits, see grammar_lab and exhausted().
+                        turned = s.setdefault("turned", {})
+                        turned[part] = turned.get(part, 0) + 1
                     s["fails"][part] = counts[part]
                     if counts[part] % 3 == 0 and not api.split:
                         s.get("locked", {}).pop(part, None)
@@ -1109,6 +1115,8 @@ def produce(n, api, review, pool):
             s["avoid"][role] = []
             s["profiles"].pop(task, None)
         s["trace"].append(task + "/" + model + "/" + code)
+        if code in ("valid", "fields", "schema", "rejected", "part_pass"):
+            s["spent"] = s.get("spent", 0) + 1
         usage = getattr(api, "usage", {})
         tokens = usage.get("total_tokens") if isinstance(usage, dict) else None
         event = {

@@ -50,18 +50,53 @@ def test_number_one(z, want):
     assert agents.reading(z) == want
 
 
-def test_context_rules_never_change_a_listed_word():
-    from acl_factory import readings
+@pytest.mark.parametrize("z,want", [
+    ("他是好学生", "tā shì hǎo xué sheng"), ("他们都会说中文", "tā men dōu huì shuō zhōng wén"), ("我家什么都有", "wǒ jiā shén me dōu yǒu"),
+    ("米饭和面", "mǐ fàn hé miàn"), ("我看中文书", "wǒ kàn zhōng wén shū"), ("看中国电影", "kàn zhōng guó diàn yǐng"), ("给水果", "gěi shuǐ guǒ"),
+    ("星期一下雨", "xīng qī yī xià yǔ"), ("周一下课", "zhōu yī xià kè"), ("周一起来", "zhōu yī qǐ lái"), ("这周一起来", "zhè zhōu yì qǐ lái"),
+    ("去过马路", "qù guò mǎ lù"), ("好好地学习", "hǎo hǎo de xué xí"), ("很认真地学", "hěn rèn zhēn de xué"), ("贵得多", "guì de duō"),
+    ("老师教学生", "lǎo shī jiāo xué sheng"), ("哪只猫", "nǎ zhī māo"), ("爱好", "ài hào"), ("少年", "shào nián"),
+])
+def test_course_words_come_before_the_big_dictionary(z, want):
+    assert agents.reading(z) == want
 
-    table = readings.listed()
-    marked = set("得地长教只")
-    words = [z for z in table if set(z) & marked and 2 <= len(z) <= 5]
-    assert len(words) > 1500
-    for z in words:
-        before = [x[0] for x in table[z]]
-        after = readings.adjust(z, before)
-        changed = [(z, a, b) for c, a, b in zip(z, before, after) if c in marked and a != b and b != "de"]
-        assert not changed
+
+def test_dictionary_words_keep_their_reading():
+    from acl_factory import readings as r
+
+    words = [z for z, rows in r.listed().items() if 2 <= len(z) <= 5 and len(rows) == len(z)]
+    odd = [z for z in words if any(
+        c not in "一不" and r.apart(row[0], s) for c, row, s in zip(z, r.listed()[z], r.read(z)))]
+    # Course words side by side (都会, 和面) and rare bookish words.
+    assert len(words) > 40000 and len(odd) <= 25
+    assert not {"学长", "团长", "助教", "银行", "爱好", "教学", "好奇", "首都", "长大"} & set(odd)
+
+
+def test_every_pair_of_start_words_is_read_by_its_words():
+    """The dictionary joined 28 pairs into another word. Each one is now also a doubt."""
+    from acl_factory import readings as r, starter
+
+    pool = [z for z, _ in starter.POOL]
+    own, wrong, asked = {z: r.read(z) for z in pool}, set(), 0
+    for a in pool:
+        for b in pool:
+            if a != b:
+                now = r.read(a + b)
+                asked += bool(r.doubts(a + b))
+                if any(c not in "一不" and r.apart(x, y) for c, x, y in zip(a + b, own[a] + own[b], now)):
+                    wrong.add(a + b)
+    assert wrong <= r.KEEP and asked < 60
+    assert not any(r.doubts(z) for z in pool)
+
+
+def test_what_the_factory_is_not_sure_about():
+    from acl_factory.readings import doubts
+
+    assert doubts("他是好学生") == ((2, ("hào", "hǎo")),)
+    assert doubts("头发很长") == ((3, ("cháng", "zhǎng")),)
+    assert doubts("我还没吃") and doubts("我去过北京")
+    for z in ("你好吗", "我想睡觉", "我是学生", "银行", "我很累", "一个人"):
+        assert not doubts(z)
 
 
 def test_only_the_number_and_the_negation_change_tone():

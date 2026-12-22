@@ -68,12 +68,35 @@ def rule_word(rule):
 
 
 # Pinyin that is also an English word a rule may need.
-SHARED = frozenset("a an ban can die do fan gang he hang lie long man me men pan she so sun to women you".split())
+SHARED = frozenset(
+    "a an ban bang beijing can dang die do fan gang he hang lie long mama man me men pan she so song sun tie to women you".split()
+)
+
+
+@lru_cache(1)
+def spellings():
+    """Pinyin of the start words, whole and by syllable. The English voice would read hen as a bird."""
+    from .readings import word
+    from .starter import GLOSS
+
+    out = set()
+    for z in GLOSS:
+        parts = [s.translate(PLAIN).replace("ü", "u") for s in word(z)]
+        out |= {"".join(parts), *parts}
+    return frozenset(out - SHARED - {"nihao"})
+
+
+def has_pinyin(text):
+    """Pinyin in an English line. Ni hao is known to everybody."""
+    said = re.sub(r"\bni hao\b", " ", re.sub("['’-]", "", text.lower()))
+    return any(w in spellings() for w in re.findall("[a-z]+", said))
 
 
 def names_pinyin(rule):
     """True when the word of the rule is also written in pinyin, as in 很 or hen."""
     z = rule_word(rule)
+    if has_pinyin(rule):
+        return True
     parts = [s.translate(PLAIN).replace("ü", "u") for s in reading(z).split()]
     whole = "".join(parts)
     said = re.sub("['’-]", "", rule.lower())
@@ -86,7 +109,10 @@ def names_pinyin(rule):
 def scalar(field, value, limit):
     """English text. A grammar rule may name one Chinese word."""
     if field != "grammar" or not isinstance(value, str) or not HANZI.search(value):
-        return english(value, limit)
+        value = english(value, limit)
+        if field in ("grammar", "homework") and has_pinyin(value):
+            raise ValueError("no pinyin, name the word in English")
+        return value
     if len(set(HANZI.findall(value))) > 1 or len(rule_word(value)) > 4:
         raise ValueError("English field")
     if names_pinyin(value):
@@ -119,16 +145,14 @@ def lighten(z, syllables):
 
 
 def reading(z):
-    from pypinyin import Style, lazy_pinyin
+    from .readings import read
 
-    syllables = lazy_pinyin(z, style=Style.TONE, neutral_tone_with_five=False)
+    syllables = read(z)
     if len(syllables) != len(z) or not all(
         re.fullmatch("[a-züāēīōūǖáéíóúǘǎěǐǒǔǚàèìòùǜ]+", s) for s in syllables
     ):
         raise ValueError("pinyin")
-    from .readings import adjust
-
-    return " ".join(adjust(z, lighten(z, syllables)))
+    return " ".join(syllables)
 
 
 def same_sounds(py, z):

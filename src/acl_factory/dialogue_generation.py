@@ -67,6 +67,8 @@ def prompt(s, p, learned=()):
         context["forbidden_lines"] = [z for z, _ in prior]
         if needed:
             context["uncovered"] = needed
+    if s.get("unsure"):
+        context["unclear_pronunciation_never_use"] = s["unsure"][-8:]
     if len(missing) < 4:
         context["fixed_turns"] = {str(i + 1): r for i, r in enumerate(c["rows"]) if r}
     if c["errors"]:
@@ -190,6 +192,9 @@ def accept(data, s, api, review, apply, author, partial=False):
         why = starter.defect(row[0], api.course_plan, vocabulary(s, api))
         if why:
             errors[str(i + 1)] = why
+            continue
+        if row[0] in s.get("unsure", ()):
+            errors[str(i + 1)] = "UNCLEAR_PRONUNCIATION use other words"
             continue
         if row[0] in forbidden or row[0] in used:
             errors[str(i + 1)] = (

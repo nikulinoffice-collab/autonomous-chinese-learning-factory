@@ -428,3 +428,99 @@ def test_writer_learns_why_a_rule_with_pinyin_failed(tool):
     fix = {k: ONE[3][k] for k in ("point", "broken", "grammar")}
     data, sent, passed = run(tool, [*ONE[:3], alias, fix, FINE, BLIND, OK], 1)
     assert passed and "never in pinyin" in sent[4].split("Data only ")[1] and data["body"]["grammar"] == ONE[3]["grammar"]
+
+
+def test_no_pinyin_of_any_start_word():
+    for field, text in (("homework", "Use hen in three sentences"), ("homework", "Say xie xie to a friend"),
+                        ("grammar", "很 goes after wo or ni before the adjective."), ("grammar", "Put ma at the end of a question.")):
+        with pytest.raises(ValueError, match="pinyin"):
+            agents.scalar(field, text, 14)
+    for text in ("Say ni hao to two people", "Tell a friend you live in Beijing", "Ask what he can do", "Sing a song to your mama"):
+        assert agents.scalar("homework", text, 9) == text
+
+
+def test_writer_learns_why_homework_with_pinyin_failed(tool):
+    bad = dict(ONE[3], homework="Use hen in three sentences")
+    data, sent, passed = run(tool, [*ONE[:3], bad, {"homework": ONE[3]["homework"]}, FINE, BLIND, OK], 1)
+    assert passed and data["body"]["homework"] == ONE[3]["homework"] and len(sent) == 8
+
+
+SURE = [
+    {"dialogs": [["你是好学生吗", "Are you a good student?"], *TWO[1]["dialogs"][1:]]},
+    lambda text: {"read": ["hǎo"]},
+    lambda text: {"read": ["hào"]},
+]
+
+
+TWO_RULE = {**TWO[3], "point": "不", "broken": "他学生不是", "grammar": "Put 不 before the verb to make it negative.",
+            "examples": [["他不是学生", "He is not a student."], ["你不是老师", "You are not a teacher."]]}
+ODD = lambda text: BLIND(text, ("他学生不是",))  # noqa: E731
+SAME = {"dialogs": [SURE[0]["dialogs"][0]]}
+
+
+def test_second_model_confirms_an_uncertain_reading(tool):
+    data, sent, passed = run(tool, [TWO[0], SURE[0], TWO[2], TWO_RULE, FINE, ODD, SURE[1], OK], 2)
+    ask = next(x for x in sent if "pronunciation teacher" in x)
+    assert '"你是[好]学生吗"' in ask and '["hào","hǎo"]' in ask and "ours" not in ask
+    assert passed and data["heard"] == {"你是好学生吗/2": "hǎo"} and "unsure" not in data
+
+
+def test_sentence_with_a_disputed_reading_is_replaced(tool):
+    """Nobody decides who was right. The factory says it in another way."""
+    new = {"dialogs": [TWO[1]["dialogs"][0]]}
+    data, sent, passed = run(tool, [TWO[0], SURE[0], TWO[2], TWO_RULE, FINE, ODD, SURE[2], SAME, new, FINE, OK], 2, calls=16)
+    assert passed and data["unsure"] == ["你是好学生吗"] and data["body"]["dialogs"][0] == TWO[1]["dialogs"][0]
+    assert "unclear_pronunciation_never_use" in sent[7] and "UNCLEAR_PRONUNCIATION" in sent[8]
+
+
+def test_odd_answer_about_readings_is_not_an_approval():
+    from acl_factory import script_review
+
+    state = {"body": {"words": [], "dialogs": [["他是好学生", "He is a good student."]], "examples": []}}
+    for said in (["hāo"], [], ["hǎo", "hǎo"], "hǎo"):
+        with pytest.raises(ValueError, match="readings"):
+            script_review.heard({"read": said}, state)
+    assert "heard" not in state
+
+
+def refuse_homework(text):
+    refuse_homework.n += 1
+    if "Talks:" in text:
+        return FINE
+    if "strict Mandarin teacher" in text:
+        return BLIND(text)
+    if "Independent Mandarin audit" in text:
+        return {"verdict": "FAIL", "issues": [["homework", None, "P1", "meaning"]]}
+    return {"homework": ["Greet two people today", "Say hello to two friends", "Ask two friends about their day"][refuse_homework.n % 3]}
+
+
+def test_stubborn_reviewer_does_not_burn_the_whole_day(tool):
+    from acl_factory import section_repair
+
+    refuse_homework.n = 0
+    data, sent, passed = run(tool, [*ONE, *[refuse_homework] * 13, *ONE, *[refuse_homework] * 60], 1, calls=80)
+    assert not passed and sum('"open"' in x for x in sent) == 2  # one new start
+    assert data["turned"]["grammar"] == section_repair.REFUSALS and data["wait_reason"] == "circles"
+    assert len(sent) < 40
+
+
+def test_circle_limits():
+    from types import SimpleNamespace
+
+    from acl_factory import section_repair as r
+
+    api = SimpleNamespace(course_plan={"starter": {}})
+    assert not r.stuck({}, api) and not r.stuck({"turned": {"dialogs": 5}, "spent": 35}, api)
+    assert r.stuck({"turned": {"dialogs": 6}}, api) and r.stuck({"spent": 36}, api)
+    api.correction = {"attempt": 1}
+    assert not r.stuck({"spent": 99}, api)
+
+
+def test_new_start_drops_every_old_line():
+    from acl_factory import section_repair as r
+
+    s = {"body": {"scene": "x"}, "slots": 1, "candidates": 1, "row_authors": 1, "contributors": 1, "checked": 1, "rule": 1,
+         "dialogue_ok": 0, "review165": 1, "turned": {"dialogs": 6}, "spent": 40, "unsure": ["好学生"], "trace": []}
+    r.restart(s, 9)
+    assert not {"slots", "candidates", "row_authors", "contributors", "checked", "rule", "dialogue_ok", "review165"} & set(s)
+    assert s["turned"] == {} and s["spent"] == 0 and s["unsure"] == ["好学生"]
