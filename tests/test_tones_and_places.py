@@ -224,3 +224,29 @@ def test_rule_or_known_word_inside_a_listed_word_is_a_doubt():
     # A rule changed 地盘, and the taught 累 and 都 sound different inside 拖累 and 京都.
     assert "dì" in dict(doubts("它在慢慢地盘旋"))[4]
     assert dict(doubts("他拖累家人"))[2] and dict(doubts("京都"))[1]
+
+
+@pytest.mark.parametrize("phrase,sound", [
+    ("你吃过午饭吗", "guo"), ("吃过早饭吗", "guo"), ("你坐过火车吗", "guo"), ("你看过电影吗", "guo"), ("你说过话吗", "guo"),
+    ("你吃过期的面吗", "guò"), ("我用过敏的药", "guò"), ("他说过分的话", "guò"),
+])
+def test_ever_after_a_verb_is_light_and_always_checked(phrase, sound):
+    from acl_factory import readings as r
+
+    at = phrase.index("过")
+    assert r.read(phrase)[at] == sound
+    assert dict(r.doubts(phrase))[at] == ("guo", "guò")
+
+
+def test_second_dictionary_is_pinned():
+    import json
+    from importlib.metadata import version
+    from pathlib import Path
+
+    from acl_factory import readings as r
+
+    data = json.loads(Path(r.__file__).with_name("second.json").read_text("utf8"))
+    assert data["sources"] == {"cc-cedict": "1.2.1", "pinyin-pro": "3.29.5", "pypinyin": version("pypinyin")}
+    # A dictionary of 2023 was wrong about these.
+    assert r.word("牛肚") == ("niú", "dǔ") and r.word("监利")[0] == "jiàn" and r.word("闽侯")[1] == "hòu"
+    assert r.word("照片")[1] == "piàn" and r.word("肚子")[0] == "dù"

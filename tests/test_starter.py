@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from acl_factory import agents, art, course_engine, free_routes, lesson_v2, script_qa, starter, story
+from acl_factory import agents, art, course_engine, free_routes, lesson_v2, script_qa, section_repair, starter, story
 from acl_factory.curriculum import Phrase
 
 OK = {"verdict": "PASS", "issues": []}
@@ -63,6 +63,11 @@ def reply(answers, text):
     return json.dumps(answer(text) if callable(answer) else answer, ensure_ascii=False)
 
 
+def shown(text):
+    """The known words a request names."""
+    return json.JSONDecoder().raw_decode(text.split('"known":')[1])[0].split()
+
+
 def before(tool, lesson):
     history = []
     for answers in (ONE, TWO)[: lesson - 1]:
@@ -105,7 +110,7 @@ def test_level_grows_and_never_runs_out_of_grammar_or_words():
             break
         assert 12 <= len(plan["open"]) <= starter.OPEN and not set(seen) & set(plan["open"])
         fresh = (plan["grammar"][:1] + [z for z in plan["open"] if z not in plan["grammar"][:1]])[:7]
-        assert not starter.topic_defects(p, "How to Talk", [[z, ""] for z in fresh])
+        assert not starter.topic_defects(p, "How to Talk", [[z, ""] for z in fresh], known=seen)
         seen += fresh
         history.append({"record": {"topic": "T", "introduced": [[z] for z in fresh], "course": {"kind": "learn", "closed": True}}})
     assert len(history) >= 18
@@ -154,7 +159,7 @@ def test_first_lesson_end_to_end(tool):
 
 def test_later_lesson_uses_earlier_words(tool):
     data, sent, passed = run(tool, [*THREE, FINE, BLIND, OK], 3)
-    assert passed and '"老师"' in sent[1]
+    assert passed and "老师" in shown(sent[1])
 
 
 def test_unknown_word_goes_back_to_the_writer(tool):
@@ -253,9 +258,10 @@ def test_factory_continues_alone_after_the_word_list(tool):
 
     job, _, passed = tool.trial(12, send, [f"test/{c}:free" for c in "abcdefgh"], history=history)
     assert passed and job.state["work152"][0]["data"]["body"]["scene"] == "Planning a Weekend Trip"
+    assert max(len(t.encode()) for t in sent[:4]) < 3000  # leaves 750 tokens for the answer
     assert "none from known" in sent[0] and "three different things" in sent[0]
     # Basic words stay visible to the writer however long the course is.
-    assert all(f'"{z}"' in sent[1] for z in ("你", "我", "吗", "北京"))
+    assert {"你", "我", "吗", "北京", "谁", "有", "没", "的", "朋友"} <= set(shown(sent[1]))
     assert "earlier_rules" in sent[3] and "Rule number" in sent[3]
 
 
@@ -325,7 +331,6 @@ def test_examples_must_use_the_word_of_the_rule(tool):
 
 
 def test_refused_fact_is_not_offered_again():
-    from acl_factory import section_repair
 
     text = starter.FACTS[0][1]
     s = {"body": {"grammar": text, "examples": [["他好吗", "a"], ["你好吗", "b"]], "homework": "x"}, "owners": {}}
@@ -413,7 +418,6 @@ def test_lesson_changes_words_when_every_rule_is_refused(tool):
 def test_only_one_new_start_a_day(tool):
     from types import SimpleNamespace
 
-    from acl_factory import section_repair
 
     s = {"body": {"scene": "x", "words": [["吗", "?"], ["很", "very"]]}, "rule_fails": 3, "rule": {}, "slots": {"grammar": {}},
          "refused_facts": [t for _, t in starter.FACTS[:2]], "attempt": 9, "trace": []}
@@ -495,7 +499,6 @@ def refuse_homework(text):
 
 
 def test_stubborn_reviewer_does_not_burn_the_whole_day(tool):
-    from acl_factory import section_repair
 
     refuse_homework.n = 0
     data, sent, passed = run(tool, [*ONE, *[refuse_homework] * 13, *ONE, *[refuse_homework] * 60], 1, calls=80)
@@ -756,3 +759,82 @@ def test_new_word_is_shown_in_a_sentence_of_its_own():
     one, two = Phrase("不客气李明", "bú kè qi lǐ míng", "You're welcome, Li Ming."), Phrase("我不忙", "wǒ bù máng", "I'm not busy.")
     assert starter.groups([a, b], [one, two]) == [([b], one), ([a], two)]
     assert starter.groups([a, b], [one]) == [([a, b], one)]  # still explained when there is no better one
+
+
+def test_checked_tables_do_not_change_by_accident():
+    """Every translation, rule and name was read by a person. After a change read it again, then update the sum."""
+    from hashlib import sha256
+
+    tables = json.dumps([starter.POOL, starter.FACTS, starter.NAMES], ensure_ascii=False)
+    assert sha256(tables.encode()).hexdigest() == "8ee53326d7eea85bbb78bb650531def22b9cc0f8389e2a6b42c6f00af94bd99c"
+
+
+def test_a_lesson_needs_a_word_to_ask_with(tool):
+    mute = {**ONE[0], "words": [[z, "x"] for z in ("你好", "你", "我", "他", "很", "好", "谢谢")]}
+    data, sent, passed = run(tool, [mute, {"words": [["吗", "?"]]}, *ONE[1:], FINE, BLIND, OK], 1)
+    assert passed and "one that asks, like 吗" in sent[0] and "nobody can ask a question, include one of 吗" in sent[1]
+    plan = starter.extend({"kind": "learn", "limit": 8}, [])
+    rows = [[z, ""] for z in ("很", "好")]
+    assert "words" in starter.topic_defects(plan, "How to Talk", rows)
+    assert not starter.topic_defects(plan, "How to Talk", rows, known=["吗"])
+    assert set(starter.ASKING) <= set(starter.GLOSS)
+
+
+def test_examples_are_asked_for_in_the_length_that_is_accepted(tool):
+    _, sent, passed = run(tool, [*ONE, FINE, BLIND, OK], 1)
+    assert passed and "2-6 simplified Hanzi" in sent[1] and "2-6 simplified Hanzi" in sent[3]
+    assert "2-8 simplified" not in "".join(sent)
+
+
+def test_a_name_is_the_same_person_in_both_languages(tool):
+    assert starter.misnamed("我叫李明", "My name is Tom.") and starter.misnamed("他很好", "Tom is fine.")
+    assert starter.misnamed("我叫李明", "My name is John.")
+    assert not starter.misnamed("你好安娜", "Hello, Anna!") and not starter.misnamed("明天见", "See you tomorrow.")
+    wrong = {"dialogs": [*NAMED[1]["dialogs"][:3], ["你好李明", "Hello, Anna."]]}
+    grammar = {**NAMED[3], "examples": [["我叫安娜", "My name is Tom."], NAMED[3]["examples"][1]]}
+    ask = lambda text: BLIND(text, ("我安娜叫",))
+    data, sent, passed = run(tool, [NAMED[0], wrong, {"dialogs": [["你好李明", "Hello, Li Ming."]]}, NAMED[2], grammar,
+                                    {"examples": [["我叫安娜", "My name is Anna."]]}, FINE, ask, OK], 1)
+    assert passed and "NAME 李明 is Li Ming" in sent[2] and data["body"]["examples"][0][1] == "My name is Anna."
+    assert '"names"' in sent[4]  # the grammar writer sees them too
+
+
+def test_word_inside_a_name_is_not_that_word():
+    assert not starter.uses("安", "我叫安娜", ["安"]) and starter.uses("安", "安娜很安", ["安"])
+
+
+def test_stubborn_writer_stops_early(tool):
+    """Before a reviewer sees anything. A refusal that brings a new row is progress."""
+    stuck = {"dialogs": [["你好", "Hello!"], ["请帮我打包", "Please pack it."], ["我很好", "I'm fine."], ["谢谢你", "Thank you."]]}
+    sent = []
+
+    def send(path, token, body):
+        text = body["messages"][0]["content"]
+        sent.append(text)
+        answer = ONE[0]
+        if "One coherent" in text:
+            answer = {"dialogs": [stuck["dialogs"][1]]} if "Replace ONLY" in text else stuck
+        return 200, {"model": body["model"], "usage": {"total_tokens": 9}, "choices": [
+            {"finish_reason": "stop", "message": {"content": json.dumps(answer, ensure_ascii=False)}}]}
+
+    job, used, passed = tool.trial(60, send, [f"test/{i}:free" for i in range(60)])
+    data = job.state["work152"][0]["data"]
+    assert not passed and data["wait_reason"] == "circles" and data["stalled"] == 10
+    assert used <= 24 and sum("One coherent" in t for t in sent) == 22
+    s = {"body": {}, "stalled": 10}
+    section_repair.restart(s, 5)
+    assert s["stalled"] == 0
+
+
+def test_limits_of_short_talks():
+    rows = lambda *z: [[x.rstrip("?"), "Really?" if x[-1] == "?" else "Yes."] for x in z]
+    assert "scene" in story.scene(rows("你好", "好吗?", "很好", "再见"), story.MIN_FIRST)  # eight
+    assert story.scene(rows("你好", "你好吗?", "很好", "再见"), story.MIN_FIRST) == {}  # nine
+    assert story.SHORT_TURNS == 9 == course_engine.MAXLEN[1]
+
+
+def test_review_lesson_hears_which_topics_were_dropped():
+    s = {"body": {}, "fix": {}, "dropped": ["How to Order Tea"]}
+    api = type("Api", (), {"course_plan": {"focus": ["茶"], "meanings": {"茶": "tea"}, "limit": 8, "form": "x"},
+                           "history": {}, "verified": [], "correction": None})()
+    assert "How to Order Tea" in section_repair.prompt(s, "words", api, "")

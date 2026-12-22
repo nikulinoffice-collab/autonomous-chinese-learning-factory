@@ -124,13 +124,18 @@ def prepared(s, role, api):
 
 REFUSALS = 6  # of one section, by the reviewer
 SPENT = 36  # useful answers for one lesson. A normal lesson needs about ten.
+STALLED = 10  # answers in a row that brought nothing new. In simulated lessons that passed, never more than 7.
 
 
 def stuck(s, api):
     """The writer and the reviewer go in circles, in any lesson and in a length edit too."""
     return bool(
         api.course_plan.get("closed")
-        and (max(s.get("turned", {}).values(), default=0) >= REFUSALS or s.get("spent", 0) >= SPENT)
+        and (
+            max(s.get("turned", {}).values(), default=0) >= REFUSALS
+            or s.get("spent", 0) >= SPENT
+            or s.get("stalled", 0) >= STALLED
+        )
     )
 
 
@@ -156,7 +161,7 @@ def exhausted(s, role, api):
 def restart(s, day):
     """Begin the lesson again, with other words unless it repeats old ones. Keep what was refused, and the model statistics."""
     s.setdefault("dropped", []).append(s["body"].get("scene", ""))
-    s.update(body={}, owners={}, fix={}, pending={}, fails={}, avoid={}, rejections={}, turned={}, spent=0, restarted=day)
+    s.update(body={}, owners={}, fix={}, pending={}, fails={}, avoid={}, rejections={}, turned={}, spent=0, stalled=0, restarted=day)
     for k in (
         "slots locked contributors candidates row_authors dialogue_ok rule rule_fails checked "
         "review_step review165 local_qa verdict reviewer route source units"
@@ -201,7 +206,7 @@ def prompt(s, role, api, base):
     requirements = {
         "grammar": "explain fact_to_teach in one plain English sentence, 4-14 words, no Hanzi",
         "homework": "practice task in this same situation, 3-9 English words, spell numbers out",
-        "examples": f"{len(shape.get('examples', []))} sentences using that pattern, contrasting full sentences a person would say, 2-{p['limit']} simplified Hanzi without punctuation, natural US sentence 1-8 words with articles. Never copy a forbidden line",
+        "examples": f"{len(shape.get('examples', []))} sentences using that pattern, contrasting full sentences a person would say, 2-{p.get('turn_max', p['limit'])} simplified Hanzi without punctuation, natural US sentence 1-8 words with articles. Never copy a forbidden line",
         "words": f"{len(shape.get('words', []))} everyday spoken words for this situation, nothing technical, new unique pairs, 1-4 simplified Hanzi, US gloss 1-5 words",
         "ideas": "three different things this learner would want to be able to say next, comma separated",
         "scene": "one concrete moment between two people, unique English title 2-5 words <=36 chars",
@@ -215,6 +220,7 @@ def prompt(s, role, api, base):
         requirements["words"] = (
             f"{len(shape.get('words', []))} words copied from open that this talk needs, "
             "enough to ask a question and answer it, with US gloss. At least one from grammar"
+            + ("" if set(starter.ASKING) & set(api.history) else ", and one that asks, like 吗")
             if p["starter"]["open"]
             else f"{len(shape.get('words', []))} new everyday words this talk needs, the most common ones people say, "
             "only one step harder than known, 1-4 simplified Hanzi, US gloss 1-5 words, none from known"
@@ -386,6 +392,7 @@ def accept(raw, role, s, api, review, model, apply, normalize):
             merged.get("scene"),
             [r if isinstance(r, list) and r else None for r in rows],
             s.get("refused_facts", ()),
+            api.history,
         )
         for k, why in found.items():
             errors.setdefault(k, why)
@@ -419,7 +426,7 @@ def accept(raw, role, s, api, review, model, apply, normalize):
                     valid["examples"][i][0] if "examples" in valid else row[0].strip("。？！?!. "),
                     api.course_plan,
                     known,
-                )
+                ) or starter.misnamed(row[0], str(row[1]))
                 if why:
                     errors[f"examples[{i}]"] = why
     if role == "grammar" and not getattr(api, "correction", None):

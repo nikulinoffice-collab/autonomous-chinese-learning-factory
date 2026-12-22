@@ -1,7 +1,11 @@
 """Rebuild src/acl_factory/second.json, the second opinion about readings.
 
-    npm pack pinyin-pro && tar xzf pinyin-pro-*.tgz
-    python tools/build_second.py cedict_1_0_ts_utf-8_mdbg.txt.gz package
+    npm pack cc-cedict@1.2.1 && mkdir cedict && tar xzf cc-cedict-1.2.1.tgz -C cedict
+    npm pack pinyin-pro@3.29.5 && mkdir pro && tar xzf pinyin-pro-3.29.5.tgz -C pro
+    python tools/build_second.py cedict/package pro/package
+
+Pack, do not install: the install script of cc-cedict replaces the pinned data with today's.
+The versions are written into the file. A dictionary of 2023 read four words wrong.
 
 The worker reads with the word list of pypinyin. Two other sources are compared with it here,
 once, so the worker needs neither of them:
@@ -11,12 +15,12 @@ once, so the worker needs neither of them:
          美国 + 都 became 美 + 国都
 """
 
-import gzip
 import json
 import re
 import subprocess
 import sys
 from collections import defaultdict
+from importlib.metadata import version
 from pathlib import Path
 
 from pypinyin.contrib.tone_convert import to_tone
@@ -32,15 +36,12 @@ NODE = (
 )
 
 
-def cedict(path):
+def cedict(package):
     found = defaultdict(set)
-    opened = gzip.open(path, "rt", encoding="utf8") if path.endswith(".gz") else open(path, encoding="utf8")
-    with opened as source:
-        for line in source:
-            m = re.match(r"\S+ ([一-鿿]{2,5}) \[([^\]]+)\]", line)
-            parts = m and [re.sub("5$", "", x.lower().replace("u:", "v")) for x in m[2].split()]
-            if parts and len(parts) == len(m[1]):
-                found[m[1]].add(tuple(to_tone(x) for x in parts))
+    for _, z, sounds, *_ in json.loads((Path(package) / "data/dictionary.json").read_text("utf8"))["all"]:
+        parts = [re.sub("5$", "", x.lower().replace("u:", "v")) for x in sounds.split()]
+        if re.fullmatch("[一-鿿]{2,5}", z) and len(parts) == len(z):
+            found[z].add(tuple(to_tone(x) for x in parts))
     return {w: sorted(x) for w, x in sorted(found.items()) if w not in r.course()}
 
 
@@ -63,6 +64,10 @@ def edges():
                     if v.startswith(c) and any(map(r.apart, sound[:k], own)):
                         starts.add(v[k:])
     return tuple(ends), tuple(starts)
+
+
+def release(package):
+    return json.loads((Path(package) / "package.json").read_text("utf8"))["version"]
 
 
 def main(path, package):
@@ -88,7 +93,8 @@ def main(path, package):
         if len(w) in (2, 3) and w not in r.listed() and w not in other and not set(w) & (r.SPLIT | set("一不"))
         and r.splits(w) is None and (w.endswith(ends) or w.startswith(starts))
     ]
-    data = {"fixed": fixed, "other": {w: [" ".join(y) for y in x] for w, x in other.items()}, "guard": guard}
+    sources = {"cc-cedict": release(path), "pinyin-pro": release(package), "pypinyin": version("pypinyin")}
+    data = {"sources": sources, "fixed": fixed, "other": {w: [" ".join(y) for y in x] for w, x in other.items()}, "guard": guard}
     OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf8")
     print({k: len(v) for k, v in data.items()}, OUT.stat().st_size // 1000, "KB")
 

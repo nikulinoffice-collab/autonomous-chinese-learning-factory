@@ -56,6 +56,11 @@ COUNTED = re.compile(
 
 
 # Readings that dictionary words show only as a light syllable, or not at all.
+# After a verb 过 means "ever": 吃过午饭, not 过午. These words keep their own guò, 吃过期的面.
+PASSED = frozenset(
+    "过期 过敏 过分 过份 过时 过夜 过冬 过节 过年 过量 过度 过多 过热 过错 过道 过滤 过渡 过瘾 过关 过世 过奖 过头 过程 过去 过来".split()
+)
+EVER = re.compile("[去吃来学喝见听说买做用住写读坐玩看]过(?![去来])")
 EXTRA = {"得": ("de", "děi"), "地": ("de",), "教": ("jiāo",), "过": ("guo",), "着": ("zhe",), "了": ("le",)}
 SPLIT = frozenset("得地着过了的吗呢吧教只还长")  # they stand alone more often than inside a listed word
 FULL = set("āēīōūǖáéíóúǘǎěǐǒǔǚàèìòùǜ")
@@ -203,6 +208,9 @@ def doubts(z):
                 ):
                     found.setdefault(at + k, set()).add(usual)
         at += len(w)
+    # He eats expired noodles, or he has eaten: 吃 + 过期, 吃过 + 期.
+    for m in EVER.finditer(z):
+        found.setdefault(m.end() - 1, set()).update(("guo", "guò"))
     for start in range(len(z)):
         for end in range(start + 2, min(len(z), start + 5) + 1):
             w = z[start:end]
@@ -233,11 +241,12 @@ def one(z, i, following):
 
 
 def adjust(z, syllables):
+    # begins: words with a guò of their own, also after a verb.
     out, free, begins, at = list(syllables), set(), set(), 0
     for w in cut(z):
         if len(w) == 1:
             free.add(at)
-        else:
+        elif w in PASSED:
             begins.add(at)
         at += len(w)
     for rules, anywhere in ((ALONE, False), (ALWAYS, True)):

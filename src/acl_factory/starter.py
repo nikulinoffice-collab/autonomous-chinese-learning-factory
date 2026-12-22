@@ -38,6 +38,9 @@ POOL = [
 GLOSS = dict(POOL)
 OPEN = 26  # how many of the next unused words a lesson may choose from
 
+# Without one of these nobody can ask anything, and every talk needs a question.
+ASKING = ("吗", "什么", "呢", "哪里", "谁", "几", "多少", "怎么", "怎么样", "还是")
+
 # People in the talks. Without a name nobody can answer 你叫什么名字. Names are never taught as
 # words, so only these are open: their reading is certain and no part of them is a course word.
 NAMES = {"李明": "Li Ming", "王芳": "Wang Fang", "安娜": "Anna", "汤姆": "Tom"}
@@ -83,11 +86,21 @@ def words_open(known):
     return free if len(free) >= 12 else []
 
 
-def recall(known):
-    """Words worth showing the writer: the basics every sentence needs, then the latest."""
-    known = list(known)
-    basics = [z for z, _ in POOL[:45] if z in known]
-    return basics + [z for z in known[-40:] if z not in basics]
+SHOWN = 1150  # bytes of known words in a request. More would cut the room for the answer.
+
+
+def recall(known, new=()):
+    """The known words for the writer: the whole start list, then the latest that fit, as one line."""
+    known = [z for z in known if z not in new]
+    basics = [z for z in GLOSS if z in known]
+    room = SHOWN - len(" ".join(basics).encode())
+    latest = []
+    for z in reversed([z for z in known if z not in GLOSS]):
+        room -= len(z.encode()) + 1
+        if room < 0:
+            break
+        latest.append(z)
+    return " ".join(basics + latest[::-1])
 
 
 def lineage(history):
@@ -144,7 +157,7 @@ def uses(word, sentence, known):
     return word in sentence
 
 
-def topic_defects(p, scene, rows, refused=()):
+def topic_defects(p, scene, rows, refused=(), known=()):
     """Check the invented topic and its words against the level, not against taste."""
     plan, errors = p["starter"], {}
     if isinstance(scene, str) and not TITLE.match(scene):
@@ -158,6 +171,10 @@ def topic_defects(p, scene, rows, refused=()):
     grammar = fresh_grammar(plan, refused)
     if grammar and not set(grammar) & set(chosen):
         errors["words"] = "include one of " + ",".join(grammar[:8])
+    elif all(rows) and not set(ASKING) & {*chosen, *known}:
+        errors["words"] = "nobody can ask a question, include one of " + ",".join(
+            [z for z in ASKING if z in plan["open"]] or ASKING
+        )
     return errors
 
 
@@ -182,6 +199,14 @@ def defect(sentence, p, known):
         return "UNKNOWN_WORDS " + extra + " was never taught, use vocab, known and names only"
     if len(sentence) > p["turn_max"]:
         return f"TOO_LONG at most {p['turn_max']} Hanzi"
+    return None
+
+
+def misnamed(sentence, english):
+    """A name must be the same person in both languages."""
+    for z, name in NAMES.items():
+        if (z in sentence) != bool(re.search(rf"(?i)\b{name}\b", english)):
+            return f"NAME {z} is {name}, use the same person in both languages"
     return None
 
 

@@ -629,7 +629,7 @@ def produce(n, api, review, pool):
             day = int(time.time()) // 86400
             if circles and api.correction:
                 # The approved lesson is the base of a length edit. Keep it and try again tomorrow.
-                s.update(turned={}, spent=0, wait_reason="circles", retry_at=(day + 1) * 86400)
+                s.update(turned={}, spent=0, stalled=0, wait_reason="circles", retry_at=(day + 1) * 86400)
                 defer()
             if s.get("restarted") == day:
                 # One new start a day. The rest of the free requests stay for tomorrow.
@@ -1202,6 +1202,8 @@ def produce(n, api, review, pool):
                             if not free_routes.headroom(measured):
                                 api.blocked.add("openrouter")
                     s["preflight"] = api.probes
+                if role != "review" and code in ("valid", "fields", "schema"):
+                    s["stalled"] = 0 if ok or event.get("new_units") else s.get("stalled", 0) + 1
                 if role == "dialogs":
                     local_avoid = s.setdefault("avoid161", {})
                     if ok:

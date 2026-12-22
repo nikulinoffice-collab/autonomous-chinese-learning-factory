@@ -60,9 +60,7 @@ def prompt(s, p, learned=()):
     needed = [w for w, _ in words if not any(w in z for z in known)]
     context = {"scene": s["body"]["scene"], "goal": p["goal"], "vocab": words}
     if p.get("closed"):
-        context["known"] = [
-            w for w in starter.recall(learned) if w not in dict(words)
-        ]
+        context["known"] = starter.recall(learned, dict(words))
         context["names"] = starter.NAMES
     if prior:
         context["forbidden_lines"] = [z for z, _ in prior]
@@ -191,7 +189,9 @@ def accept(data, s, api, review, apply, author, partial=False):
                 str(exc), "HANZI_OR_LENGTH"
             )
             continue
-        why = starter.defect(row[0], api.course_plan, vocabulary(s, api))
+        why = starter.defect(row[0], api.course_plan, vocabulary(s, api)) or (
+            starter.misnamed(*row) if api.course_plan.get("closed") else None
+        )
         if why:
             errors[str(i + 1)] = why
             continue
