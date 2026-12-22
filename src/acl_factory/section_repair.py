@@ -350,6 +350,12 @@ def accept(raw, role, s, api, review, model, apply, normalize):
     for k in ("grammar", "homework", "scene"):
         if k in errors and isinstance(merged.get(k), str):
             errors[k] += f", got {len(merged[k].split())} words, plain English only"
+    rule = merged.get("grammar")
+    if "grammar" in errors and isinstance(rule, str) and agents.HANZI.search(rule):
+        if len(set(agents.HANZI.findall(rule))) > 1:
+            errors["grammar"] = "only one Chinese word in the rule"
+        elif len(agents.rule_word(rule)) <= 4 and agents.names_pinyin(rule):
+            errors["grammar"] = "write the Chinese word in Hanzi only, never in pinyin"
     if beginner:
         found = starter.topic_defects(
             api.course_plan,

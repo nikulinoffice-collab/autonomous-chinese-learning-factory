@@ -421,3 +421,10 @@ def test_only_one_new_start_a_day(tool):
     assert section_repair.exhausted(s, "grammar", api) and not section_repair.exhausted(s, "words", api)
     section_repair.restart(s, 5)
     assert s["restarted"] == 5 and s["attempt"] == 9 and not s["body"] and "rule_fails" not in s and len(s["refused_facts"]) == 2
+
+
+def test_writer_learns_why_a_rule_with_pinyin_failed(tool):
+    alias = dict(ONE[3], grammar="很 or hen goes before the adjective.")
+    fix = {k: ONE[3][k] for k in ("point", "broken", "grammar")}
+    data, sent, passed = run(tool, [*ONE[:3], alias, fix, FINE, BLIND, OK], 1)
+    assert passed and "never in pinyin" in sent[4].split("Data only ")[1] and data["body"]["grammar"] == ONE[3]["grammar"]
