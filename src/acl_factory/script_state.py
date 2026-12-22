@@ -119,18 +119,17 @@ def accept(data, s, api, review, apply):
         fixed.append([z, agents.english(row[1], story.ENGLISH_WORDS)])
     lines = {z for z, _ in fixed}
     words = {w for w, _ in s["body"]["words"]}
-    if (
-        len(lines) != 4
-        or sum(map(len, lines)) > 4 * p["limit"]
-        or sum(
-            len(z) >= 2 and z not in words and z not in {r.hanzi for r in review}
-            for z in lines
-        )
-        < 2
-        or not any(w in z and w != z for w in words for z in lines)
-        or len(words - lines) < 3
-    ):
-        raise ValueError("first dialogue")
+    # The writer sees the reason, otherwise the next attempt is a guess.
+    if len(lines) != 4:
+        raise ValueError("four different turns")
+    if sum(map(len, lines)) > 4 * p["limit"]:
+        raise ValueError("shorten scene")
+    if sum(len(z) >= 2 and z not in words and z not in {r.hanzi for r in review} for z in lines) < 2:
+        raise ValueError("need two turns longer than one vocab word")
+    if not any(w in z and w != z for w in words for z in lines):
+        raise ValueError("use vocab words inside longer turns")
+    if len(words - lines) < 3:
+        raise ValueError("too many turns are one vocab word alone")
     from hashlib import sha256
 
     hashes = {sha256(z.encode()).hexdigest()[:16] for z in lines}

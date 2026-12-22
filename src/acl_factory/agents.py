@@ -88,7 +88,10 @@ def spellings():
 
 def has_pinyin(text):
     """Pinyin in an English line. A few names are English by now."""
-    said = re.sub(r"\b(?:ni hao|tai chi|kung fu|feng shui|ping ?pong)\b", " ", re.sub("['’-]", "", text.lower()))
+    from .starter import NAMES
+
+    names = "|".join(NAMES.values()).lower()
+    said = re.sub(rf"\b(?:{names}|ni hao|tai chi|kung fu|feng shui|ping ?pong)\b", " ", re.sub("['’-]", "", text.lower()))
     return any(w in spellings() for w in re.findall("[a-z]+", said))
 
 

@@ -218,13 +218,13 @@ def test_simple_greeting_is_allowed_for_beginners_only():
 
 ALONE = [
     {"ideas": "trips, weather, health", "scene": "Planning a Weekend Trip",
-     "words": [["火车", "train"], ["飞机", "plane"], ["票", "ticket"], ["周末", "weekend"], ["一起", "together"], ["旅游", "travel"], ["我们", "we"]]},
+     "words": [["火车", "train"], ["飞机", "plane"], ["票", "ticket"], ["周末", "weekend"], ["一起", "together"], ["旅游", "travel"], ["酒店", "hotel"]]},
     {"dialogs": [["周末你想去哪里", "Where do you want to go this weekend?"], ["我想去北京旅游", "I want to travel to Beijing."],
                  ["我们一起去吗", "Shall we go together?"], ["好我去买火车票", "Sure, I'll buy the train tickets."]]},
     {"dialogs": [["你买火车票了吗", "Did you buy the train tickets?"], ["没有票了", "There are no tickets left."],
                  ["坐飞机去好吗", "Shall we go by plane?"], ["好我喜欢坐飞机", "Sure, I like flying."]]},
     {"point": "周末", "broken": "我去旅游周末", "grammar": "Put 周末 before the verb in Mandarin.", "homework": "Plan a weekend trip with a friend",
-     "examples": [["我周末去旅游", "I travel on the weekend."], ["他周末坐火车", "He takes the train on the weekend."]]},
+     "examples": [["我周末去旅游", "I travel on the weekend."], ["他周末住酒店", "He stays at a hotel on the weekend."]]},
 ]
 
 
@@ -545,10 +545,10 @@ def test_review_lesson_has_a_limit_too(tool):
             "course": plan | {"grammar": f"Rule number {len(history)}", "reviewed": True}}})
     assert len(history) == 5 and "starter" not in plan
     words = {"scene": "How to Order Coffee", "words": [[z, g] for z, g in plan["meanings"].items()]}
-    one = {"dialogs": [["你吃什么呢", "What are you eating?"], ["我不吃谢谢", "I'm not eating, thanks."],
-                       ["你要喝咖啡吗", "Would you like coffee?"], ["我很高兴喝咖啡", "I'm glad to drink coffee."]]}
-    two = {"dialogs": [["他是什么人", "Who is he?"], ["他是我老师", "He is my teacher."],
-                       ["他也喝咖啡吗", "Does he drink coffee too?"], ["他要吃他很忙", "He wants to eat, he is busy."]]}
+    one = {"dialogs": [["你们是哪里人", "Where are you from?"], ["我是中国人", "I'm Chinese."],
+                       ["他也是中国人吗", "Is he Chinese too?"], ["他是美国人", "He's American."]]}
+    two = {"dialogs": [["你们喝什么", "What are you drinking?"], ["我们喝茶谢谢", "We're having tea, thanks."],
+                       ["你们很忙吗", "Are you very busy?"], ["我们不忙", "We're not busy."]]}
     sent, tasks = [], iter(range(99))
 
     def send(path, token, body):
@@ -566,7 +566,7 @@ def test_review_lesson_has_a_limit_too(tool):
             answer = {"homework": ["Greet two people", "Say hello to two friends", "Ask two friends about lunch"][next(tasks) % 3]}
             if '"examples"' in text.split("Data only")[0]:
                 answer |= {"grammar": "The person comes before the verb.",
-                           "examples": [["我喝咖啡", "I drink coffee."], ["他吃什么", "What does he eat?"]]}
+                           "examples": [["不客气我很高兴", "You're welcome. I'm very happy."], ["他吃什么", "What does he eat?"]]}
         return 200, {"model": body["model"], "usage": {"total_tokens": 9}, "choices": [
             {"finish_reason": "stop", "message": {"content": json.dumps(answer, ensure_ascii=False)}}]}
 
@@ -682,3 +682,77 @@ def test_eight_known_readings_take_one_request(tool):
         assert z[i] == row[0].split("[")[1][0] and answer in row[2] and len(row[2]) > 1 and row[2] == sorted(row[2])
         assert readings.doubts(z) or z == "他在家看孩子"
     assert tool.readings_check(lambda *a: (429, {"category": "rate"}), "x") == (None, {"category": "rate"})
+
+
+NAMED = [
+    {"ideas": "names, health, jobs", "scene": "How to Say Your Name",
+     "words": [[z, "x"] for z in ("你好", "你", "我", "叫", "什么", "名字", "不客气", "谢谢")]},
+    {"dialogs": [["你好", "Hello!"], ["你叫什么名字", "What is your name?"], ["我叫李明", "My name is Li Ming."], ["你好李明", "Hello, Li Ming."]]},
+    {"dialogs": [["谢谢你安娜", "Thank you, Anna."], ["不客气李明", "You're welcome, Li Ming."],
+                 ["你叫什么", "What's your name?"], ["我叫汤姆", "I'm Tom."]]},
+    {"point": "叫", "broken": "我安娜叫", "grammar": "Put 叫 between the person and the name.", "homework": "Tell Li Ming your name",
+     "examples": [["我叫安娜", "My name is Anna."], ["你叫王芳", "Your name is Wang Fang."]]},
+]
+
+
+def test_a_person_can_say_a_name(tool):
+    ask = lambda text: BLIND(text, ("我安娜叫",))
+    data, sent, passed = run(tool, [*NAMED, FINE, ask, OK], 1)
+    assert passed and data["body"]["dialogs"][2][0] == "我叫李明"
+    assert "Li Ming" in sent[1] and "安娜" in sent[3]  # both writers see which names are open
+    assert starter.unknown("我叫王伟", {"我", "叫"}) == "王伟"
+
+
+def test_names_are_safe_and_never_taught():
+    from acl_factory import readings
+
+    for z, english in starter.NAMES.items():
+        assert not readings.doubts(z) and not readings.doubts("我叫" + z)
+        assert not any(w in z for w in starter.GLOSS)  # 大 would hide in 大卫
+        assert not agents.has_pinyin(f"Meet {english} today")
+    assert agents.has_pinyin("Say ming today")
+    plan = {"starter": {"open": [], "grammar": []}}
+    assert "words[0]" in starter.topic_defects(plan, "How to Meet Anna", [["安娜", "Anna"], ["周末", "weekend"]])
+
+
+@pytest.mark.parametrize("talk", ["请喝茶|谢谢|好喝吗?|很好喝", "你有茶吗?|没有|水呢?|有水", "明天你来吗?|几点?|十点|好我来"])
+def test_short_natural_talk_is_kept_while_turns_are_short(talk):
+    from acl_factory import dialogue_generation
+
+    rows = [[z.rstrip("?"), "Really?" if z.endswith("?") else "Yes."] for z in talk.split("|")]
+
+    def write(plan):
+        s = {"split": True, "body": {"scene": "T", "words": [[z, "x"] for z in "请 喝 茶 好 有 水 来 明天".split()]},
+             "pending": {}, "fix": {}, "owners": {}}
+        api = type("Api", (), {"course_plan": {"limit": 10, **plan}, "history": dict.fromkeys("谢谢 吗 很 你 没 呢 几 点 十 我".split()),
+                               "verified": [], "measurements": {}})()
+        return dialogue_generation.accept({"dialogs": rows}, s, api, (), None, "m"), api.measurements["error_codes"]
+
+    assert write({"closed": True, "turn_max": 8}) == (True, [])
+    assert write({"closed": True, "turn_max": 10}) == (False, ["TOO_THIN"])
+    assert write({}) == (False, ["TOO_THIN"])
+
+
+def test_writer_is_never_asked_for_an_ending_it_may_not_use(tool):
+    _, sent, passed = run(tool, [*ONE, FINE, BLIND, OK], 1)
+    assert passed and "natural ending (吗)" in sent[1]
+    assert story.rules() == story.RULES and "(吗 吧 了 呢)" in story.RULES
+    assert "ending" not in story.rules({"我"}) and "吧" in starter.GLOSS
+
+
+def test_writer_learns_why_a_whole_talk_was_refused(tool):
+    single = {"dialogs": [["你好", "Hello!"], ["你好吗他好吗", "Are you well? Is he?"], ["他", "Him."], ["谢谢", "Thanks."]]}
+    data, sent, passed = run(tool, [ONE[0], single, *ONE[1:], FINE, BLIND, OK], 1)
+    assert passed and "REBUILD_CONTEXT need two turns longer" in sent[2]
+    # Together the talks must use nearly all new words: here 我, 他, 很 and 谢谢 are missing.
+    first = {"dialogs": [["你好你好", "Hello, hello!"], ["你好吗", "How are you?"], ["你好好", "You are good."], ["好你好", "Good. Hello."]]}
+    left = {"dialogs": [["好你好你好", "Good. Hello, hello."], ["好吗好吗", "Is it good?"], ["好好好", "Good, good."], ["你好你", "Hello, you."]]}
+    data, sent, passed = run(tool, [ONE[0], first, left, *ONE[2:], FINE, BLIND, OK], 1)
+    assert passed and "REBUILD_CONTEXT cover targets" in sent[3] and "谢谢" in sent[3].split("REBUILD_CONTEXT")[1][:60]
+
+
+def test_new_word_is_shown_in_a_sentence_of_its_own():
+    a, b = Phrase("不", "bù", "not"), Phrase("不客气", "bú kè qi", "you're welcome")
+    one, two = Phrase("不客气李明", "bú kè qi lǐ míng", "You're welcome, Li Ming."), Phrase("我不忙", "wǒ bù máng", "I'm not busy.")
+    assert starter.groups([a, b], [one, two]) == [([b], one), ([a], two)]
+    assert starter.groups([a, b], [one]) == [([a, b], one)]  # still explained when there is no better one

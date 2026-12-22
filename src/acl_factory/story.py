@@ -6,6 +6,7 @@ here, because a free model can return a correct table that nobody would ever say
 
 import re
 
+ENDINGS = "吗吧了呢"
 RULES = (
     "Write what two real people would say, not a list of commands. "
     "A wants or needs something, B answers what A just said, something small changes, the last turn settles it. "
@@ -13,6 +14,16 @@ RULES = (
     "Bare verb+noun turns like 加牛奶 or 拿杯子 are wrong. Use only phrases a native speaker says at home or in a shop. "
     "English is what an American would really say, a full sentence with articles and end punctuation. "
 )
+
+
+def rules(known=None):
+    """The rules without endings the learner has not met. Asking for 吧 and then refusing it wastes requests."""
+    if known is None:
+        return RULES
+    left = " ".join(z for z in ENDINGS if z in known)
+    return RULES.replace(" and a natural ending (吗 吧 了 呢)", f" and a natural ending ({left})" if left else "")
+
+
 EXAMPLE = (
     ("外面下雨了吗", "Is it raining outside?"),
     ("下得很大", "Yes, it's pouring."),
@@ -70,7 +81,8 @@ BARE = re.compile(
 # 吗 cannot close a sentence that already has a question word.
 DOUBLE_ASK = re.compile("(?:什么|怎么|哪|谁|多少|还是|有没有).*吗$")
 MIN_HANZI = 14
-MIN_FIRST = 9  # 你好 / 你好吗 / 我很好 / 谢谢 is a complete talk for a beginner
+MIN_FIRST = 9  # 你好 / 你好吗 / 我很好 / 谢谢 is a complete talk, 请喝茶 / 谢谢 / 好喝吗 / 很好喝 too
+SHORT_TURNS = 9  # courses whose turns are at most this long may keep such talks
 
 
 def full_sentence(z):

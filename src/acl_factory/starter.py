@@ -15,11 +15,11 @@ import re
 POOL = [
     entry.split(" ", 1)
     for entry in (
-        "你好 hello|你 you|我 I|很 very|好 good|吗 question ending|谢谢 thank you|再见 goodbye|"
-        "叫 be called|什么 what|名字 name|是 am, is or are|不 not|他 he|她 she|呢 and what about|"
+        "你好 hello|你 you|我 I|很 very|好 good|吗 question ending|谢谢 thank you|不客气 you're welcome|再见 goodbye|"
+        "叫 be called|什么 what|名字 name|是 am, is or are|不 not|对 right or correct|他 he|她 she|呢 and what about|"
         "也 also|高兴 happy|认识 meet or know|老师 teacher|学生 student|忙 busy|累 tired|"
-        "中国人 Chinese person|美国人 American person|哪里 where|人 person|都 all or both|"
-        "喝 drink|吃 eat|茶 tea|水 water|咖啡 coffee|要 want|请 please|喜欢 like|米饭 rice|面 noodles|"
+        "中国人 Chinese person|美国人 American person|哪里 where|人 person|都 all or both|我们 we or us|你们 you all|"
+        "喝 drink|吃 eat|茶 tea|水 water|咖啡 coffee|要 want|吧 suggestion ending|请 please|喜欢 like|还是 or in a question|米饭 rice|面 noodles|"
         "这 this|那 that|谁 who|有 have|没 not|朋友 friend|妈妈 mom|爸爸 dad|家 home|的 belonging to|"
         "一 one|两 two of something|三 three|四 four|五 five|几 how many|个 counting word|"
         "六 six|七 seven|八 eight|九 nine|十 ten|今天 today|明天 tomorrow|现在 now|点 o'clock|"
@@ -28,7 +28,7 @@ POOL = [
         "多少 how much|钱 money|块 yuan|买 buy|想 would like to|杯 cup of|大 big|小 small|太 too|"
         "了 change or completion|贵 expensive|苹果 apple|牛奶 milk|好吃 tasty|和 and|热 hot|冷 cold|"
         "看 look or watch|书 book|电影 movie|电话 phone|时候 time or moment|怎么 how|车 car|坐 sit or ride|"
-        "昨天 yesterday|早上 morning|晚上 evening|睡觉 sleep|起床 get up|天气 weather|下雨 rain|"
+        "昨天 yesterday|早上 morning|晚上 evening|睡觉 sleep|起床 get up|天气 weather|怎么样 how is it|下雨 rain|"
         "漂亮 pretty|新 new|能 be able to|给 give|帮 help|医生 doctor|医院 hospital|饭店 restaurant|"
         "狗 dog|猫 cat|孩子 child|儿子 son|女儿 daughter|岁 years old|年 year|月 month|"
         "听 listen|音乐 music|写 write|字 character|读 read|爱 love|住 live|北京 Beijing|"
@@ -37,6 +37,10 @@ POOL = [
 ]
 GLOSS = dict(POOL)
 OPEN = 26  # how many of the next unused words a lesson may choose from
+
+# People in the talks. Without a name nobody can answer 你叫什么名字. Names are never taught as
+# words, so only these are open: their reading is certain and no part of them is a course word.
+NAMES = {"李明": "Li Ming", "王芳": "Wang Fang", "安娜": "Anna", "汤姆": "Tom"}
 
 # A true statement per grammar word. The writer explains it and never invents a rule.
 FACTS = (
@@ -51,7 +55,9 @@ FACTS = (
     ("哪里", "哪里 stays in the place where the location goes"),
     ("都", "都 goes after the people it counts and before the verb"),
     ("要", "要 before a thing means want"),
+    ("吧", "吧 at the end turns a sentence into a friendly suggestion"),
     ("喜欢", "喜欢 can go before a thing or before another verb"),
+    ("还是", "还是 goes between two choices in a question"),
     ("谁", "谁 stays in the place where the person goes"),
     ("没", "没 goes before the verb have to say someone does not have it"),
     ("的", "的 goes between the owner and the thing owned"),
@@ -131,7 +137,7 @@ def fresh_grammar(plan, refused):
 
 def uses(word, sentence, known):
     """True when the sentence has this word itself, not only its character: 不 is not in 对不起."""
-    table = {z for z in (*known, *GLOSS) if len(z) > len(word) and word in z}
+    table = {z for z in (*known, *GLOSS, *NAMES) if len(z) > len(word) and word in z}
     if word in sentence:
         for z in sorted(table, key=len, reverse=True):
             sentence = sentence.replace(z, "|")
@@ -147,6 +153,8 @@ def topic_defects(p, scene, rows, refused=()):
     for i, row in enumerate(rows):
         if plan["open"] and row and row[0] not in plan["open"]:
             errors[f"words[{i}]"] = row[0] + " is not in open"
+        elif row and row[0] in NAMES:
+            errors[f"words[{i}]"] = "a name is not a word to teach"
     grammar = fresh_grammar(plan, refused)
     if grammar and not set(grammar) & set(chosen):
         errors["words"] = "include one of " + ",".join(grammar[:8])
@@ -154,13 +162,13 @@ def topic_defects(p, scene, rows, refused=()):
 
 
 def unknown(sentence, known):
-    """Return the shortest leftover that cannot be read with the known words."""
+    """Return the shortest leftover that cannot be read with the known words and the names."""
     # best[i] is (count of unknown characters, their positions) for the first i characters.
     best = [(0, ())]
     for end in range(1, len(sentence) + 1):
         options = [(best[end - 1][0] + 1, best[end - 1][1] + (end - 1,))]
         for start in range(max(0, end - 4), end):
-            if sentence[start:end] in known:
+            if sentence[start:end] in known or sentence[start:end] in NAMES:
                 options.append(best[start])
         best.append(min(options))
     return "".join(sentence[i] for i in best[-1][1])
@@ -171,17 +179,21 @@ def defect(sentence, p, known):
         return None
     extra = unknown(sentence, known)
     if extra:
-        return "UNKNOWN_WORDS " + extra + " was never taught, use vocab and known only"
+        return "UNKNOWN_WORDS " + extra + " was never taught, use vocab, known and names only"
     if len(sentence) > p["turn_max"]:
         return f"TOO_LONG at most {p['turn_max']} Hanzi"
     return None
 
 
 def groups(new, sentences):
-    """Pair every new word with the first full sentence that uses it."""
+    """Pair every new word with the first full sentence that uses it, 不 not with 不客气 if possible."""
+    words = [w.hanzi for w in new]
+    own = {z: [s for s in sentences if uses(z, s.hanzi, words)] or sentences for z in words}
     taught, out = [], []
     for sentence in sentences:
-        fresh = [w for w in new if w not in taught and w.hanzi in sentence.hanzi]
+        fresh = [
+            w for w in new if w not in taught and w.hanzi in sentence.hanzi and sentence in own[w.hanzi]
+        ]
         # The order inside the sentence is the order a learner hears.
         fresh.sort(key=lambda w: (sentence.hanzi.index(w.hanzi), len(w.hanzi)))
         if fresh:

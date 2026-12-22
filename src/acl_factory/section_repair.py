@@ -210,7 +210,7 @@ def prompt(s, role, api, base):
         requirements["scene"] = (
             "the best idea as a lesson title people would search for, naming what the learner will be able to say, "
             f"2-5 words <=36 chars, {starter.TITLE_RULE}. "
-            "The two people must be able to have this talk with vocab and known words only"
+            "The two people must be able to have this talk with vocab, known words and names like 李明 only"
         )
         requirements["words"] = (
             f"{len(shape.get('words', []))} words copied from open that this talk needs, "
@@ -224,8 +224,9 @@ def prompt(s, role, api, base):
         b = s["body"]
         if p.get("closed"):
             context["known"] = starter.recall(api.history)
+            context["names"] = list(starter.NAMES)
             context["rule"] = (
-                f"Examples use only vocab and known words, at most {p['turn_max']} Hanzi"
+                f"Examples use only vocab, known words and names, at most {p['turn_max']} Hanzi"
             )
         if "starter" in p:
             if getattr(api, "correction", None):
