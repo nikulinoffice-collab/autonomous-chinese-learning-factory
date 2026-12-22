@@ -28,6 +28,18 @@ def digest(data):
     return sha256(data).hexdigest()
 
 
+def where(exc):
+    """Innermost project line of an error. Messages may hold external text, so omit them."""
+    place = "unknown"
+    trace = exc.__traceback__
+    while trace:
+        path = Path(trace.tb_frame.f_code.co_filename)
+        if path.parent == Path(__file__).parent:
+            place = f"{path.name}:{trace.tb_lineno}"
+        trace = trace.tb_next
+    return place
+
+
 def legacy_reading(phrase):
     """Keep the original neutral tones, deriving only syllable boundaries."""
     from .agents import reading
@@ -382,6 +394,7 @@ def process(store, make):
                 )
                 else type(exc).__name__
             )
+            print("lesson", job.n, "stopped", job.stage, reason, where(exc), flush=True)
             job.mark("failed/" + job.stage + "/" + reason)
             raise
         finally:

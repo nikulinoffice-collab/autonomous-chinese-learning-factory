@@ -12,7 +12,7 @@ import time
 import zipfile
 from datetime import datetime
 from http.client import HTTPException, HTTPSConnection
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -281,18 +281,23 @@ def distribute():
 
         tick(Store())
     except Exception as exc:
-        print("Distribution deferred", type(exc).__name__, flush=True)
+        from .recovery import where
+
+        print("Distribution deferred", type(exc).__name__, where(exc), flush=True)
     finally:
         lock.release()
 
 
 def run():
-    try:
-        from .recovery import process
+    from .recovery import process, where
 
+    try:
         if os.getenv("STUDIO_VOICE") != "directed":
             raise ValueError("production profile")
         print(process(Store(), build), flush=True)
+    except Denied as exc:
+        # A spent quota or closed route is an expected wait. The next tick resumes it.
+        print("waiting", exc, flush=True)
     except (
         OSError,
         HTTPException,
@@ -301,12 +306,14 @@ def run():
         KeyError,
         subprocess.SubprocessError,
     ) as exc:
-        print("failed", type(exc).__name__, flush=True)
+        print("failed", type(exc).__name__, where(exc), flush=True)
     finally:
         lock.release()
 
 
 class Handler(BaseHTTPRequestHandler):
+    timeout = 30  # seconds without data before a silent connection is dropped
+
     def log_message(self, *args):
         pass
 
@@ -434,4 +441,4 @@ if __name__ == "__main__":
             from .free_routes import startup
 
             threading.Thread(target=startup, daemon=True).start()
-    HTTPServer(("0.0.0.0", int(os.getenv("PORT", "8080"))), Handler).serve_forever()
+    ThreadingHTTPServer(("0.0.0.0", int(os.getenv("PORT", "8080"))), Handler).serve_forever()
