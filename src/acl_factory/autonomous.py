@@ -134,8 +134,31 @@ def build(root, n):
     return archive.read_bytes()
 
 
+class TransientStorage(RuntimeError):
+    pass
+
+
 class Store:
     def request(self, method, path, body=None, *, preview=False):
+        # Storage list is a read despite its POST verb. Never replay a mutation.
+        safe = not preview and (
+            (method == "GET" and path.startswith("authenticated/" + BUCKET + "/"))
+            or (method == "POST" and path == "list/" + BUCKET)
+            or (
+                method == "POST"
+                and path == "job"
+                and json.loads(body).get("op") == "get"
+            )
+        )
+        for attempt in range(3):
+            try:
+                return self._once(method, path, body, preview=preview)
+            except (OSError, HTTPException, TransientStorage):
+                if not safe or attempt == 2:
+                    raise
+                time.sleep(2**attempt)
+
+    def _once(self, method, path, body, *, preview):
         host = os.environ["STORAGE_HOST"]
         if not re.fullmatch(r"[a-z0-9]+\.supabase\.co", host):
             raise ValueError("storage host")
@@ -161,6 +184,8 @@ class Store:
             )
             response = conn.getresponse()
             data = response.read(16_000_001)
+            if response.status in (502, 503, 504, 520, 522, 524):
+                raise TransientStorage(f"storage {response.status}")
             if response.status not in (200, 201):
                 raise RuntimeError(f"storage {response.status}")
             return data
