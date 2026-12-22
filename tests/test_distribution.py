@@ -140,3 +140,89 @@ class Distribution(unittest.TestCase):
         for ids in ([2,2],[1],[0],[3]):
             with self.assertRaises(ValueError):
                 reconcile_retired(items,history,ids)
+
+
+class Queue(unittest.TestCase):
+    """tick() with a fake database that keeps the outbox row, and a fake YouTube."""
+
+    def setUp(self):
+        self.calls=[]
+        self.yt=Mock(report={"upload":True,"edit":True})
+        self.yt.inspect.return_value={"status":{"uploadStatus":"processed","privacyStatus":"private"}}
+        self.row=dict(n=7,sha="x",changed=datetime.now(timezone.utc).isoformat(),
+                      data=dict(video="abcdefghijk",assets=True,state="ready"))
+        self.audit=None
+        for p in (patch.object(d,"request",self.rpc),
+                  patch.object(d,"YouTube",return_value=self.yt),
+                  patch.object(d,"check_backup"),
+                  patch.dict(d.os.environ,YOUTUBE_CHANNEL_ID="test",MM_RIGHTS_CLEARED="true")):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def rpc(self,store,op,**kw):
+        self.calls.append((op,kw))
+        if op=="yt_claim":
+            return dict(lease="L",mode="scheduled",refresh="r",job=self.row,last=self.row["data"].get("slot"),
+                        previous=None,prior=[],audit=self.audit)
+        return {} if op=="restore_start" else {"ok":True}
+
+    def tick(self):
+        self.calls.clear()
+        d.tick(Mock())
+        return self.calls[-1][1].get("failure")
+
+    def hours(self,n):
+        return (datetime.now(timezone.utc)+timedelta(hours=n)).isoformat()
+
+    def test_deleted_old_release_does_not_block(self):
+        self.audit=dict(n=1,video="old",backup={})
+        good=self.yt.inspect.return_value
+        self.yt.inspect.side_effect=lambda v: good if v!="old" else (_ for _ in ()).throw(d.Stop("video_identity"))
+        self.assertIsNone(self.tick())
+        self.assertEqual(self.row["data"]["state"],"scheduled")
+        self.assertEqual(self.yt.report["retention_hold"],1)
+        self.assertNotIn("public_check",[op for op,_ in self.calls])
+
+    def test_rejected_lesson_is_held(self):
+        self.yt.inspect.return_value["status"]["uploadStatus"]="rejected"
+        self.assertEqual(self.tick(),"held_7_processing_failed")
+        self.assertEqual(self.row["data"]["state"],"held")
+        self.assertEqual(self.row["data"]["video"],"abcdefghijk")
+
+    def test_account_faults_do_not_hold(self):
+        for fault in (d.Stop("google_403"),d.Stop("google_400"),OSError()):
+            self.row["data"].update(state="ready",slot=None)
+            self.yt.call.side_effect=fault
+            self.assertIn(self.tick(),("google_403","google_400","OSError"))
+            self.assertEqual(self.row["data"]["state"],"scheduling")
+
+    def test_late_slot_is_replaced(self):
+        self.yt.call.side_effect=OSError()
+        self.assertEqual(self.tick(),"OSError")
+        self.row["data"]["at"]=self.hours(-30)
+        self.yt.call.side_effect=None
+        self.assertIsNone(self.tick())
+        self.assertEqual(self.row["data"]["state"],"scheduled")
+        self.assertGreater(datetime.fromisoformat(self.row["data"]["at"]),datetime.now(timezone.utc))
+        self.assertEqual(self.yt.call.call_args.args[2]["status"]["publishAt"],self.row["data"]["at"])
+
+    def test_scheduled_video_not_public(self):
+        self.row["data"].update(state="scheduled",slot="2026-12-01",at=self.hours(-1))
+        self.assertIsNone(self.tick())
+        self.assertEqual(self.row["data"]["state"],"scheduled")
+        self.row["data"]["at"]=self.hours(-7)
+        self.assertEqual(self.tick(),"held_7_missed_slot")
+        self.row["data"].update(state="scheduled",at=self.hours(5))
+        self.assertEqual(self.tick(),"held_7_schedule_removed")
+        self.yt.call.assert_not_called()
+
+
+class Insights(unittest.TestCase):
+    def test_network_fault_is_reported(self):
+        yt=d.YouTube.__new__(d.YouTube)
+        yt.scopes={d.ANALYTICS}
+        yt.report={}
+        for fault in (TimeoutError(),ValueError(),d.Stop("google_500")):
+            with patch.object(yt,"call",side_effect=fault):
+                yt.insights()
+            self.assertEqual(yt.report["analysis_error"],str(fault) or type(fault).__name__)

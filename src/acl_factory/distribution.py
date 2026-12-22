@@ -5,11 +5,11 @@ import os
 import re
 import zipfile
 from datetime import datetime, timedelta, date, timezone
-from http.client import HTTPSConnection
+from http.client import HTTPException, HTTPSConnection
 from urllib.parse import urlencode, urlsplit
 from zoneinfo import ZoneInfo
 
-from .recovery import request, validate, digest
+from .recovery import request, validate, digest, where
 from .youtube_link import google
 
 NY = ZoneInfo("America/New_York")
@@ -20,6 +20,15 @@ ANALYTICS = API + "yt-analytics.readonly"
 
 class Stop(Exception):
     """Only fixed reason codes can be written to diagnostics."""
+
+
+# Faults of one lesson that a retry cannot fix. The lesson leaves the queue for the owner to review.
+# Account, quota, permission and network faults are absent: they must stop the whole queue.
+HOLD = frozenset({
+    "archive","chapters","cover","legacy","metadata","repetition",
+    "missed_slot","processing_failed","processing_timeout","reconcile_404","reconcile_410",
+    "schedule_changed","schedule_removed","video_identity","visibility",
+})
 
 
 def next_slot(now, last=None):
@@ -106,8 +115,9 @@ class YouTube:
                 query=args if not dim else dict(args,dimensions=dim,sort="-views",maxResults=10)
                 result=self.call("GET","/v2/reports?"+urlencode(query),host="youtubeanalytics.googleapis.com")
                 self.report[name]=result.get("rows",[])
-        except Stop as e:
-            self.report["analysis_error"]=str(e)
+        except (Stop,OSError,ValueError,HTTPException) as e:
+            # Optional statistics never delay a release.
+            self.report["analysis_error"]=str(e) if isinstance(e,Stop) else type(e).__name__
 
     def inspect(self, video):
         data=self.call("GET","/youtube/v3/videos?part=status,snippet,processingDetails&id="+video)
@@ -209,11 +219,16 @@ def process(yt, row, ctx, save, guard, store):
             if datetime.fromisoformat(status["publishAt"])!=datetime.fromisoformat(j["at"]):
                 raise Stop("schedule_changed")
             return save(state="scheduled") if j["state"]!="scheduled" else None
-        if datetime.now(timezone.utc)>=datetime.fromisoformat(j["at"]):
-            raise Stop("missed_slot")
+        delay=datetime.now(timezone.utc)-datetime.fromisoformat(j["at"])
+        choose=delay>=timedelta(0)
         if j["state"]=="scheduled":
-            raise Stop("schedule_removed")
+            if choose and delay<timedelta(hours=6):
+                return None  # YouTube may still be switching the video to public.
+            raise Stop("missed_slot" if choose else "schedule_removed")
     else:
+        choose=True
+    # A private video without publishAt was never scheduled, so a late slot can be replaced.
+    if choose:
         when=next_slot(datetime.now(timezone.utc),ctx["last"])
         save(slot=str(when.date()),at=when.astimezone(timezone.utc).isoformat(),state="scheduling")
     guard()
@@ -244,9 +259,15 @@ def tick(store):
         yt.insights()
         if ctx.get("audit"):
             audit=ctx["audit"]
-            check_backup(audit["backup"])
-            st=yt.inspect(audit["video"])["status"]
-            if st["privacyStatus"]=="public" and st["uploadStatus"]=="processed":
+            try:
+                check_backup(audit["backup"])
+                st=yt.inspect(audit["video"])["status"]
+                visible=st["privacyStatus"]=="public" and st["uploadStatus"]=="processed"
+            except Exception as e:
+                # An old release may be deleted. Never let its check block new ones.
+                visible=False
+                result["report"]["retention_error"]=str(e) if isinstance(e,Stop) else type(e).__name__
+            if visible:
                 request(store,"public_check",lease=lease,n=audit["n"],video=audit["video"])
             else:
                 result["report"]["retention_hold"]=audit["n"]
@@ -262,9 +283,17 @@ def tick(store):
         if row and ctx["mode"]!="off":
             if os.getenv("MM_RIGHTS_CLEARED")!="true":
                 raise Stop("rights_review")
-            process(yt,row,ctx,save,guard,store)
+            try:
+                process(yt,row,ctx,save,guard,store)
+            except Stop as e:
+                if str(e) not in HOLD:
+                    raise
+                save(state="held",held=str(e))
+                # The number makes each held lesson a separate Telegram alert.
+                raise Stop(f"held_{row['n']}_{e}") from e
     except Exception as e:
         result["failure"]=str(e) if isinstance(e,Stop) else type(e).__name__
+        print("Distribution stopped",result["failure"],where(e),flush=True)
     finally:
         request(store,"yt_finish",lease=lease,n=row.get("n",0),**result)
 

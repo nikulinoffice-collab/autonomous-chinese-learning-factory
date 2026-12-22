@@ -1,7 +1,7 @@
 import os
 import unittest
 from http.client import HTTPConnection
-from http.server import HTTPServer
+from http.server import ThreadingHTTPServer
 from threading import Thread
 from unittest.mock import patch
 
@@ -11,7 +11,7 @@ from acl_factory.public_site import CONNECT, ORIGIN
 
 class Site(unittest.TestCase):
     def setUp(self):
-        server = HTTPServer(("127.0.0.1", 0), Handler)
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.addCleanup(server.server_close)
         Thread(target=server.serve_forever, args=(0.01,), daemon=True).start()
         self.addCleanup(server.shutdown)
