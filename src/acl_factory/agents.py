@@ -185,7 +185,7 @@ def normalize_hanzi(value, lower, upper):
     return value
 
 
-def parse(raw, review, plan=None):
+def parse(raw, review, plan=None, marks=None):
     def unique(items):
         if len(dict(items)) != len(items):
             raise ValueError("duplicate keys")
@@ -205,7 +205,7 @@ def parse(raw, review, plan=None):
     }:
         raise ValueError("schema")
 
-    from .punctuation import voiced
+    from .punctuation import marked, voiced
 
     def rows(items, count, word=False):
         if not isinstance(items, list) or len(items) not in count:
@@ -226,7 +226,8 @@ def parse(raw, review, plan=None):
                 g = plan["meanings"][z]
             words = 5 if word else ENGLISH_WORDS if plan else 8
             g = english(g, words)
-            out.append(Phrase(z, voiced(z, g, reading(z)), g))
+            pauses = "" if word else (marks or {}).get(z, "")
+            out.append(Phrase(z, voiced(marked(z, g, pauses), reading(z)), g, pauses))
         return tuple(out)
 
     words = rows(obj["words"], (6, 7, 8), True)

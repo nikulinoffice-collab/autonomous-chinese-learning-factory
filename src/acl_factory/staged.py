@@ -9,7 +9,7 @@ from copy import deepcopy
 from . import agents as a
 from . import course_engine as course
 from . import model_routing as routes
-from . import script_state, dialogue_generation, section_repair, story
+from . import script_state, dialogue_generation, punctuation, section_repair, story
 from .gateway import Denied
 from .repair import bounds, compact, decode
 
@@ -221,7 +221,7 @@ def compose(n, state, api, review):
 
     p = api.course_plan
     body = validate_complete(state["body"], p, review, api.history, api.verified)
-    u = a.parse(compact(body), review, p)
+    u = a.parse(compact(body), review, p, state.get("marks"))
     course.check(u, p, api.verified)
     blocks = lesson_script(n, u)
     estimate(blocks)
@@ -278,7 +278,7 @@ def instruction(role, s, api, review, u=None):
         return audit
     if getattr(api, "smart", False):
         return section_repair.prompt(s, role, api, head)
-    head += f" US English. Simplified Hanzi without punctuation or spaces. Rows [Chinese,English]. Sentences 2-{p['limit']} characters, translations <=8 words. "
+    head += f" US English. Simplified Hanzi without spaces, with ， or ？ only where a speaker pauses inside a sentence. Rows [Chinese,English]. Sentences 2-{p['limit']} characters, translations <=8 words. "
     key = s.get("fix", {}).get(role, [])
     if role == "words":
         head += "Keys scene (unique English title 2-5 words <=36 chars), words (6-8 distinct useful rows, Chinese 1-4 chars, gloss 1-5 English words). "
@@ -892,6 +892,7 @@ def produce(n, api, review, pool):
                 if task == "grammar" and getattr(api, "smart", False):
                     api.measurements["grammar_shape"] = "invalid_object"
                 data = decode(raw)
+                punctuation.keep(s, data)
                 if task == "grammar" and getattr(api, "smart", False):
                     required = set(api.shape or FIELDS[role])
                     api.measurements["grammar_shape"] = (
@@ -1006,6 +1007,7 @@ def produce(n, api, review, pool):
                         api.fragment, api.repair_count
                     )
                     if fragment:
+                        punctuation.keep(s, {"dialogs": fragment})
                         dialogue_generation.accept(
                             {"dialogs": fragment},
                             s,

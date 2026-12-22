@@ -261,7 +261,7 @@ def test_factory_continues_alone_after_the_word_list(tool):
     assert max(len(t.encode()) for t in sent[:4]) < 3000  # leaves 750 tokens for the answer
     assert "none from known" in sent[0] and "three different things" in sent[0]
     # Basic words stay visible to the writer however long the course is.
-    assert {"你", "我", "吗", "北京", "谁", "有", "没", "的", "朋友"} <= set(shown(sent[1]))
+    assert {"你", "我", "吗", "北京", "谁", "有", "没有", "的", "朋友"} <= set(shown(sent[1]))
     assert "earlier_rules" in sent[3] and "Rule number" in sent[3]
 
 
@@ -727,7 +727,7 @@ def test_short_natural_talk_is_kept_while_turns_are_short(talk):
     def write(plan):
         s = {"split": True, "body": {"scene": "T", "words": [[z, "x"] for z in "请 喝 茶 好 有 水 来 明天".split()]},
              "pending": {}, "fix": {}, "owners": {}}
-        api = type("Api", (), {"course_plan": {"limit": 10, **plan}, "history": dict.fromkeys("谢谢 吗 很 你 没 呢 几 点 十 我".split()),
+        api = type("Api", (), {"course_plan": {"limit": 10, **plan}, "history": dict.fromkeys("谢谢 吗 很 你 没 没有 呢 几 点 十 我".split()),
                                "verified": [], "measurements": {}})()
         return dialogue_generation.accept({"dialogs": rows}, s, api, (), None, "m"), api.measurements["error_codes"]
 
@@ -766,7 +766,7 @@ def test_checked_tables_do_not_change_by_accident():
     from hashlib import sha256
 
     tables = json.dumps([starter.POOL, starter.FACTS, starter.NAMES], ensure_ascii=False)
-    assert sha256(tables.encode()).hexdigest() == "714b1210819a845343b00d85bd9ceefbcc7e2e8434e4588c8cb766b23d745015"
+    assert sha256(tables.encode()).hexdigest() == "034cef2c7f30ee7e2e9cdc92cde52f8378e0d58ec72e636de6fd46baa549c5e8"
 
 
 def test_every_word_has_its_own_translation():

@@ -1,11 +1,13 @@
 """Versioned, offline curriculum foundation; no network or publication rights."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 @dataclass(frozen=True)
 class Phrase:
     hanzi: str
     pinyin: str
     gloss: str
+    # The same characters with the writer's own pauses. Never part of the identity.
+    author: str = field(default="", compare=False)
 
 @dataclass(frozen=True)
 class Lesson:

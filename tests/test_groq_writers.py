@@ -164,3 +164,26 @@ def test_another_model_takes_over_after_a_refusal(tool, monkeypatch):  # noqa: F
     assert QWEN not in writers | reviewers and not writers & reviewers
     # A refused model rests for an hour instead of being asked in every run.
     assert sent.count((QWEN, "refused")) <= 4
+
+
+def test_a_busy_model_does_not_close_the_others(monkeypatch):
+    """One model used up its day. Groq is asked again in a minute, but with another model."""
+    api = budget(lambda *_: (429, {}, {"Retry-After": "18000"}), monkeypatch, QWEN, LARGE)
+    waits = []
+    api.ledger.request = lambda **kw: waits.append(kw["wait"]) or "ok" if "wait" in kw else "00000000-0000-0000-0000-000000000001"
+    api.groq_model = QWEN
+    with pytest.raises(gateway.Denied, match="quota"):
+        api.generate(f.GROQ, "x", 400)
+    assert api.scope == "model" and api.wait_seconds == 18000 and waits == [60]
+    assert api.rate_state == {QWEN: 1}
+    # The next run skips only this model.
+    later = api_for(QWEN, LARGE, quarantined={QWEN})
+    assert routing.choose(later, [f.GROQ], "review", {"gptoss20b"}, [], set()) == (f.GROQ, LARGE)
+
+
+def test_a_model_that_answers_again_forgets_its_refusals(monkeypatch):
+    answer = {"model": QWEN, "choices": [{"finish_reason": "stop", "message": {"content": "{}"}}]}
+    api = budget(lambda *_: (200, answer, {}), monkeypatch, QWEN, LARGE)
+    api.groq_model, api.rate_state = QWEN, {QWEN: 3, LARGE: 2}
+    api.generate(f.GROQ, "x", 400)
+    assert api.rate_state == {LARGE: 2}

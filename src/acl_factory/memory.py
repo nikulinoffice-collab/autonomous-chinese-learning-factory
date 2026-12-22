@@ -64,16 +64,21 @@ def payload(u):
     }
 
 
-def binding(n, history, plan, body, trace, source):
+def binding(n, history, plan, body, trace, source, extra=None):
     # Change these versions when educational or validation semantics change.
     contract = {"schema": 1, "curriculum": 152, "validation": 1}
     return sha256(
         json.dumps(
-            [contract, n, [x["sha"] for x in history], plan, body, trace, source],
+            [contract, n, [x["sha"] for x in history], plan, body, trace, source]
+            + ([extra] if extra else []),
             sort_keys=True,
             allow_nan=False,
         ).encode()
     ).hexdigest()
+
+
+def sealed(draft):
+    return {k: draft[k] for k in ("review", "marks") if k in draft}
 
 
 def reviewed_checkpoint(state, d):
@@ -147,7 +152,7 @@ def approved(job):
         bound = "binding17" in d and d["plan"].get("policy") == 152
         valid = (
             d["binding17"]
-            == binding(n, job.history, d["plan"], d["body"], d["trace"], d["source"])
+            == binding(n, job.history, d["plan"], d["body"], d["trace"], d["source"], sealed(d))
             if bound
             else d["version"] == version or reviewed_checkpoint(job.state, d)
         )
@@ -159,7 +164,9 @@ def approved(job):
             or not d["trace"][-1].startswith("reviewed by ")
         ):
             raise ValueError("stale approval")
-        return parse(json.dumps(d["body"]), review, d["plan"]), d["source"], d["trace"]
+        if "review" in d:
+            review = tuple(Phrase(*x) for x in d["review"])
+        return parse(json.dumps(d["body"]), review, d["plan"], d.get("marks")), d["source"], d["trace"]
     api = Budget(ledger=lesson_ledger())
     api.job = job
     api.version = version
@@ -174,15 +181,16 @@ def approved(job):
     if api.correction and rewrites(api.correction["issue"]):
         api.correction = None
     u, source, trace = generate(n, api, review)
-    job.call(
-        "approve",
-        value={
-            "version": version,
-            "plan": plan,
-            "body": payload(u),
-            "binding17": binding(n, job.history, plan, payload(u), trace, source),
-            "source": source,
-            "trace": trace,
-        },
-    )
+    value = {
+        "version": version,
+        "plan": plan,
+        "body": payload(u),
+        "source": source,
+        "trace": trace,
+        # What the lesson was reviewed with. A later version may choose other words to repeat.
+        "review": [[p.hanzi, p.pinyin, p.gloss] for p in review],
+        "marks": {p.hanzi: p.author for p in u.sentences if p.author},
+    }
+    value["binding17"] = binding(n, job.history, plan, value["body"], trace, source, sealed(value))
+    job.call("approve", value=value)
     return u, source, trace

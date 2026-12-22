@@ -142,3 +142,23 @@ def test_the_finished_sound_matches_the_recorded_voices(monkeypatch, tmp_path):
 def test_a_slow_take_keeps_the_tone(monkeypatch, tmp_path):
     with pytest.raises(ValueError, match="pitch drift"):
         finished(monkeypatch, tmp_path, slow=230)
+
+
+def test_the_owner_can_stop_a_release_at_any_moment(monkeypatch):
+    """The pause is asked again right before anything is sent."""
+    monkeypatch.setenv("YOUTUBE_CHANNEL_ID", "test")
+    monkeypatch.setenv("MM_RIGHTS_CLEARED", "true")
+    yt, calls = Mock(report={"upload": True, "edit": True}), {}
+    yt.inspect.return_value = {"status": {"uploadStatus": "processed", "privacyStatus": "private"}}
+    for allowed in (False, True):
+        def rpc(store, op, allowed=allowed, **kw):
+            calls[op] = kw
+            if op == "yt_claim":
+                job = dict(n=7, sha="x", changed=None, data=dict(video="abcdefghijk", assets=True, state="ready"))
+                return dict(lease="L", mode="scheduled", refresh="r", job=job, last=None)
+            return {} if op == "restore_start" else {"ok": op != "yt_guard" or allowed}
+
+        with patch.object(d, "request", rpc), patch.object(d, "YouTube", return_value=yt):
+            d.tick(Mock())
+        assert yt.call.called == allowed
+        assert (calls["yt_finish"].get("failure") or "").startswith("paused") == (not allowed)

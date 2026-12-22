@@ -206,7 +206,7 @@ def prompt(s, role, api, base):
     requirements = {
         "grammar": "explain fact_to_teach in one plain English sentence, 4-14 words, no Hanzi",
         "homework": "practice task in this same situation, 3-9 English words, spell numbers out",
-        "examples": f"{len(shape.get('examples', []))} sentences using that pattern, contrasting full sentences a person would say, 2-{p.get('turn_max', p['limit'])} simplified Hanzi without punctuation, natural US sentence 1-8 words with articles. Never copy a forbidden line",
+        "examples": f"{len(shape.get('examples', []))} sentences using that pattern, contrasting full sentences a person would say, 2-{p.get('turn_max', p['limit'])} simplified Hanzi, with ， only where a speaker pauses, natural US sentence 1-8 words with articles. Never copy a forbidden line",
         "words": f"{len(shape.get('words', []))} everyday spoken words for this situation, nothing technical, new unique pairs, 1-4 simplified Hanzi, US gloss 1-5 words",
         "ideas": "three different things this learner would want to be able to say next, comma separated",
         "scene": "one concrete moment between two people, unique English title 2-5 words <=36 chars",

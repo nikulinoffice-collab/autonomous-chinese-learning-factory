@@ -187,7 +187,7 @@ def test_a_name_needs_no_article(english):
 
 
 @pytest.mark.parametrize("z,wrong", [
-    ("你想吃点什么吗", False), ("你想喝些什么吗", False), ("你有什么问题吗", False), ("你知道他是谁吗", False),
+    ("你想吃点什么吗", False), ("你想喝些什么吗", False), ("你还要什么吗", False), ("你想见谁吗", False), ("你想去哪玩玩吗", False), ("你有什么问题吗", False), ("你知道他是谁吗", False),
     ("你叫什么名字吗", True), ("你要吃什么吗", True), ("你去哪里吗", True), ("他是谁吗", True),
 ])
 def test_a_question_word_may_mean_something(z, wrong):
@@ -204,3 +204,26 @@ def test_an_invitation_needs_no_question():
     alone = [["今天天气很好", "The weather is nice today."], ["我很喜欢北京", "I like Beijing a lot."],
              ["我也喜欢北京", "I like Beijing too."], ["好吧我们走了", "All right, we are leaving."]]
     assert "NO_REPLY" in story.scene(alone)["scene"]
+
+
+def test_a_plain_question_word_with_ma_is_wrong_in_any_form():
+    rows = [["你想吃什么吗", "What do you want to eat?"], ["我想吃面", "I want noodles."], ["好我也吃面", "OK, noodles for me too."], ["那我们走吧", "Then let's go."]]
+    assert "DOUBLE" in story.scene(rows)["1"]
+    rows[0][1] = "Would you like something to eat?"
+    assert story.scene(rows) == {}
+
+
+@pytest.mark.parametrize("reply", "好啊走吧 好我们走吧 没问题 对不起我很忙 今天我很忙 我很想去 谢谢你 我不想去 明天可以 我也想去 好的 太好了".split())
+def test_natural_answers_to_an_invitation(reply):
+    rows = [["今天天气很好", "The weather is nice."], ["我们去喝茶吧", "Let's go drink tea."], [reply, "All right."], ["我们明天见", "See you tomorrow."]]
+    assert story.scene(rows, story.MIN_FIRST) == {}
+
+
+@pytest.mark.parametrize("talk", ["你喝水吧|你吃饭吧|你看书吧|你去学校吧", "我们去喝茶吧|我是美国人|他有三个朋友|我有一本书"])
+def test_commands_and_unrelated_lines_are_no_answer(talk):
+    assert "NO_REPLY" in story.scene([[z, "Something."] for z in talk.split("|")], story.MIN_FIRST)["scene"]
+
+
+@pytest.mark.parametrize("talk", ["我很累|走吧|好我们回家|好的走吧", "老师好|请坐|谢谢老师|不客气", "我很忙|我来帮你|好谢谢你|不客气", "你好|给你|谢谢你|不客气老师"])
+def test_short_offers_count(talk):
+    assert story.scene([[z, "Something."] for z in talk.split("|")], story.MIN_FIRST) == {}

@@ -230,14 +230,20 @@ def test_an_approved_lesson_survives_a_new_plan(monkeypatch):
                  binding17=memory.binding(1, [], plan, body, trace, "w"))
     j.state = {"draft": draft}
     monkeypatch.setattr(course_engine, "prepare", lambda *a: ({"kind": "learn", "new": True}, ()))
-    monkeypatch.setattr(memory, "parse", lambda raw, review, used: (json.loads(raw), used))
+    monkeypatch.setattr(memory, "parse", lambda raw, review, used, marks: (json.loads(raw), used))
     monkeypatch.setattr(memory, "generate", Mock(side_effect=AssertionError))
     assert memory.approved(j) == ((body, plan), "w", trace)
-    changes = dict(plan={**plan, "old": False}, body={"words": [1]}, trace=["w"], source="r", binding17="0")
+    changes = dict(plan={**plan, "old": False}, body={"words": [1]}, trace=["w"], source="r", binding17="0",
+                   review=[["茶", "chá", "tea"]], marks={"你好": "你，好"})
     for key, value in changes.items():
         j.state = {"draft": {**draft, key: value}}
         with pytest.raises(ValueError, match="stale approval"):
             memory.approved(j)
+
+
+def test_an_approval_belongs_to_one_course():
+    seal = lambda *shas: memory.binding(1, [{"sha": x} for x in shas], {}, {}, [], "w")  # noqa: E731
+    assert len({seal(), seal("a"), seal("b"), seal("a", "b")}) == 4
 
 
 def test_saved_audio(tmp_path, monkeypatch):

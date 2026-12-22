@@ -6,7 +6,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from acl_factory import agents, punctuation, yunxi
+from acl_factory import agents, punctuation, script_review, yunxi
+from acl_factory.curriculum import Phrase
 
 # misaki has no release for Python 3.13. The tests in GitHub Actions run on 3.12, like the worker.
 SPEECH = pytest.mark.skipif(sys.version_info >= (3, 13) and not find_spec("misaki"), reason="misaki needs Python 3.12")
@@ -39,7 +40,7 @@ def test_marks_come_back(z, gloss, want):
 
 @pytest.mark.parametrize("z,gloss", [("你好", "hello"), ("不", "not"), ("茶", "")])
 def test_a_word_stays_bare(z, gloss):
-    assert punctuation.marked(z, gloss) == z and punctuation.beside(z, gloss) == [""] * len(z)
+    assert punctuation.marked(z, gloss) == z and punctuation.beside(Phrase(z, "", gloss)) == [""] * len(z)
 
 
 @pytest.mark.parametrize("z,gloss,want", [
@@ -54,12 +55,12 @@ def test_no_comma_without_a_sure_match(z, gloss, want):
 def test_marks_never_change_the_characters():
     for z, gloss in (("你好你好吗", "Hello! How are you?"), ("不谢谢", "No, thank you.")):
         assert "".join(part for part, _ in punctuation.clauses(punctuation.marked(z, gloss))) == z
-        assert len(punctuation.beside(z, gloss)) == len(z)
-    assert punctuation.beside("你好你好吗", "Hello! How are you?") == ["", "，", "", "", "？"]
+        assert len(punctuation.beside(Phrase(z, "", gloss))) == len(z)
+    assert punctuation.beside(Phrase("你好你好吗", "", "Hello! How are you?")) == ["", "，", "", "", "？"]
 
 
 def said(z, gloss):
-    py = punctuation.voiced(z, gloss, agents.reading(z))
+    py = punctuation.voiced(punctuation.marked(z, gloss), agents.reading(z))
     return "".join(chr(i) for i in yunxi.tokens(py, VOCAB, z, punctuation.marked(z, gloss)))
 
 
@@ -88,14 +89,14 @@ def test_a_damaged_text_still_speaks_the_characters():
 
 
 def test_one_recording_per_phrase():
-    line = lambda z, g: SimpleNamespace(text=z, phrase=SimpleNamespace(pinyin=agents.reading(z), gloss=g))
+    line = lambda z, g: SimpleNamespace(text=z, phrase=Phrase(z, agents.reading(z), g))
     out = yunxi.script([[line("谢谢", "Thank you."), line("谢谢", "thank you")], [line("你好吗", "How are you?")]])
     assert out == {"谢谢": ["xiè xie", "谢谢"], "你好吗": ["nǐ hǎo ma", "你好吗？"]}
 
 
 def test_screen_and_voice_agree_on_the_negation():
     assert agents.reading("他不是") == "tā bú shì" and agents.reading("不好") == "bù hǎo"
-    assert punctuation.voiced("不谢谢", "No, thank you.", agents.reading("不谢谢")) == "bù xiè xie"
+    assert punctuation.voiced("不，谢谢。", agents.reading("不谢谢")) == "bù xiè xie"
     assert agents.reading("他是谁") == "tā shì shéi"
     assert agents.same_sounds("tā bù shì shuí", "他不是谁")
 
@@ -105,40 +106,67 @@ def test_a_comma_inside_a_turn_is_accepted():
     assert agents.join_clauses(None) is None
 
 
-@pytest.mark.parametrize("z,gloss,want", [
-    ("不是我的", "No, it's not mine.", "不是我的。"),
-    ("不是这个", "No, not this one.", "不是这个。"),
-    ("是我的", "Yes, it's mine.", "是我的。"),
-    ("是我们老师", "Yes, he is our teacher.", "是我们老师。"),
-    ("不是我说的", "No, I didn't say that.", "不是我说的。"),
-    ("不很忙", "No, not very busy.", "不很忙。"),
-    ("不都是学生", "No, not all are students.", "不都是学生。"),
-    ("不那么忙", "No, not so busy.", "不那么忙。"),
-    ("可以再来", "Yes, you can come again.", "可以再来。"),
-    ("对我很好", "Yes, he is good to me.", "对我很好。"),
-    ("没有我的", "No, mine is not here.", "没有我的。"),
-    ("是你老师", "Yes, your teacher.", "是你老师。"),
-    ("对李明很好", "Yes, he is nice to Li Ming.", "对李明很好。"),
-])
-def test_a_comma_never_turns_the_meaning_around(z, gloss, want):
-    """不是，我的 would mean the opposite of 不是我的."""
-    assert punctuation.marked(z, gloss) == want
+WRONG_BEFORE = """没有他高|No, he is taller.
+没有我忙|No, I'm busier.
+没有你好|No, you are better.
+没有我不行|No, I have to be there.
+对我来说很难|Yes, I find it hard.
+对你有好处|Yes, you will feel better.
+对我很好|Yes, I think she's nice to me.
+对他很重要|Yes, he needs it.
+不是他做的|No, he had nothing to do with it.
+不是我说的|No, I heard it from Tom.
+不是我的|No, it's not mine.
+是我的|Yes, it's mine.
+不都是学生|No, not all are students.
+谢谢你们|Thanks, everyone!
+谢谢你的茶|Thank you, the tea is great.
+谢谢您老师|Thank you, teacher.
+谢谢你来看我|Thanks, it's nice of you to visit.
+谢谢大家|Thank you, everyone.
+这是我朋友李明|This is my friend, Li Ming.
+好吃饭吧|OK, let's eat.""".splitlines()
 
 
-@pytest.mark.parametrize("z,gloss,want", [
-    ("是我是学生", "Yes, I am a student.", "是，我是学生。"),
-    ("不是他是学生", "No, he is a student.", "不是，他是学生。"),
-    ("不我不忙", "No, I'm not busy.", "不，我不忙。"),
-    ("对他很高", "Yes, he is tall.", "对，他很高。"),
-    ("好我们走吧", "OK, let's go.", "好，我们走吧。"),
-    ("好的我去", "Sure, I'll go.", "好的，我去。"),
-    ("是的她是老师", "Yes, she is a teacher.", "是的，她是老师。"),
-    ("有我有茶", "Yes, I have tea.", "有，我有茶。"),
-    ("对很好", "Yes, very good.", "对，很好。"),
-    ("不谢谢", "No, thank you.", "不，谢谢。"),
-    ("好谢谢你", "OK, thank you.", "好，谢谢你。"),
-    ("可以我去买", "Sure, I'll buy it.", "可以，我去买。"),
-    ("好没问题", "OK, no problem.", "好，没问题。"),
+@pytest.mark.parametrize("row", WRONG_BEFORE)
+def test_english_never_invents_a_pause(row):
+    z, gloss = row.split("|")
+    assert "，" not in punctuation.marked(z, gloss)
+
+
+@pytest.mark.parametrize("raw,gloss,want", [
+    ("好，吃饭吧！", "OK, let's eat.", "好，吃饭吧。"), ("我不是老师,我是学生", "I'm not a teacher, I'm a student.", "我不是老师，我是学生。"),
+    ("真的吗？太好了！", "Really? That's great!", "真的吗？太好了！"), ("要热的、多少钱?", "Hot, please. How much?", "要热的，多少钱？"),
+    ("有的， 要冰的吗", "Yes, do you want iced?", "有的，要冰的吗？"),
 ])
-def test_a_short_answer_stands_alone(z, gloss, want):
-    assert punctuation.marked(z, gloss) == want
+def test_the_writer_decides_where_to_pause(raw, gloss, want):
+    state = {}
+    punctuation.keep(state, {"dialogs": [[raw, gloss], None, ["茶", "Tea."]], "examples": None})
+    z = punctuation.bare(raw)
+    assert list(state["marks"]) == [z] and punctuation.marked(z, gloss, state["marks"][z]) == want
+
+
+@pytest.mark.parametrize("raw", ["你喝茶吗？", "你好，吗", "他，的茶", "a，你好", "，你好", "一，二，三，四", None, 5])
+def test_a_broken_pause_is_ignored(raw):
+    assert punctuation.authored(raw) is None
+
+
+def test_a_refused_pause_can_be_taken_back():
+    """Otherwise the reviewer would refuse the same comma again and again."""
+    state = {}
+    punctuation.keep(state, {"dialogs": [["不，是我的", "It's not mine."], ["你好，李明", "Hello, Li Ming."]]})
+    punctuation.keep(state, {"dialogs": [["不是我的。", "It's not mine."], [None, "x"], [], "x"]})
+    assert state["marks"] == {"你好李明": "你好，李明"}
+
+
+def test_marks_of_another_sentence_are_ignored():
+    assert punctuation.marked("你好", "Hello.", "你好，李明") == "你好。"
+
+
+def test_the_reviewer_sees_the_pauses():
+    talk = [["好吃饭吧", "OK, let's eat."]] * 8
+    state = {"body": {"dialogs": talk}, "owners": {}, "marks": {"好吃饭吧": "好，吃饭吧"}}
+    assert "好，吃饭吧" in script_review.single(state, {"closed": True}, str)
+    # Another pause is another text, so it is reviewed again.
+    before = script_review.step_digest(state, "talk", str)
+    assert before != script_review.step_digest({**state, "marks": {}}, "talk", str)

@@ -154,6 +154,7 @@ def readings_check(send, model):
 def show(job, used, passed):
     data = job.state["work152"][0]["data"] if job.state["work152"] else {}
     body = data.get("body", {})
+    marks = data.get("marks", {})
     print("\nREVIEWER PASSED" if passed else "\nNOT FINISHED", "calls", used)
     print("Title:", body.get("scene"))
     print("Words:", "; ".join(f"{z} {e}" for z, e in body.get("words", [])))
@@ -162,10 +163,10 @@ def show(job, used, passed):
         if i % 4 == 0:
             print("Dialogue", i // 4 + 1)
         if row:
-            print("  ", "AB"[i % 2] + ":", row[0], "|", row[1])
+            print("  ", "AB"[i % 2] + ":", marks.get(row[0], row[0]), "|", row[1])
     print("Grammar:", body.get("grammar"))
     for z, e in body.get("examples", []):
-        print("  ", z, "|", e)
+        print("  ", marks.get(z, z), "|", e)
     print("Homework:", body.get("homework"))
     print("Models:", data.get("owners"), "reviewer", data.get("reviewer"))
 

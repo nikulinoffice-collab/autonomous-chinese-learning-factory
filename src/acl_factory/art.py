@@ -528,11 +528,35 @@ def brush(d, ch, x, y, size, progress, color):
         dot(d, u + 26, v - 33, 5, GOLD)
 
 
+def two_rows(d, p, syllables, marks, active):
+    """A long sentence breaks at its pause, or in the middle. Colors alone show the tones."""
+    count = len(syllables)
+    pauses = [j + 1 for j, m in enumerate(marks[:-1]) if m and j < 8 and count - j <= 9]
+    cut = min(pauses, key=lambda j: abs(j - count / 2)) if pauses else (count + 1) // 2
+    spacing = 617 // max(cut, count - cut)
+    size = min(80, spacing - 14)
+    for j, (ch, syl) in enumerate(zip(p.hanzi, syllables, strict=True)):
+        row = j >= cut
+        length, place = (count - cut, j - cut) if row else (cut, j)
+        x, y = 394 + (place - (length - 1) / 2) * spacing, 252 + 150 * row
+        color = TONES[tone(syl)]
+        if active == j:
+            d.rounded_rectangle((x - spacing * 0.47, y - 52, x + spacing * 0.47, y + 86), 16, "#FFF1C8")
+        label(d, (x, y), ch, size, color)
+        if marks[j]:
+            low = 0.2 if marks[j] in "，。" else 0.05
+            label(d, (x + size * 0.47, y + size * low), marks[j], 40, INK, "lm")
+        label(d, (x, y + 62), syl, 30, color, limit=spacing - 4)
+    label(d, (394, 579), p.gloss, 40, INK, limit=592)
+
+
 def vocab(d, p, active, stroke, anim):
     syllables = SYL[p.hanzi]
     count = len(syllables)
+    marks = beside(p)
+    if count > 9:
+        return two_rows(d, p, syllables, marks, active)
     spacing = min(207, 617 // count)
-    marks = beside(p.hanzi, p.gloss)
     for j, (ch, syl) in enumerate(zip(p.hanzi, syllables, strict=True)):
         x = 394 + (j - (count - 1) / 2) * spacing
         t = tone(syl)

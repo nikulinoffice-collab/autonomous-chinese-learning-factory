@@ -144,7 +144,7 @@ def encode(root, out, n, events, cloud=True):
     if not cloud:
         raise ValueError("voice profile")
     from . import motion
-    from .punctuation import marked
+    from .punctuation import shown
 
     subs = []
     details = []
@@ -168,7 +168,7 @@ def encode(root, out, n, events, cloud=True):
             caption = (
                 "Listen closely"
                 if line.hidden
-                else f"{marked(line.text, line.phrase.gloss)}   {line.phrase.pinyin}\n{line.phrase.gloss}"
+                else f"{shown(line.phrase)}   {line.phrase.pinyin}\n{line.phrase.gloss}"
                 if line.phrase
                 else line.text
             )

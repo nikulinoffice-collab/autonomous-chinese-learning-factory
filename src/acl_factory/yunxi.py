@@ -14,11 +14,11 @@ def path_for(root, text):
 
 def script(blocks):
     """{characters: [reading, the same characters with commas and an end mark]}"""
-    from .punctuation import marked
+    from .punctuation import shown
 
     out = {}
     for x in (x for b in blocks for x in b if x.phrase):
-        text = marked(x.text, getattr(x.phrase, "gloss", ""))
+        text = shown(x.phrase) if hasattr(x.phrase, "hanzi") else x.text
         # A word that is also a whole sentence keeps the calm reading of the word.
         if x.text not in out or len(text) < len(out[x.text][1]):
             out[x.text] = [x.phrase.pinyin, text]

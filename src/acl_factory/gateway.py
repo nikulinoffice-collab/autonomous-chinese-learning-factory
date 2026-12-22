@@ -343,6 +343,7 @@ class Budget:
                             self.measurements["groq_" + label.replace("-", "_")] = value
                     if (
                         self.measurements.get("groq_remaining_requests", 1) == 0
+                        and not getattr(self, "groq_model", None)
                         or self.measurements.get("groq_remaining_tokens", 4000) < 4000
                     ):
                         self.blocked.add(name)
@@ -397,14 +398,17 @@ class Budget:
                 from .lesson_budget import throttle
 
                 direct = getattr(self, "direct_free", None)
+                # Groq counts each model on its own, so one busy model says nothing about the others.
+                groq = getattr(self, "groq_model", None) if name == "groq" else None
+                own = groq or direct
                 if status == 429:
                     observed = {
                         **dict(observed),
                         "retry-after": str(self.measurements["reset_seconds"]),
                     }
-                scoped = bool(
-                    direct
-                    and status == 429
+                scoped = status == 429 and bool(
+                    groq
+                    or direct
                     and isinstance(data, dict)
                     and (
                         data.get("scope") == "model"
@@ -417,7 +421,7 @@ class Budget:
                     ("model" if scoped else "provider") if status == 429 else None
                 )
                 self.wait_seconds = throttle(
-                    self.rate_state, direct if scoped else name, status, observed
+                    self.rate_state, own if scoped else name, status, observed
                 )
                 if (
                     status == 429
@@ -429,8 +433,11 @@ class Budget:
                         self.measurements.get("reset_seconds", 0),
                         86400 - int(time.time()) % 86400,
                     )
-                if direct and status == 200:
-                    self.rate_state.pop(direct, None)
+                if own and status == 200:
+                    self.rate_state.pop(own, None)
+                if groq and scoped:
+                    # The model waits in route_holds. The database pauses the provider for a minute.
+                    observed = {**dict(observed), "retry-after": "60"}
                 if status == 429 and not scoped:
                     observed = {**dict(observed), "retry-after": str(self.wait_seconds)}
                 if scoped and self.ledger is not None:

@@ -367,7 +367,7 @@ def rebuild(store,n,backup):
         raise Stop("standard_changed")
     draft=backup["draft"]
     review=tuple(Phrase(*x) for x in backup["selected"])
-    u=parse(json.dumps(draft["body"]),review,draft.get("plan"))
+    u=parse(json.dumps(draft["body"]),review,draft.get("plan"),draft.get("marks"))
     lines=json.loads(backup["script.json"])
     iterator=iter(x.text for b in lesson_script(n,u,paired=paired) for x in b)
     if any(x["spoken"] not in iterator for x in lines):

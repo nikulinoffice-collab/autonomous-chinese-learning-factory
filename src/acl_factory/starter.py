@@ -20,7 +20,7 @@ POOL = [
         "也 also|高兴 happy|认识 meet or know|老师 teacher|学生 student|忙 busy|累 tired|"
         "中国人 Chinese person|美国人 American person|哪里 where|人 person|都 all or both|我们 we or us|你们 you all|"
         "喝 drink|吃 eat|茶 tea|水 water|咖啡 coffee|要 want|吧 suggestion ending|请 please|喜欢 like|还是 or in a question|米饭 rice|面 noodles|"
-        "这 this|那 that|谁 who|有 have|没 haven't or didn't|朋友 friend|妈妈 mom|爸爸 dad|家 home|的 belonging to|"
+        "这 this|那 that|谁 who|有 have|没有 don't have|朋友 friend|妈妈 mom|爸爸 dad|家 home|的 belonging to|"
         "一 one|两 two of something|三 three|四 four|五 five|几 how many|个 counting word|"
         "六 six|七 seven|八 eight|九 nine|十 ten|今天 today|明天 tomorrow|现在 now|点 o'clock|"
         "去 go|来 come|在 be at|学校 school|商店 shop|工作 work|学习 study|中文 Chinese language|"
@@ -62,7 +62,7 @@ FACTS = (
     ("喜欢", "喜欢 can go before a thing or before another verb"),
     ("还是", "还是 goes between two choices in a question"),
     ("谁", "谁 stays in the place where the person goes"),
-    ("没", "没 goes before the verb have to say someone does not have it"),
+    ("没有", "没有 before a thing says that someone does not have it"),
     ("的", "的 goes between the owner and the thing owned"),
     ("个", "个 is the most common counting word between a number and a noun"),
     ("今天", "今天 and other time words go before the verb, never at the end"),
