@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Apply every migration to a new disposable database. Run each SQL test right after
+# the migration it covers, because later migrations intentionally change old limits.
+# Uses the standard PG* variables. Needs a throwaway server: it creates Supabase roles.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+db="acl_sql_test_$$"
+createdb "$db"
+trap 'dropdb "$db"' EXIT
+sql() { psql -X -q -At -v ON_ERROR_STOP=1 -d "$db" "$@"; }
+
+# Tests expect an empty Vault and a factory that has been idle, and always roll back.
+check() {
+  echo "test $*"
+  {
+    echo "begin; delete from vault.secrets;"
+    echo "set local session_replication_role=replica;"
+    echo "update lesson_private.factory set changed=now()-interval '1 hour';"
+    echo "set local session_replication_role=origin;"
+    cat "$@"
+    echo "rollback;"
+  } | sql >/dev/null
+}
+
+declare -A covers=(
+  [step16_stabilization]=step16
+  [step161_efficiency]=step161
+  [free_routes]=routes162
+  [adaptive_edits]=adaptive_edits
+  [router_utc]=router_utc
+  [review165]=review165
+  [media17]=media17
+  [simplify18]=simplify18
+  [timing181]=timing181
+)
+
+sql -f tests/supabase_stub.sql
+ran=0
+for file in supabase/migrations/*.sql; do
+  sql -1 -f "$file" >/dev/null
+  name=$(basename "$file" .sql)
+  test=${covers[${name#*_}]:-}
+  if [ -n "$test" ]; then
+    check "tests/$test.sql"
+    ran=$((ran + 1))
+  fi
+done
+[ "$ran" -eq "${#covers[@]}" ] || { echo "a mapped migration is missing" >&2; exit 1; }
+check tests/edition_before.sql scripts/activate_public_edition.sql tests/edition_after.sql
+echo "all migrations and $((ran + 1)) SQL checks passed"

@@ -283,7 +283,8 @@ class Budget:
             from .recovery import current
 
             job = current.get()
-            status, data = 0, {}
+            # The finally block reads headers even when the transport raises.
+            status, data, headers = 0, {}, []
             try:
                 status, data, *headers = self.transport(host, path, token, body)
                 if name == "openrouter" and isinstance(data, dict):

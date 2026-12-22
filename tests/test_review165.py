@@ -180,3 +180,19 @@ def test_scope_restart(data, monkeypatch):
         and j.state_now["verdict"] == "PASS"
     )
     assert "consistency" in sent[-1]["messages"][0]["content"]
+
+
+@pytest.mark.parametrize("error", [TimeoutError, ConnectionResetError])
+def test_groq_network_failure_is_denied(monkeypatch, error):
+    monkeypatch.setenv("GROQ_API_KEY", "stub")
+
+    def tx(*args):
+        raise error
+
+    a = gateway.Budget(tx)
+    a.smart = True
+    a.role = "writer"
+    a.profile = {}
+    with pytest.raises(gateway.Denied, match="transport_or_schema"):
+        a.generate(f.GROQ, "test", 100)
+    assert a.http_status is None
