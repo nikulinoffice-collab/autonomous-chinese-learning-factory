@@ -75,6 +75,9 @@ def prompt(s, p):
             else " Coverage complete. Reuse only what fits."
         )
     schema = {"dialogs": [[f"ZH{i + 1}", f"EN{i + 1}"] for i in missing]}
+    if len(missing) == 4:
+        # Deciding the situation first keeps the four replies about one thing.
+        schema = {"plan": story.PLAN, **schema}
     return (
         "One coherent A B A B dialogue. "
         + story.RULES
@@ -92,7 +95,7 @@ def prompt(s, p):
         + " "
         + story.STYLE
         + repair.compact([list(r) for r in story.EXAMPLE])
-        + " Fill JSON only: "
+        + f" Stop after exactly {len(missing)} {'turn' if len(missing) == 1 else 'turns'}. Fill JSON only: "
         + repair.compact(schema)
     )
 
@@ -101,7 +104,9 @@ def prefix(raw, limit):
     # Only complete pairs followed by a comma in a strictly truncated array.
     if not isinstance(raw, str) or len(raw) > 5000:
         return []
-    match = re.match(r'^\s*\{\s*"dialogs"\s*:\s*\[\s*', raw)
+    match = re.match(
+        r'^\s*\{\s*(?:"plan"\s*:\s*"[^"\\]*"\s*,\s*)?"dialogs"\s*:\s*\[\s*', raw
+    )
     if not match:
         return []
     tail = raw[match.end() :]
@@ -134,13 +139,16 @@ def row_value(row, p):
         or not all(isinstance(v, str) for v in row)
     ):
         raise ValueError("pair")
-    z = agents.normalize_hanzi(row[0], *repair.bounds("dialogs", p))
+    # A pause inside one spoken turn is natural. The renderer shows Hanzi only.
+    z = re.sub("(?<=[一-鿿])[，、,] ?(?=[一-鿿])", "", row[0])
+    z = agents.normalize_hanzi(z, *repair.bounds("dialogs", p))
     agents.reading(z)
-    return [z, story.polish(z, agents.english(row[1], 8))]
+    return [z, story.polish(z, agents.english(row[1], story.ENGLISH_WORDS))]
 
 
 def accept(data, s, api, review, apply, author, partial=False):
     key, c, missing = plan(s)
+    data = {k: v for k, v in data.items() if k != "plan"}
     rows = data.get("dialogs")
     if (
         set(data) != {"dialogs"}

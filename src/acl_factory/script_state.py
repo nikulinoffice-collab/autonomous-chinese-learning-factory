@@ -1,7 +1,7 @@
 """Production policy for independent four-turn checkpoints."""
 
 import time
-from . import agents, repair
+from . import agents, repair, story
 
 PREDECESSOR = "cf4771c984d6b2631d0d0183eb2b403f8f5500534f15109ac5540292c24269fa"
 WORD_CHECKPOINT = "2523d8fe50fb04594c74d2e1f198c65b8c09bfc9de52db8a127c8b8e328b12e1"
@@ -116,7 +116,7 @@ def accept(data, s, api, review, apply):
             raise ValueError("pair")
         z = agents.normalize_hanzi(row[0], *repair.bounds("dialogs", p))
         agents.reading(z)
-        fixed.append([z, agents.english(row[1], 8)])
+        fixed.append([z, agents.english(row[1], story.ENGLISH_WORDS)])
     lines = {z for z, _ in fixed}
     words = {w for w, _ in s["body"]["words"]}
     if (

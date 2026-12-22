@@ -19,22 +19,51 @@ EXAMPLE = (
     ("我没带伞", "I didn't bring an umbrella."),
     ("用我的吧", "Here, use mine."),
 )
+# The prompt asks for 8. Two short natural sentences may need a little more.
+ENGLISH_WORDS = 10
+# Free models invent grammar rules. Each course form gets one verified fact to explain.
+FACTS = {
+    "word order": "person, then verb, then thing. 我喝茶",
+    "questions": "吗 at the end turns a statement into a yes or no question. 你喝茶吗",
+    "negation": "不 before a verb for habits and wishes, 没 before 有 and for past actions. 我不喝茶",
+    "time and aspect": "the time word goes before the verb, 了 after the verb marks a finished action. 我昨天买了茶",
+    "modification": "的 joins a description to the noun after it. 我要热的茶",
+    "comparison": "A 比 B plus an adjective, without 很. 茶比咖啡便宜",
+    "complements": "得 after a verb introduces how well it is done. 他说得很好",
+    "clause linking": "因为 gives the reason and 所以 the result. 因为很冷所以我喝茶",
+    "discourse structure": "先 and 然后 put two steps in order. 我先喝茶然后吃饭",
+}
+# "热的茶" is a label. An example has to be a sentence.
+SENTENCE = re.compile("[我你您他她它谁这那吗呢吧了很在有是比请没不]")
+# Keep this short. A free reviewer that must reason spent its whole answer on a longer
+# per-turn checklist and returned nothing.
+REVIEW = (
+    "Also FAIL that row, P1 natural, if a dialogue turn does not follow from the previous turn, "
+    "asks what was already told or is not said by natives. FAIL P1 grammar if the rule is false. "
+)
+PLAN = "one sentence: who A and B are, where, what A wants, how it ends"
 STYLE = "Style sample on another topic, never copy it: "
 
 # A spoken Chinese line nearly always carries one of these. A dictionary-style
 # fragment (加糖, 倒咖啡, 开始浸泡) carries none.
 SPOKEN = re.compile(
     "[我你您他她它谁哪吗呢吧啊呀啦了的得很太真挺最不没别是在有想要请谢再也都还就才]"
-    "|什么|怎么|多少|几[个杯点]|可以|一[下点起]|来[一两点杯]|这|那|好[的啊呀吧]|你好|对|行|当然|会|能|给"
+    "|什么|怎么|多少|几[个杯点]|可以|一[下点起]|来[一两点杯]|这|那|好[的啊呀吧]|你好|对|行|还是|[一二两三四五六七八九十半][个杯块张本瓶碗份]|当然|会|能|给"
 )
 ASKS = re.compile(
-    "[吗呢]$|什么|怎么|哪|谁|多少|几[个杯点]|(.)不\\1|有没有"
+    "[吗呢]$|还是|什么|怎么|哪|谁|多少|几[个杯点]|(.)不\\1|有没有"
 )
 NOT_ASKING = re.compile("没什么|谁都|哪都|什么都|怎么都")
 BARE = re.compile(
     r"(?i)\bwhere(?:'s| is| are) (?!(?:the|a|an|my|your|his|her|our|their|its|this|that|these|those|it|he|she|they|we|you|everyone|everybody|all|some)\b)[a-z]"
 )
+# 吗 cannot close a sentence that already has a question word.
+DOUBLE_ASK = re.compile("(?:什么|怎么|哪|谁|多少|还是|有没有).*吗$")
 MIN_HANZI = 14
+
+
+def full_sentence(z):
+    return bool(SENTENCE.search(z)) and len(z) >= 3
 
 
 def asks(z):
@@ -74,7 +103,9 @@ def scene(rows):
         errors = {str(i + 1): "FRAGMENT say it the way a person would" for i in loose}
     if questions[-1]:
         errors["4"] = "NO_ENDING answer or settle it, not a question"
-    for i, (_, e) in enumerate(rows):
+    for i, (z, e) in enumerate(rows):
+        if DOUBLE_ASK.search(z):
+            errors[str(i + 1)] = "DOUBLE_QUESTION drop 吗 after a question word"
         if BARE.search(e):
             errors[str(i + 1)] = "ENGLISH_ARTICLE use the, a or my"
     return errors

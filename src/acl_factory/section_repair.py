@@ -120,15 +120,17 @@ def prompt(s, role, api, base):
     shape, fixed = request(s, role, api)
     p = api.course_plan
     requirements = {
-        "grammar": "one plain English statement of how the pattern works, 4-14 words",
+        "grammar": "explain fact_to_teach in one plain English sentence, 4-14 words, no Hanzi",
         "homework": "practice task in this same situation, 3-9 English words, spell numbers out",
-        "examples": f"{len(shape.get('examples', []))} contrasting full sentences a person would say, 2-{p['limit']} simplified Hanzi without punctuation, natural US sentence 1-8 words with articles. Never copy a forbidden line",
+        "examples": f"{len(shape.get('examples', []))} sentences using that pattern, contrasting full sentences a person would say, 2-{p['limit']} simplified Hanzi without punctuation, natural US sentence 1-8 words with articles. Never copy a forbidden line",
         "words": f"{len(shape.get('words', []))} everyday spoken words for this situation, nothing technical, new unique pairs, 1-4 simplified Hanzi, US gloss 1-5 words",
         "scene": "one concrete moment between two people, unique English title 2-5 words <=36 chars",
     }
     context = {"fixed": fixed}
     if role == "grammar":
         b = s["body"]
+        if not p.get("anchor") and p.get("form") in story.FACTS:
+            context["fact_to_teach"] = story.FACTS[p["form"]]
         lines = [r[0] for r in b["dialogs"]]
         context.update(
             scene=b["scene"],
@@ -234,6 +236,10 @@ def accept(raw, role, s, api, review, model, apply, normalize):
     if role == "grammar" and str(merged.get("grammar", "")).rstrip().endswith("?"):
         errors["grammar"] = "state the rule, not a question"
         valid.pop("grammar", None)
+    if role == "grammar" and not getattr(api, "correction", None):
+        for i, row in enumerate(merged["examples"]):
+            if f"examples[{i}]" not in errors and not story.full_sentence(row[0]):
+                errors[f"examples[{i}]"] = "whole sentence with a person and a verb"
     if not errors:
         if not apply(merged, role, s, api, review):
             raise ValueError("inconsistent validation")

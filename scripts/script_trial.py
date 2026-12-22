@@ -49,11 +49,26 @@ def fetch(path, token=None, body=None):
         with urllib.request.urlopen(request, timeout=90) as r:
             return r.status, json.loads(r.read(4000000)), r.headers
     except urllib.error.HTTPError as e:
-        return e.code, {}, e.headers
+        try:
+            detail = json.loads(e.read(16384))
+        except ValueError:
+            detail = {}
+        # The production gateway adapts to these categories.
+        note = {"category": gateway.rejection(detail)}
+        if e.code == 429:
+            note.update(scope=gateway.scope429(detail), signals=free_routes.rate(detail, e.headers))
+        return e.code, note, e.headers
 
 
-def trial(calls, send, free_ids):
-    job, used = Job(), 0
+def usable(models, busy):
+    left = model_routing.Catalogue(m for m in models if m not in busy)
+    left.params = getattr(models, "params", {})
+    left.review_only = getattr(models, "review_only", set())
+    return left
+
+
+def trial(calls, send, free_ids, log=None):
+    job, used, busy = Job(), 0, set()
 
     def transport(host, path, token, body):
         nonlocal used
@@ -62,7 +77,13 @@ def trial(calls, send, free_ids):
         if used >= calls:
             raise gateway.Denied("run_budget")
         used += 1
-        return send(path, token, body)
+        answer = send(path, token, body)
+        if answer[0] == 429:
+            busy.add(body["model"])  # production waits minutes, the trial moves on
+        if log:
+            with open(log, "a") as f:
+                f.write(json.dumps([body, answer[:2]], ensure_ascii=False) + "\n")
+        return answer
 
     def prepare(api, pool, routes):
         api.smart, api.probes = True, {}
@@ -76,7 +97,7 @@ def trial(calls, send, free_ids):
         api.job, api.version, api.history, api.verified, api.correction = job, "trial", {}, [], None
         api.course_plan = course_engine.prepare([], {})[0] | {"policy": 152}
         api.resources = {"openrouter": {"ready": True, "used": used, "cap": calls}}
-        api.free_ids = free_ids
+        api.free_ids = usable(free_ids, busy)
         try:
             agents.generate(job.n, api, ())
             return job, used, True
@@ -113,6 +134,7 @@ def show(job, used, passed):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--calls", type=int, default=12, choices=range(5, 21), metavar="5-20")
+    parser.add_argument("--log", help="append requests and raw answers to this file")
     args = parser.parse_args()
     if not os.getenv("OPENROUTER_API_KEY"):
         raise SystemExit("OPENROUTER_API_KEY is required")
@@ -120,7 +142,7 @@ def main():
     free = model_routing.catalogue(models.get("data", []))
     if status != 200 or not free:
         raise SystemExit(f"model list {status}")
-    show(*trial(args.calls, lambda path, token, body: fetch(path, token, body), free))
+    show(*trial(args.calls, lambda path, token, body: fetch(path, token, body), free, args.log))
 
 
 if __name__ == "__main__":

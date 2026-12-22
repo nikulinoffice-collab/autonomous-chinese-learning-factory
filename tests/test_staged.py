@@ -61,6 +61,7 @@ def data(monkeypatch, markers):
     monkeypatch.setattr("acl_factory.art.wrap", lambda *_: None)
     # Letters are not a conversation. tests/test_story.py covers these rules.
     monkeypatch.setattr("acl_factory.story.scene", lambda rows: {})
+    monkeypatch.setattr("acl_factory.story.full_sentence", lambda z: True)
     monkeypatch.setattr("acl_factory.story.polish", lambda z, english: english)
     monkeypatch.setattr(routing, "fetch_free", list)
     monkeypatch.setenv("OPENROUTER_API_KEY", "stub")

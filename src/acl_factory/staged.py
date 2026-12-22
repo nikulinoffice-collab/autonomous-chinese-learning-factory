@@ -9,7 +9,7 @@ from copy import deepcopy
 from . import agents as a
 from . import course_engine as course
 from . import model_routing as routes
-from . import script_state, dialogue_generation, section_repair
+from . import script_state, dialogue_generation, section_repair, story
 from .gateway import Denied
 from .repair import bounds, compact, decode
 
@@ -100,7 +100,10 @@ def normalize(body, p, review, known, history=()):
                     if not p["focus"] and z in known:
                         raise ValueError("already taught")
                 a.reading(z)
-                g = a.english(clean(row[1]), 5 if key == "words" else 8)
+                g = a.english(
+                    clean(row[1]),
+                    {"words": 5, "dialogs": story.ENGLISH_WORDS}.get(key, 8),
+                )
                 if key == "words" and p["focus"]:
                     g = p["meanings"][z]
                 fixed.append([z, g])
@@ -238,7 +241,9 @@ def instruction(role, s, api, review, u=None):
         if role == "dialogs":
             gaps = dialogue_generation.plan(s)[2]
             api.shape = {"dialogs": [["ZH", "EN"] for _ in gaps]}
-            if len(gaps) < 4:
+            if len(gaps) == 4:
+                api.shape = {"plan": "English", **api.shape}
+            else:
                 api.edit_limit = 150 * len(gaps)
     if s.get("split") and role == "dialogs":
         return (

@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from .curriculum import Phrase
 from .gateway import Denied
 from .pathway import CATALOG, lesson_at, objective
+from .story import ENGLISH_WORDS
 
 OFFSETS = (1, 3, 7, 14, 28)
 ROUTES = ("glm-4.7-flash", "openrouter/free", "openai/gpt-oss-20b", "cf/gpt-oss-120b")
@@ -110,7 +111,8 @@ def parse(raw, review, plan=None):
                 z = normalize_hanzi(z, 1 if word else 2, 4 if word else 8)
             if word and plan and z in plan["meanings"]:
                 g = plan["meanings"][z]
-            out.append(Phrase(z, reading(z), english(g, 5 if word else 8)))
+            words = 5 if word else ENGLISH_WORDS if plan else 8
+            out.append(Phrase(z, reading(z), english(g, words)))
         return tuple(out)
 
     words = rows(obj["words"], (6, 7, 8), True)

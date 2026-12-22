@@ -129,3 +129,50 @@ def test_grammar_is_a_statement():
     assert s["slots"]["grammar"].keys() == {"homework", "examples"}
     assert send({"grammar": "Put the person first, then the verb and the object."})
     assert s["body"]["examples"][0] == ["我喝咖啡", "I drink coffee."]
+
+
+def test_plan_and_inner_comma_are_accepted():
+    s, api = writer(WORDS)
+    rows = deepcopy(GOOD)
+    rows[1] = ["好的，谢谢你。", "Yes, thank you."]
+    data = {"plan": "A host offers a guest coffee.", "dialogs": rows}
+    assert '"plan"' in dialogue_generation.prompt(s, api.course_plan)
+    assert dialogue_generation.accept(data, s, api, (), None, "author")
+    assert s["pending"]["dialogs"]["dialogs"][:4] == GOOD
+
+
+def test_cut_answer_with_a_plan_is_still_usable():
+    raw = '{"plan":"A guest.","dialogs":[["你好","Hello."],["请进","Come in."],["谢'
+    assert dialogue_generation.prefix(raw, 4) == [["你好", "Hello."], ["请进", "Come in."]]
+
+
+def test_question_word_with_ma():
+    rows = deepcopy(GOOD)
+    rows[0] = ["咖啡多少钱吗", "How much is the coffee?"]
+    assert set(story.scene(rows)) == {"1"}
+
+
+def test_two_short_sentences_fit():
+    s, api = writer(WORDS)
+    long = "I haven't seen it. Maybe it's on the table."
+    assert dialogue_generation.row_value(["没看见，在桌子上吧", long], api.course_plan) == ["没看见在桌子上吧", long]
+    with pytest.raises(ValueError):
+        dialogue_generation.row_value(["没看见", "one two three four five six seven eight nine ten eleven"], api.course_plan)
+
+
+def test_every_course_form_has_a_fact():
+    assert set(story.FACTS) == set(course_engine.FORMS)
+    for fact in story.FACTS.values():
+        assert story.full_sentence(fact.rsplit(" ", 1)[-1])
+
+
+def test_example_labels_are_replaced():
+    from acl_factory import staged
+
+    s, api = writer(WORDS)
+    s["body"]["dialogs"] = GOOD * 2
+    data = {"grammar": "Put the person first and then the verb.", "homework": "Offer a friend a drink",
+            "examples": [["我喝咖啡", "I drink coffee"], ["热的牛奶", "Hot milk please"]]}
+    assert "我喝茶" in section_repair.prompt(s, "grammar", api, "")
+    assert not section_repair.accept(data, "grammar", s, api, (), "a", staged.apply_section, staged.normalize)
+    assert s["slots"]["grammar"]["examples"][1] is None and s["slots"]["grammar"]["examples"][0]
