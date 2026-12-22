@@ -132,6 +132,7 @@ def approved(job):
                 "lesson_v2.py",
                 "standard.json",
                 "neutral.json",
+                "readings.py",
                 "script_qa.py",
                 "memory.py",
             )
@@ -160,7 +161,12 @@ def approved(job):
     api.course_plan = plan
     api.verified = job.history
     api.resources = job.state.get("resources")
+    from .timing import rewrites
+
+    # A length no single edit can fix: write a new lesson instead of repeating the old one.
     api.correction = job.state.get("correction")
+    if api.correction and rewrites(api.correction["issue"]):
+        api.correction = None
     u, source, trace = generate(n, api, review)
     job.call(
         "approve",

@@ -17,7 +17,7 @@ ONE = [
      "words": [["你好", "hi"], ["你", "you"], ["我", "I"], ["他", "he"], ["很", "very"], ["好", "good"], ["吗", "?"], ["谢谢", "thanks"]]},
     {"dialogs": [["你好", "Hello!"], ["你好你好吗", "Hello! How are you?"], ["我很好谢谢", "I'm very well, thank you."], ["谢谢你", "Thank you."]]},
     {"dialogs": [["你很好", "You are very kind."], ["谢谢他好吗", "Thanks. Is he well?"], ["他很好", "He is very well."], ["很好谢谢你", "Very good, thank you."]]},
-    {"point": "很", "broken": "很他好吗", "grammar": "Put hen between the person and the adjective.", "homework": "Greet two people in Mandarin",
+    {"point": "很", "broken": "很他好吗", "grammar": "Put 很 between the person and the adjective.", "homework": "Greet two people in Mandarin",
      "examples": [["他很好吗", "Is he very well?"], ["我很好", "I am very well."]]},
 ]
 TWO = [
@@ -25,7 +25,7 @@ TWO = [
      "words": [["是", "to be"], ["不", "not"], ["学生", "student"], ["老师", "teacher"], ["呢", "and"], ["也", "also"], ["她", "she"]]},
     {"dialogs": [["你是老师吗", "Are you a teacher?"], ["我是老师你呢", "I am a teacher. And you?"], ["我不是老师", "I'm not a teacher."], ["我是学生", "I'm a student."]]},
     {"dialogs": [["她是学生吗", "Is she a student?"], ["她不是学生", "She is not a student."], ["她也是老师吗", "Is she a teacher too?"], ["她是老师", "She is a teacher."]]},
-    {"grammar": "Put this word before the verb to make it negative.", "homework": "Tell a friend your job",
+    {"grammar": "Put 不 before the verb to make it negative.", "homework": "Tell a friend your job",
      "examples": [["他不是学生", "He is not a student."], ["他也是老师", "He is also a teacher."]]},
 ]
 THREE = [
@@ -33,7 +33,7 @@ THREE = [
      "words": [["喝", "drink"], ["什么", "what"], ["茶", "tea"], ["水", "water"], ["咖啡", "coffee"], ["喜欢", "like"], ["要", "want"]]},
     {"dialogs": [["你喝什么", "What do you drink?"], ["我喝茶", "I drink tea."], ["你喝咖啡吗", "Do you drink coffee?"], ["我不要咖啡", "I don't want coffee."]]},
     {"dialogs": [["她喝什么呢", "And what does she drink?"], ["她喝水", "She drinks water."], ["老师也喝水吗", "Does the teacher drink water too?"], ["老师喜欢喝茶", "The teacher likes to drink tea."]]},
-    {"point": "喝", "broken": "他咖啡喝", "grammar": "The verb always comes before the thing you drink.", "homework": "Ask a friend what they drink",
+    {"point": "喝", "broken": "他咖啡喝", "grammar": "喝 always comes before the thing you drink.", "homework": "Ask a friend what they drink",
      "examples": [["他喝什么", "What does he drink?"], ["他喝咖啡", "He drinks coffee."]]},
 ]
 
@@ -223,7 +223,7 @@ ALONE = [
                  ["我们一起去吗", "Shall we go together?"], ["好我去买火车票", "Sure, I'll buy the train tickets."]]},
     {"dialogs": [["你买火车票了吗", "Did you buy the train tickets?"], ["没有票了", "There are no tickets left."],
                  ["坐飞机去好吗", "Shall we go by plane?"], ["好我喜欢坐飞机", "Sure, I like flying."]]},
-    {"point": "周末", "broken": "我去旅游周末", "grammar": "Put the time word before the verb in Mandarin.", "homework": "Plan a weekend trip with a friend",
+    {"point": "周末", "broken": "我去旅游周末", "grammar": "Put 周末 before the verb in Mandarin.", "homework": "Plan a weekend trip with a friend",
      "examples": [["我周末去旅游", "I travel on the weekend."], ["他周末坐火车", "He takes the train on the weekend."]]},
 ]
 
@@ -261,7 +261,7 @@ def test_factory_continues_alone_after_the_word_list(tool):
 
 def test_false_rule_is_replaced(tool):
     """The checker accepts the "broken" sentence, so the rule proved nothing."""
-    second = {"point": "好", "broken": "他好很吗", "grammar": "The adjective comes last in a simple statement.",
+    second = {"point": "好", "broken": "他好很吗", "grammar": "好 comes last in a simple statement.",
               "examples": ONE[3]["examples"]}
     fixed = lambda text: BLIND(text, ("他好很吗",))  # noqa: E731
     data, sent, passed = run(tool, [*ONE, FINE, lambda text: BLIND(text, ("none",)), second, fixed, OK], 1)
@@ -277,9 +277,11 @@ def test_untrue_rule_with_the_right_sentence_is_rejected(tool):
 def test_prepared_fact_is_used_after_three_failures(tool):
     bad = dict(ONE[3], broken="我喝茶")
     again = {"point": "很", "broken": "我喝茶", "grammar": ONE[3]["grammar"]}
-    fact = {"grammar": "Put ma at the end to ask yes or no."}
+    # The writer even tries its own rule once more. Only the examples are asked for.
+    fact = {"examples": [["他好吗", "Is he well?"], ["你很好吗", "Are you very well?"]]}
     data, sent, passed = run(tool, [*ONE[:3], bad, again, again, fact, FINE, OK], 1)
     assert passed and data["rule_fails"] == 3 and starter.FACTS[0][1] in sent[6]
+    assert data["body"]["grammar"] == starter.FACTS[0][1]
     assert not any("strict Mandarin teacher" in x for x in sent)
 
 
@@ -297,8 +299,71 @@ def test_rule_already_taught(tool):
     from acl_factory import grammar_lab
 
     api = SimpleNamespace(history={}, course_plan={"turn_max": 6},
-                          verified=[{"record": {"course": {"grammar": "Put hen between a person and an adjective."}}}])
+                          verified=[{"record": {"course": {"grammar": "Put 很 between a person and an adjective."}}}])
     s = {"body": {"words": ONE[0]["words"]}}
     assert "already taught" in grammar_lab.problem(ONE[3], ONE[3]["grammar"], ONE[3]["examples"], s, api)
     api.verified = []
     assert grammar_lab.problem(ONE[3], ONE[3]["grammar"], ONE[3]["examples"], s, api) is None
+
+
+def test_false_rule_never_replaces_the_prepared_one(tool):
+    """After three refusals the text is pinned, whatever the writer sends."""
+    bad = dict(ONE[3], broken="我喝茶")
+    again = {"point": "很", "broken": "我喝茶", "grammar": ONE[3]["grammar"]}
+    lie = {"grammar": "吗 always comes before the verb.", "examples": [["他好吗", "Is he well?"], ["你很好吗", "Are you very well?"]]}
+    data, _, passed = run(tool, [*ONE[:3], bad, again, again, lie, FINE, OK], 1)
+    assert passed and data["body"]["grammar"] == starter.FACTS[0][1]
+
+
+def test_examples_must_use_the_word_of_the_rule(tool):
+    bad = dict(ONE[3], broken="我喝茶")
+    again = {"point": "很", "broken": "我喝茶", "grammar": ONE[3]["grammar"]}
+    off = {"examples": [["他好", "He is well."], ["我好", "I am well."]]}
+    fix = {"examples": [["他好吗", "Is he well?"]]}
+    data, sent, passed = run(tool, [*ONE[:3], bad, again, again, off, fix, FINE, OK], 1)
+    assert passed and "the rule is about it" in sent[7]
+
+
+def test_refused_fact_is_not_offered_again():
+    from acl_factory import section_repair
+
+    text = starter.FACTS[0][1]
+    s = {"body": {"grammar": text, "examples": [["他好吗", "a"], ["你好吗", "b"]], "homework": "x"}, "owners": {}}
+    section_repair.reopen(s, "grammar", [["grammar", None, "P1", "grammar"]])
+    plan = {"starter": {"number": 1}}
+    assert s["refused_facts"] == [text]
+    assert starter.fact(plan, [["吗", "?"], ["很", "very"]], refused=[text]) == starter.FACTS[1][1]
+    assert starter.fact(plan, [["吗", "?"], ["很", "very"]], taught=[text]) == starter.FACTS[1][1]
+
+
+def test_prepared_rules_can_be_taught_word_for_word():
+    for z, text in starter.FACTS:
+        assert agents.scalar("grammar", text, 14) == text and agents.rule_word(text) == z
+        assert agents.HANZI.search(agents.spoken_rule(text)) is None
+
+
+def test_rule_word_is_said_in_chinese(tool):
+    """The English voice read hen as a bird."""
+    unit = tool_unit(tool, ONE)
+    block = lesson_v2.lesson_script(1, unit)[5]
+    assert [x.text for x in block[:3]] == ["Listen to this word.", "很", "Put this word between the person and the adjective."]
+    assert block[1].phrase.pinyin == "hěn" and block[2].phrase is None
+    script_qa.audit(1, lesson_v2.lesson_script(1, unit), unit)
+
+
+def tool_unit(tool, answers):
+    data, _, passed = run(tool, [*answers, FINE, BLIND, OK], 1)
+    assert passed
+    plan, review = course_engine.prepare([], {})
+    plan["policy"] = 152
+    return agents.parse(json.dumps(data["body"]), review, plan)
+
+
+def test_rule_text_limits():
+    assert agents.spoken_rule("The word 很 goes first.") == "This word goes first."
+    for text in ("Put 很 before 好 in a sentence.", "Put 很 (hen) before the adjective."):
+        with pytest.raises(ValueError):
+            agents.scalar("grammar", text, 14)
+    with pytest.raises(ValueError):
+        agents.scalar("homework", "Say 很 three times", 9)
+    assert not course_engine.same_word("很 goes first", "也 goes first")

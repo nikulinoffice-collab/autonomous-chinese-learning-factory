@@ -52,7 +52,7 @@ def normalize(body, p, review, known, history=()):
         if key not in body:
             continue
         try:
-            value = a.english(clean(body[key]), hi)
+            value = a.scalar(key, clean(body[key]), hi)
             if len(value.split()) < lo:
                 raise ValueError
             if key == "scene":

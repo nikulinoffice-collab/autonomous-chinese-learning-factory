@@ -244,6 +244,14 @@ def overlap(a, b):
     return len(a & b) / max(1, len(a | b))
 
 
+def same_word(a, b):
+    """Rules that name different Chinese words are different rules."""
+    from .agents import rule_word
+
+    a, b = rule_word(a), rule_word(b)
+    return not a or not b or a == b
+
+
 def fingerprints(u):
     return sorted({sha256(x.hanzi.encode()).hexdigest()[:16] for x in u.sentences})
 
@@ -269,6 +277,7 @@ def check(u, p, history):
             and old.get("domain") == p["domain"]
             and old.get("skill") == p["skill"]
             and overlap(signature(u.rule), signature(old["grammar"])) >= 0.85
+            and same_word(u.rule, old["grammar"])
         ):
             raise ValueError("repeated grammar")
 

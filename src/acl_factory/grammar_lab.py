@@ -36,7 +36,8 @@ def requirements():
     return {
         "point": "the one word from vocab or known that the rule is about",
         "grammar": "a true rule about point that beginners need and earlier_rules do not cover, one plain English "
-        "sentence, 4-14 words, no Hanzi, where the word goes or what it changes",
+        "sentence, 4-13 words, where the word goes or what it changes. Write point itself in Hanzi, never in pinyin, "
+        "and no other Hanzi",
         "broken": "one of your examples with this rule broken, same words in a wrong order or one word wrongly "
         "added or dropped, clearly incorrect to any native",
     }
@@ -54,7 +55,7 @@ def variant(broken, example):
 
 def problem(raw, grammar, examples, s, api):
     """Return why an invented rule cannot be tested yet, or store it for the test."""
-    from .course_engine import overlap, signature
+    from .course_engine import overlap, same_word, signature
 
     point, broken = raw.get("point"), raw.get("broken")
     if not isinstance(point, str) or not isinstance(broken, str):
@@ -67,6 +68,8 @@ def problem(raw, grammar, examples, s, api):
         return "broken must be one short Chinese sentence"
     if point not in known:
         return "point must be a word from vocab or known"
+    if agents.rule_word(grammar) != point:
+        return "write point itself in Hanzi inside grammar, no pinyin and no other Hanzi"
     if starter.unknown(broken, known):
         return "broken uses a word nobody taught"
     rows = [r[0] for r in examples if r]
@@ -75,7 +78,10 @@ def problem(raw, grammar, examples, s, api):
     if broken in rows or not any(variant(broken, z) for z in rows):
         return "broken must be an example with only the rule broken"
     title = signature(grammar)
-    if any(overlap(title, signature(r)) >= 0.7 for r in earlier(api)):
+    if any(
+        overlap(title, signature(r)) >= 0.7 and same_word(grammar, r)
+        for r in earlier(api)
+    ):
         return "this rule was already taught"
     s["rule"] = {"point": point, "broken": broken, "text": grammar}
     return None

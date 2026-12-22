@@ -39,6 +39,11 @@ def register(u):
     base.cache_clear()
     SYL.clear()
     SYL.update({p.hanzi: p.pinyin.split() for p in u.approved})
+    from .lesson_v2 import rule_phrase
+
+    point = rule_phrase(u)
+    if point:
+        SYL.setdefault(point.hanzi, point.pinyin.split())
     root = Path(os.environ.get("MANDARIN_ASSETS", "/opt/mandarin"))
     for p in u.words:
         for ch in p.hanzi:

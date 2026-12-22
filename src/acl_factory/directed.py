@@ -81,6 +81,20 @@ def prepare(root, n, blocks, *, cloud=True):
     return True
 
 
+class TimingEstimate(ValueError):
+    def __init__(self, i, delta):
+        super().__init__(f"timing estimate {i}")
+        self.issue = f"section overflow {i} {min(-1, round(delta))}"
+
+
+def revise(job, issue):
+    """Ask for a new text. The database allows two attempts, then a person must look."""
+    if (job.state.get("correction") or {}).get("attempt", 0) < 2:
+        job.call("timing", issue=issue)
+    else:
+        job.stage = "timing_hold"
+
+
 def estimate(blocks):
     # Reject impossible schedules before reserving TTS. Exact PCM durations govern fit.
     from .timing import TARGET, MARGIN, TOTAL
@@ -94,10 +108,11 @@ def estimate(blocks):
             if not x.optional
         )
         if floor * 10 > TARGET[i] + MARGIN[i]:
-            raise ValueError(f"timing estimate {i}")
+            raise TimingEstimate(i, TARGET[i] + MARGIN[i] - floor * 10)
         required.append(max(TARGET[i] - MARGIN[i], floor * 10))
     if sum(required) > TOTAL:
-        raise ValueError("timing estimate total")
+        # No chapter is to blame, so the whole lesson is written again.
+        raise TimingEstimate(0, TOTAL - sum(required))
 
 
 def fit(blocks, n, root):
@@ -230,7 +245,14 @@ def render_directed(out, n, copy, source, trace, *, paired=True):
         from .art import register
         from .recovery import current
 
-        estimate(blocks)
+        try:
+            estimate(blocks)
+        except TimingEstimate as exc:
+            job = current.get()
+            if job:
+                job.mark("timing")
+                revise(job, exc.issue)
+            raise
         register(copy)
         cloud = prepare(root, n, blocks)
         if not cloud:
@@ -246,17 +268,8 @@ def render_directed(out, n, copy, source, trace, *, paired=True):
             if job and isinstance(exc, TimingError) and job.state.get("timing18"):
                 job.call("timing18", value=exc.report)
             if job and str(exc).startswith(("section overflow ", "section underfill ")):
-                section = int(str(exc).split()[2])
-                # Unused time is a scheduling constraint. Never invalidate the
-                # approved words or regenerate speech to fill empty space.
-                if (
-                    str(exc).startswith("section overflow ")
-                    and section not in (0, 2, 3)
-                    and (job.state.get("correction") or {}).get("attempt", 0) < 2
-                ):
-                    job.call("timing", issue=str(exc))
-                else:
-                    job.stage = "timing_hold"
+                # The same text and speech would fail the same way on every run.
+                revise(job, str(exc))
             raise
         report = evidence(n, events, copy, paired=paired)
         if current.get():

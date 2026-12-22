@@ -23,8 +23,11 @@ def audit(n, blocks, u, *, paired=True):
     if len(blocks) != 12 or not all(blocks):
         raise ValueError("sections")
     closed = bool(u.plan and u.plan.get("closed"))
+    from .lesson_v2 import rule_phrase
+
+    point = rule_phrase(u)
     lines = [x for b in blocks for x in b]
-    counts = Counter(x.text for x in lines if x.phrase and x.echo != 1)
+    counts = Counter(x.text for x in lines if x.phrase and x.echo != 1 and x.style != "key")
     if paired:
         for i, block in enumerate(blocks):
             for j, line in enumerate(block):
@@ -75,7 +78,7 @@ def audit(n, blocks, u, *, paired=True):
                 raise ValueError("word without its sentence")
     for x in lines:
         if x.phrase and (
-            x.phrase not in u.approved
+            (x.phrase not in u.approved and not (x.style == "key" and x.phrase == point))
             or x.text != x.phrase.hanzi
             or len(x.text) != len(x.phrase.pinyin.split())
         ):
@@ -143,7 +146,7 @@ def evidence(n, events, u, *, paired=True):
         timing=timing_evidence(events),
         seconds=600,
         first_mandarin=first / 10,
-        grammar=blocks[5][0].text,
+        grammar=u.rule,
         turns=sum(e - t >= 40 for _, t, e, _, _ in events),
     )
     if result["turns"] < 20 or any(

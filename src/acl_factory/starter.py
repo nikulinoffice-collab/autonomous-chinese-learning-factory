@@ -41,7 +41,7 @@ OPEN = 26  # how many of the next unused words a lesson may choose from
 # A true statement per grammar word. The writer explains it and never invents a rule.
 FACTS = (
     ("吗", "吗 at the end turns a statement into a yes or no question"),
-    ("很", "很 stands between a person and an adjective, where English uses am or is"),
+    ("很", "很 links a person to an adjective, where English uses am or is"),
     ("什么", "什么 stays in the place where the answer goes"),
     ("叫", "叫 goes between the person and the name"),
     ("不", "不 goes right before the verb or adjective to make it negative"),
@@ -53,7 +53,7 @@ FACTS = (
     ("要", "要 before a thing means want"),
     ("喜欢", "喜欢 can go before a thing or before another verb"),
     ("谁", "谁 stays in the place where the person goes"),
-    ("没", "没 is the only negative used before 有"),
+    ("没", "没 is the only word that makes having something negative"),
     ("的", "的 goes between the owner and the thing owned"),
     ("个", "个 goes between a number and a person or thing"),
     ("今天", "今天 and other time words go before the verb, never at the end"),
@@ -61,7 +61,7 @@ FACTS = (
     ("会", "会 goes before a verb for a skill someone has learned"),
     ("多少", "多少 asks for a number and stays where the number goes"),
     ("想", "想 before a verb means would like to"),
-    ("太", "太 before an adjective and 了 after it mean too much"),
+    ("太", "太 goes before an adjective and means too much"),
     ("怎么", "怎么 goes before the verb to ask how something is done"),
     ("能", "能 goes before a verb to say something is possible"),
     ("给", "给 is followed by the person and then the thing"),
@@ -114,10 +114,14 @@ def extend(p, history):
     return p
 
 
-def fact(p, words):
-    """The first true statement about a grammar word this lesson introduces."""
+def fact(p, words, known=(), taught=(), refused=()):
+    """A prepared true rule, taught word for word: a new grammar word first."""
     chosen = {z for z, _ in words}
-    return next((t for z, t in FACTS if z in chosen), p["starter"]["again"])
+    old = [t for z, t in FACTS if z in known and z not in chosen]
+    turn = p["starter"]["number"] % len(old) if old else 0
+    ready = [t for z, t in FACTS if z in chosen] + old[turn:] + old[:turn]
+    fresh = [t for t in ready if t not in refused]
+    return next((t for t in fresh if t not in taught), (fresh or ready or [None])[0])
 
 
 def topic_defects(p, scene, rows):

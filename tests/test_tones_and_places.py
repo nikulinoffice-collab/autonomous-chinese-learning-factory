@@ -19,6 +19,19 @@ def test_light_syllables(z, want):
     assert agents.reading(z) == want
 
 
+@pytest.mark.parametrize("z,want,tones", [
+    ("十一点", "shí yī diǎn", [2, 1, 3]), ("一月", "yī yuè", [1, 4]), ("十一月", "shí yī yuè", [2, 1, 4]),
+    ("第一个", "dì yī gè", [4, 1, 4]), ("星期一", "xīng qī yī", [1, 1, 1]), ("一百一十", "yì bǎi yī shí", [4, 3, 1, 2]),
+    ("一杯茶", "yì bēi chá", [4, 1, 2]), ("一个", "yí gè", [2, 4]), ("一样", "yí yàng", [2, 4]), ("看一看", "kàn yi kàn", [4, 5, 4]),
+    ("头发很长", "tóu fa hěn cháng", [2, 5, 3, 2]), ("我长大了", "wǒ zhǎng dà le", [2, 3, 4, 5]), ("校长", "xiào zhǎng", [4, 3]),
+    ("慢慢地走", "màn màn de zǒu", [4, 4, 5, 3]), ("高兴地说", "gāo xìng de shuō", [1, 4, 5, 1]), ("坐地铁", "zuò dì tiě", [4, 4, 3]),
+    ("你得来", "nǐ děi lái", [2, 3, 2]), ("说得好", "shuō de hǎo", [1, 5, 3]), ("我得到了", "wǒ dé dào le", [3, 2, 4, 5]),
+    ("他教汉语", "tā jiāo hàn yǔ", [1, 1, 4, 3]), ("教室", "jiào shì", [4, 4]), ("两只猫", "liǎng zhī māo", [3, 1, 1]), ("只有", "zhǐ yǒu", [2, 3]),
+])
+def test_reading_depends_on_the_neighbours(z, want, tones):
+    assert agents.reading(z) == want and pronounced(want) == tones
+
+
 def test_voice_gets_the_light_tone():
     assert pronounced(agents.reading("谢谢")) == [4, 5]
     assert pronounced(agents.reading("朋友")) == [2, 5]
@@ -55,7 +68,7 @@ def art(monkeypatch):
 
 def lesson(scene, *glosses, plan=True):
     words = tuple(Phrase("茶", "chá", g) for g in glosses)
-    return SimpleNamespace(scene=scene, words=words, approved=words, plan=None if plan is False else {"kind": "learn"})
+    return SimpleNamespace(scene=scene, rule="", words=words, approved=words, plan=None if plan is False else {"kind": "learn"})
 
 
 @pytest.mark.parametrize("scene,glosses,place", [

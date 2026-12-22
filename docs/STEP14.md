@@ -24,6 +24,7 @@ Supabase вызывает защищённый POST /distribution в минут�
 
 Отложенный урок сам не возвращается. Сначала проверить видео в YouTube Studio и устранить причину. Затем в lesson_private.outbox изменить и столбец state, и поле state внутри data:
 
+- held_N_assets: YouTube четыре раза отказал в обложке или субтитрах. Причина в строке `Distribution stopped` в логах Render и в поле refusal отчёта. После исправления убрать из data поле asset_tries, затем held на ready;
 - видео есть в Studio и пригодно: held на ready;
 - видео удалено, отклонено или не загрузилось: held на queued, очистить столбец video и убрать из data поля video, session, assets. Перед этим убедиться, что в Studio нет второй копии, иначе появится дубль.
 

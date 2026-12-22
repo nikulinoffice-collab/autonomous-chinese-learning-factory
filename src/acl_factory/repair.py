@@ -75,7 +75,7 @@ def scan(obj, plan, review, known):
                 errors[key] = str(exc)
     for field, (lo, hi) in SCALARS.items():
         try:
-            s = a.english(obj[field], hi)
+            s = a.scalar(field, obj[field], hi)
             if len(s.split()) < lo or (field == "scene" and len(s) > 36):
                 raise ValueError()
         except ValueError:

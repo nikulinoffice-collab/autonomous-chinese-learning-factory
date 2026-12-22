@@ -1,4 +1,7 @@
+import io
+import json
 import unittest
+import zipfile
 from datetime import datetime, timedelta, timezone
 from unittest.mock import Mock, patch
 from acl_factory import distribution as d
@@ -162,7 +165,7 @@ class Queue(unittest.TestCase):
     def rpc(self,store,op,**kw):
         self.calls.append((op,kw))
         if op=="yt_claim":
-            return dict(lease="L",mode="scheduled",refresh="r",job=self.row,last=self.row["data"].get("slot"),
+            return dict(lease="L",mode="scheduled",refresh="r",job=self.row,last=(self.row["data"] or {}).get("slot"),
                         previous=None,prior=[],audit=self.audit)
         return {} if op=="restore_start" else {"ok":True}
 
@@ -195,6 +198,50 @@ class Queue(unittest.TestCase):
             self.yt.call.side_effect=fault
             self.assertIn(self.tick(),("google_403","google_400","OSError"))
             self.assertEqual(self.row["data"]["state"],"scheduling")
+
+    def test_empty_queue_is_not_an_error(self):
+        """Postgres returns a row of nulls when nothing is ready."""
+        self.row=dict(n=None,sha=None,data=None,changed=None,state=None)
+        with patch.object(d,"process") as process:
+            self.assertIsNone(self.tick())
+        process.assert_not_called()
+
+    def refused(self,reason):
+        self.yt.report["refusal"]=["POST","/thumbnails",403,reason]
+        self.yt.call.side_effect=d.Stop("google_403")
+        self.row["data"].update(assets=None,snippet={})
+        blob=io.BytesIO()
+        with zipfile.ZipFile(blob,"w") as z:
+            z.writestr("run.json",'{"release":13}')
+            for name in ("teaching.json","script.json"):
+                z.writestr(name,"{}")
+            z.writestr("cover.png",b"\x89PNG"+bytes(12)+(1280).to_bytes(4,"big"))
+            z.writestr("lesson.srt","1")
+        self.row["sha"]=d.digest(blob.getvalue())
+        store=Mock()
+        store.request.return_value=blob.getvalue()
+        out=[]
+        with patch.object(d,"validate"),patch.object(d,"metadata",return_value=({},[])):
+            for _ in range(d.ASSET_TRIES):
+                self.calls.clear()
+                d.tick(store)
+                out.append(self.calls[-1][1].get("failure"))
+        return out
+
+    def test_refused_cover_steps_aside_after_four_tries(self):
+        self.assertEqual(self.refused("forbidden"),["google_403"]*3+["held_7_assets"])
+        self.assertEqual(self.row["data"]["state"],"held")
+        self.assertIsNone(self.row["data"]["assets"])
+
+    def test_daily_quota_never_holds_a_lesson(self):
+        self.assertEqual(self.refused("quotaExceeded"),["google_403"]*4)
+        self.assertNotEqual(self.row["data"]["state"],"held")
+
+    def test_refusal_keeps_only_the_reason(self):
+        body=lambda r: json.dumps({"error":{"message":"private text","errors":[{"reason":r}]}}).encode()
+        self.assertEqual(d.refusal(body("quotaExceeded")),"quotaExceeded")
+        for data in (b"",b"<html>",body("two words"),b"[]",b'{"error":{"errors":[]}}'):
+            self.assertIsNone(d.refusal(data))
 
     def test_late_slot_is_replaced(self):
         self.yt.call.side_effect=OSError()

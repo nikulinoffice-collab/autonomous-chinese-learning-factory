@@ -25,7 +25,7 @@ class Stop(Exception):
 # Faults of one lesson that a retry cannot fix. The lesson leaves the queue for the owner to review.
 # Account, quota, permission and network faults are absent: they must stop the whole queue.
 HOLD = frozenset({
-    "archive","chapters","cover","legacy","metadata","repetition",
+    "archive","assets","chapters","cover","legacy","metadata","repetition",
     "missed_slot","processing_failed","processing_timeout","reconcile_404","reconcile_410",
     "schedule_changed","schedule_removed","video_identity","visibility",
 })
@@ -70,6 +70,20 @@ def metadata(n, teaching, lines, previous, prior):
     return snippet, fingerprints
 
 
+# Google also answers 403 when the daily quota is used up. Waiting helps with these.
+TEMPORARY = frozenset({"quotaExceeded","dailyLimitExceeded","rateLimitExceeded","userRateLimitExceeded","uploadRateLimitExceeded"})
+ASSET_TRIES = 4
+
+
+def refusal(data):
+    """Google's own one-word reason, never its free text."""
+    try:
+        reason=json.loads(data)["error"]["errors"][0]["reason"]
+        return reason if re.fullmatch("[A-Za-z]{1,40}",reason) else None
+    except (ValueError,KeyError,IndexError,TypeError):
+        return None
+
+
 class YouTube:
     def __init__(self, channel, refresh):
         t = google("oauth2.googleapis.com","/token",dict(
@@ -79,6 +93,7 @@ class YouTube:
         self.access = t["access_token"]
         self.scopes = set(t.get("scope","").split())
         self.channel = channel
+        self.report = {}
         r = self.call("GET","/youtube/v3/channels?mine=true&part=id,statistics")
         if [x["id"] for x in r["items"]] != [channel] or r.get("nextPageToken"):
             raise Stop("channel")
@@ -99,6 +114,7 @@ class YouTube:
             if raw:
                 return res.status, res.headers, data
             if not 200<=res.status<300:
+                self.report["refusal"]=[method,urlsplit(path).path,res.status,refusal(data)]
                 raise Stop("google_"+str(res.status))
             return json.loads(data) if data else {}
         finally:
@@ -164,6 +180,20 @@ def upload(yt, job, save, guard, body, snippet):
     raise Stop("partial")
 
 
+def attach(yt, video, cover, subtitles, guard):
+    yt.call("POST","/upload/youtube/v3/thumbnails/set?uploadType=media&videoId="+video,cover,"image/png")
+    if not yt.report["edit"]:
+        return
+    captions=yt.call("GET","/youtube/v3/captions?part=snippet&videoId="+video)
+    if any(c["snippet"]["name"]=="Mandarin Minutes" for c in captions.get("items",[])):
+        return
+    guard()
+    meta=dict(snippet=dict(videoId=video,language="en",name="Mandarin Minutes",isDraft=False))
+    data=b'--mm14\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+json.dumps(meta).encode()+b'\r\n--mm14\r\nContent-Type: application/octet-stream\r\n\r\n'+subtitles+b'\r\n--mm14--\r\n'
+    yt.call("POST","/upload/youtube/v3/captions?uploadType=multipart&part=snippet",data,
+            "multipart/related; boundary=mm14")
+
+
 def process(yt, row, ctx, save, guard, store):
     n=row["n"]
     j=row["data"]
@@ -202,15 +232,17 @@ def process(yt, row, ctx, save, guard, store):
         raise Stop("visibility")
     if not j.get("assets"):
         guard()
-        yt.call("POST","/upload/youtube/v3/thumbnails/set?uploadType=media&videoId="+video,cover,"image/png")
-        if yt.report["edit"]:
-            captions=yt.call("GET","/youtube/v3/captions?part=snippet&videoId="+video)
-            if not any(c["snippet"]["name"]=="Mandarin Minutes" for c in captions.get("items",[])):
-                guard()
-                meta=dict(snippet=dict(videoId=video,language="en",name="Mandarin Minutes",isDraft=False))
-                data=b'--mm14\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n'+json.dumps(meta).encode()+b'\r\n--mm14\r\nContent-Type: application/octet-stream\r\n\r\n'+subtitles+b'\r\n--mm14--\r\n'
-                yt.call("POST","/upload/youtube/v3/captions?uploadType=multipart&part=snippet",data,
-                        "multipart/related; boundary=mm14")
+        try:
+            attach(yt,video,cover,subtitles,guard)
+        except Stop as e:
+            if str(e) not in ("google_400","google_403") or (yt.report.get("refusal") or [None])[-1] in TEMPORARY:
+                raise
+            # Never publish without a cover or subtitles, and never block the queue forever.
+            tries=j.get("asset_tries",0)+1
+            save(asset_tries=tries)
+            if tries>=ASSET_TRIES:
+                raise Stop("assets") from e
+            raise
         save(assets=True,state="ready")
     if mode=="private":
         return save(state="private_done")
@@ -243,6 +275,8 @@ def tick(store):
     if ctx.get("busy"):
         return
     row=ctx.get("job") or {}
+    if row.get("n") is None:
+        row={}  # The database answers an empty queue with a row of nulls.
     lease=ctx["lease"]
     result={}
     def guard():
@@ -293,7 +327,8 @@ def tick(store):
                 raise Stop(f"held_{row['n']}_{e}") from e
     except Exception as e:
         result["failure"]=str(e) if isinstance(e,Stop) else type(e).__name__
-        print("Distribution stopped",result["failure"],where(e),flush=True)
+        print("Distribution stopped",result["failure"],where(e),
+              (result.get("report") or {}).get("refusal") or "",flush=True)
     finally:
         request(store,"yt_finish",lease=lease,n=row.get("n",0),**result)
 

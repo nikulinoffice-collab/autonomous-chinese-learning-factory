@@ -3,6 +3,7 @@
 from dataclasses import dataclass, replace
 
 from .agents import generate
+from .curriculum import Phrase
 from .starter import groups
 from .pathway import lesson_at
 from .studio import course as course
@@ -109,7 +110,21 @@ def word_then_sentence(u, say):
     return out
 
 
+def rule_phrase(u):
+    """The Chinese word a grammar rule is about, or None for an older rule."""
+    from .agents import reading, rule_word
+    from .starter import GLOSS
+
+    z = rule_word(u.rule)
+    if not z:
+        return None
+    ready = {p.hanzi: p for p in u.approved}
+    return ready.get(z) or Phrase(z, reading(z), GLOSS.get(z, "key word"))
+
+
 def lesson_script(n, u, *, paired=True):
+    from .agents import spoken_rule
+
     first, second = u.scenes
     topic = u.scene if u.plan else lesson_at(n).topic
     context, responses = list(first), list(second)
@@ -226,7 +241,10 @@ def lesson_script(n, u, *, paired=True):
     isolated = {q.hanzi for q in u.words + u.review}
     full = [q for q in first if q.hanzi not in isolated]
     blocks[4] += translate(full[0]) + translate(full[-1])
-    blocks[5] = [Line(u.rule, "coach")]
+    point = rule_phrase(u)
+    # The Chinese voice says the word, then the English voice explains it.
+    blocks[5] = [Line("Listen to this word."), replace(say(point), style="key")] if point else []
+    blocks[5].append(Line(spoken_rule(u.rule), "coach"))
     for p in u.examples:
         blocks[5] += [Line(p.gloss), say(p, 4, slow=True)]
     blocks[5] += [

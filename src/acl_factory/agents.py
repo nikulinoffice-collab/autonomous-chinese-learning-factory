@@ -53,6 +53,30 @@ def english(s, limit):
     return s.strip().replace("’", "'")
 
 
+HANZI = re.compile("[一-鿿]+")
+NAMED = re.compile(r"(?i)(?:\bthe (?:word|character|particle) )?['\"]?[一-鿿]+['\"]?")
+
+
+def spoken_rule(rule):
+    """The English voice cannot read 很, and it reads hen as a bird. It says: this word."""
+    text = NAMED.sub("this word", rule).strip()
+    return text[:1].upper() + text[1:]
+
+
+def rule_word(rule):
+    return next(iter(HANZI.findall(rule)), None)
+
+
+def scalar(field, value, limit):
+    """English text. A grammar rule may name one Chinese word."""
+    if field != "grammar" or not isinstance(value, str) or not HANZI.search(value):
+        return english(value, limit)
+    if len(set(HANZI.findall(value))) > 1 or len(rule_word(value)) > 4:
+        raise ValueError("English field")
+    english(spoken_rule(value), limit)
+    return value.strip().replace("’", "'")
+
+
 @lru_cache(1)
 def neutral():
     """Words with a light syllable, from CC-CEDICT. See neutral.LICENSE.txt."""
@@ -84,7 +108,9 @@ def reading(z):
         re.fullmatch("[a-züāēīōūǖáéíóúǘǎěǐǒǔǚàèìòùǜ]+", s) for s in syllables
     ):
         raise ValueError("pinyin")
-    return " ".join(lighten(z, syllables))
+    from .readings import adjust
+
+    return " ".join(adjust(z, lighten(z, syllables)))
 
 
 def same_sounds(py, z):
@@ -156,7 +182,7 @@ def parse(raw, review, plan=None):
         words,
         (dialogs[:4], dialogs[4:]),
         rows(obj["examples"], (2,)),
-        english(obj["grammar"], 14),
+        scalar("grammar", obj["grammar"], 14),
         english(obj["homework"], 9),
         review,
         english(obj["scene"], 6),

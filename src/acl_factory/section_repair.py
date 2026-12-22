@@ -3,10 +3,11 @@
 import re
 from copy import deepcopy
 
-from . import grammar_lab, starter, story
+from . import agents, grammar_lab, starter, story
 from .repair import compact
 
 VERSION = "163.1"
+PREPARED = frozenset(text for _, text in starter.FACTS)
 FIELDS = {"words": ("scene", "words"), "grammar": ("grammar", "examples", "homework")}
 NUMBERS = [
     "zero",
@@ -77,6 +78,9 @@ def layout(role, p, n=0):
 def reopen(s, role, actions):
     field, _ = layout(role, {"focus": []})
     fields = {x[0] for x in actions}
+    if "grammar" in fields and s["body"].get("grammar") in PREPARED:
+        # Teach another prepared rule instead of offering the refused one again.
+        s.setdefault("refused_facts", []).append(s["body"]["grammar"])
     part = {k: deepcopy(s["body"][k]) for k in FIELDS[role] if k not in fields}
     if field in fields:
         rows = deepcopy(s["body"][field])
@@ -91,7 +95,34 @@ def reopen(s, role, actions):
     s.setdefault("contributors", {})[role] = list(s["owners"].get(role, []))
 
 
+def prepared(s, role, api):
+    """Once invention has failed, pin a checked rule. The writer only illustrates it."""
+    if (
+        role != "grammar"
+        or "starter" not in api.course_plan
+        or getattr(api, "correction", None)
+        or grammar_lab.inventing(s, api)
+    ):
+        return
+    slot = s.setdefault("slots", {}).setdefault(role, {})
+    text = starter.fact(
+        api.course_plan,
+        s["body"]["words"],
+        set(api.history),
+        grammar_lab.earlier(api),
+        s.get("refused_facts", ()),
+    )
+    if text and slot.get("grammar") not in PREPARED:
+        slot["grammar"] = text
+        point = agents.rule_word(text)
+        rows = [r if r and point in r[0] else None for r in slot.get("examples", [])]
+        if rows:
+            # Something must stay open, or there is nothing to ask the writer for.
+            slot["examples"] = [None, *rows[1:]] if all(rows) else rows
+
+
 def request(s, role, api):
+    prepared(s, role, api)
     fixed = s.get("slots", {}).get(role, {})
     field, count = layout(role, api.course_plan, len(fixed.get("words", [])))
     rows = fixed.get(field, [None] * count)
@@ -166,9 +197,9 @@ def prompt(s, role, api, base):
                 else:
                     context["fact_to_teach"] = fixed["grammar"]
             else:
-                context["fact_to_teach"] = starter.fact(p, b["words"]) or story.FACTS[
-                    p["form"]
-                ]
+                context["fact_to_teach"] = (
+                    fixed.get("grammar") or story.FACTS[p["form"]]
+                )
         elif not p.get("anchor") and p.get("form") in story.FACTS:
             context["fact_to_teach"] = story.FACTS[p["form"]]
         lines = [r[0] for r in b["dialogs"]]
@@ -287,7 +318,7 @@ def accept(raw, role, s, api, review, model, apply, normalize):
     valid, errors = normalize({**up, **merged}, *args)
     for k in ("grammar", "homework", "scene"):
         if k in errors and isinstance(merged.get(k), str):
-            errors[k] += f", got {len(merged[k].split())} words, check ASCII"
+            errors[k] += f", got {len(merged[k].split())} words, plain English only"
     if beginner:
         found = starter.topic_defects(
             api.course_plan,
@@ -330,7 +361,10 @@ def accept(raw, role, s, api, review, model, apply, normalize):
                 if why:
                     errors[f"examples[{i}]"] = why
     if role == "grammar" and not getattr(api, "correction", None):
+        point = agents.rule_word(str(merged.get("grammar") or ""))
         for i, row in enumerate(merged["examples"]):
+            if point and f"examples[{i}]" not in errors and point not in row[0]:
+                errors[f"examples[{i}]"] = "use " + point + ", the rule is about it"
             if f"examples[{i}]" not in errors and not story.full_sentence(row[0]):
                 errors[f"examples[{i}]"] = "whole sentence with a person and a verb"
     if not errors:

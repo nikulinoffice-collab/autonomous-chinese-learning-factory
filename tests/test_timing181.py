@@ -25,8 +25,10 @@ def test_balance_both_directions():
         timing.allocate(bounds)
 
 
-def test_underfill_cannot_reopen_words(markers, tmp_path):
-    job = Mock(state={"timing18": True})
+@pytest.mark.parametrize("attempt", [0, 1, 2])
+def test_silence_asks_for_a_new_lesson_twice(markers, tmp_path, attempt):
+    """The same words and speech would fail the same way on every run."""
+    job = Mock(state={"timing18": True, "correction": {"attempt": attempt}}, stage="timing")
     token = recovery.current.set(job)
     try:
         error = timing.TimingError(3, 65, [])
@@ -37,8 +39,9 @@ def test_underfill_cannot_reopen_words(markers, tmp_path):
             pytest.raises(ValueError),
         ):
             directed.render_directed(tmp_path, 2, markers, "stub", [])
-        job.call.assert_called_once_with("timing18", value=error.report)
-        assert job.stage == "timing_hold"
+        ops = [c.args[0] for c in job.call.call_args_list]
+        assert ops == (["timing18", "timing"] if attempt < 2 else ["timing18"])
+        assert job.stage == ("timing" if attempt < 2 else "timing_hold")
     finally:
         recovery.current.reset(token)
 
@@ -52,3 +55,40 @@ def test_timing_continuity(markers):
     events[4] = (start + 1, stop, end, i, line)
     with pytest.raises(ValueError, match="sequence"):
         timing.evidence(events)
+
+
+def test_impossible_estimate_asks_for_a_new_text(markers, tmp_path):
+    job = Mock(state={}, stage="yunxi")
+    token = recovery.current.set(job)
+    try:
+        with (
+            patch.object(directed, "estimate", side_effect=directed.TimingEstimate(4, -12.4)),
+            pytest.raises(ValueError, match="timing estimate 4"),
+        ):
+            directed.render_directed(tmp_path, 2, markers, "stub", [])
+        job.call.assert_called_once_with("timing", issue="section overflow 4 -12")
+    finally:
+        recovery.current.reset(token)
+
+
+def test_which_lengths_need_a_whole_new_lesson():
+    assert timing.rewrites("section underfill 7 65") and timing.rewrites("section overflow 3 -4")
+    assert not timing.rewrites("section overflow 7 -4")
+
+
+@pytest.mark.parametrize("issue,kept", [("section underfill 3 65", False), ("section overflow 7 -9", True)])
+def test_a_new_lesson_forgets_the_old_text(monkeypatch, issue, kept):
+    from acl_factory import memory
+
+    seen = []
+
+    def generate(n, api, review):
+        seen.append(api.correction)
+        raise ValueError("stop here")
+
+    monkeypatch.setattr(memory, "generate", generate)
+    request = {"issue": issue, "prior": {}, "attempt": 1}
+    job = Mock(n=1, history=[], state={"draft": None, "correction": request})
+    with pytest.raises(ValueError, match="stop here"):
+        memory.approved(job)
+    assert seen == [request if kept else None]

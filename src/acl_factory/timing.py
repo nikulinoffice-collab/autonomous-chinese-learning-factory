@@ -16,6 +16,12 @@ class TimingError(ValueError):
         self.report = dict(section=i, delta=delta, bounds=bounds)
 
 
+def rewrites(issue):
+    """True when the lesson has no single line to shorten: silence, or a fixed chapter."""
+    _, kind, section, _ = issue.split()
+    return kind == "underfill" or section in ("0", "2", "3")
+
+
 def limits(line, i, last):
     if line.echo == 1:
         return 6, 10
