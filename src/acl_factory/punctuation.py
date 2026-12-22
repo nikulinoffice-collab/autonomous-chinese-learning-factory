@@ -11,11 +11,20 @@ from functools import lru_cache
 from .starter import NAMES
 
 END = {"?": "？", "!": "！", ".": "。"}
-# A short answer is cut off only before something that can start a clause: 不 + 好 is one word.
+# 好的, 是的 stand alone before anything that can start a clause.
 STARTS = re.compile("[我你您他她它这那谢不没请很有再也都今明现]|" + "|".join(NAMES))
+# 不, 是, 有, 对 also begin ordinary sentences, and a wrong comma turns 不是我的 (not mine)
+# into 不是，我的 (no, mine). They are cut off only before a set phrase, or when the Chinese
+# and the English go on with the same subject.
+SURE = {"": "谢谢|没问题|没关系|再见|不客气|对不起", "好": "那|请", "对": "很"}
+SUBJECTS = {
+    "我们": "we|let", "你们": "you", "他们": "they", "她们": "they", "这是": "this|it", "那是": "that|it",
+    "我": "i", "你": "you", "您": "you", "他": "he", "她": "she", "它": "it",
+    **{zh: en.lower() for zh, en in NAMES.items()},
+}
 YES = "yes|yeah|yep|right|correct|that's right"
 FINE = "ok|okay|good|great|sure|fine|all right|alright|yes|no problem"
-# Chinese opening, the English clause that must stand first, and whether STARTS must follow.
+# Chinese opening, the English clause that must stand first, and what must follow it.
 OPENERS = sorted(
     (
         ("你好吗", "how are you", False), ("你好", "hello|hi|hey", False), ("您好", "hello|hi", False),
@@ -24,9 +33,9 @@ OPENERS = sorted(
         ("对不起", "sorry|i'm sorry|excuse me", False), ("不好意思", "sorry|excuse me", False),
         ("没关系", "no problem|it's ok|it's okay|that's ok|that's okay|never mind|it's all right", False),
         ("不客气", "you're welcome|no problem", False), ("再见", "bye|goodbye", False),
-        ("好的", FINE, True), ("好", FINE, True), ("好啊", FINE, True), ("可以", FINE, True), ("行", FINE, True),
-        ("是的", YES, True), ("是", YES, True), ("对", YES, True), ("有", "yes|i do|yes i do", True),
-        ("不", "no|nope", True), ("不是", "no|nope", True), ("没有", "no|nope", True),
+        ("好的", FINE, STARTS.match), ("好啊", FINE, STARTS.match), ("是的", YES, STARTS.match),
+        ("好", FINE, True), ("可以", FINE, True), ("行", FINE, True), ("是", YES, True), ("对", YES, True),
+        ("有", "yes|i do|yes i do", True), ("不", "no|nope", True), ("不是", "no|nope", True), ("没有", "no|nope", True),
     ),
     key=lambda row: -len(row[0]),
 )
@@ -44,6 +53,21 @@ def same(clause, options):
     return re.fullmatch(f"(?:{options})(?: (?:so|very) much)?", clause) is not None
 
 
+def alone(start, rest, english):
+    """True when the short answer is a clause of its own: 不，我不忙 but 不是我的."""
+    if re.match("|".join(filter(None, (SURE[""], SURE.get(start)))), rest):
+        return True
+    if start in ("不是", "没有") and re.search(r"\b(?:not|no|never)\b|n't\b", english):
+        return False
+    subject = next((zh for zh in SUBJECTS if rest.startswith(zh)), None)
+    return bool(
+        subject
+        and re.match(f"(?:{SUBJECTS[subject]})\\b", english)
+        and rest[len(subject):]
+        and rest[len(subject)] not in "的们"
+    )
+
+
 @lru_cache(4096)
 def marked(z, gloss):
     """你好你好吗, "Hello! How are you?" gives 你好，你好吗？ A word or a label stays bare."""
@@ -57,11 +81,11 @@ def marked(z, gloss):
     while len(said) > 1:
         clause, mark = said[0]
         hello = next((en for en in names if clause.endswith(" " + en)), None)
-        for start, options, strict in OPENERS:
+        for start, options, follow in OPENERS:
             whole = start + names[hello] if hello else start
             rest = z[len(whole):]
             if z.startswith(whole) and len(rest) > 1 and same(clause.removesuffix(" " + hello) if hello else clause, options) and (
-                not strict or STARTS.match(rest) and rest[1:len(start) + 1] != start  # 是不是, 有没有
+                not follow or (alone(start, rest, said[1][0]) if follow is True else follow(rest))
             ):
                 break
         else:
