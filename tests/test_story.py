@@ -1,0 +1,131 @@
+"""Conversation rules. The rejected rows come from the first two generated lessons."""
+
+from copy import deepcopy
+from types import SimpleNamespace
+
+import pytest
+
+from acl_factory import course_engine, dialogue_generation, script_state, section_repair
+from acl_factory import story
+
+LESSON1 = [["你要咖啡吗", "Do you want coffee"], ["加牛奶", "Add milk"],
+           ["多糖", "More sugar"], ["好喝吗", "Is it good"]]
+LESSON1B = [["拿杯子", "Take cup"], ["倒咖啡", "Pour coffee"], ["加糖", "Add sugar"], ["好喝", "Tastes good"]]
+LESSON2 = [["茶叶在哪", "Where are the tea leaves"], ["拿热水", "Get some hot water"],
+           ["倒茶壶", "Pour into the teapot"], ["闻香气", "Smell the tea aroma"]]
+LESSON2B = [["放茶叶", "Put leaves"], ["烧热水", "Boil water"], ["用茶杯", "Use cup"], ["开始浸泡", "Start steep"]]
+GOOD = [["你要喝咖啡吗", "Do you want some coffee?"], ["好的谢谢你", "Yes, thank you."],
+        ["要加牛奶吗", "Would you like milk?"], ["加一点就好", "Just a little."]]
+
+
+def polished(rows):
+    return [[z, story.polish(z, e)] for z, e in rows]
+
+
+@pytest.mark.parametrize("rows", [LESSON1, LESSON1B, LESSON2, LESSON2B])
+def test_released_scenes_are_rejected(rows):
+    assert "scene" in story.scene(polished(rows))
+
+
+@pytest.mark.parametrize("rows", [
+    GOOD,
+    [["这个多少钱", "How much is this?"], ["二十块", "Twenty yuan."],
+     ["太贵了", "That's too expensive."], ["那给你十八块", "Then eighteen for you."]],
+    [["你吃早饭了没有", "Have you had breakfast yet?"], ["还没呢", "Not yet."],
+     ["那我们一起去吃吧", "Then let's go eat together."], ["好啊走吧", "Sure, let's go."]],
+])
+def test_natural_scenes_pass(rows):
+    assert story.scene(polished(rows)) == {}
+
+
+def test_example_would_pass_but_cannot_be_copied(monkeypatch):
+    rows = [list(r) for r in story.EXAMPLE]
+    assert story.scene(rows) == {"scene": "COPIED_SAMPLE"}
+    monkeypatch.setattr(story, "EXAMPLE", ())
+    assert story.scene(rows) == {}
+
+
+def test_row_defects():
+    rows = deepcopy(GOOD)
+    rows[3] = ["你要糖吗", "Do you want sugar?"]
+    assert set(story.scene(rows)) == {"4"}
+    rows = deepcopy(GOOD)
+    rows[0] = ["我的茶杯在哪", "Where is teacup?"]
+    assert set(story.scene(rows)) == {"1"}
+    rows[0][1] = "Where is my teacup?"
+    assert story.scene(rows) == {}
+    rows[1], rows[3] = ["拿杯子", "Take the cup."], ["倒咖啡喝咖啡", "Pour coffee."]
+    assert set(story.scene(rows)) == {"2", "4"}
+
+
+@pytest.mark.parametrize("z,e,want", [
+    ("你要咖啡吗", "do you want coffee", "Do you want coffee?"),
+    ("你要咖啡吗", "Do you want coffee.", "Do you want coffee?"),
+    ("我的伞呢", "Where is my umbrella", "Where is my umbrella?"),
+    ("加一点", "Just a little", "Just a little."),
+    ("没什么", "It's nothing", "It's nothing."),
+    ("真的", "Really?", "Really?"),
+    ("好", "", ""),
+])
+def test_polish(z, e, want):
+    assert story.polish(z, e) == want
+
+
+def writer(words):
+    plan = course_engine.prepare([], {})[0] | {"policy": 152}
+    api = SimpleNamespace(course_plan=plan, history={}, verified=[], correction=None, measurements={}, job=None)
+    s = {"body": {"scene": "Coffee With a Friend", "words": words}, "fix": {}, "pending": {}, "fails": {}}
+    s["split"] = True
+    return s, api
+
+
+WORDS = [["咖啡", "coffee"], ["牛奶", "milk"], ["喝", "drink"], ["加", "add"], ["一点", "a little"], ["谢谢", "thank you"]]
+
+
+def test_writer_keeps_good_rows_and_gets_a_reason():
+    s, api = writer(WORDS)
+    rows = deepcopy(GOOD)
+    rows[3] = ["要不要糖呢", "Do you want sugar"]
+
+    def send(x):
+        return dialogue_generation.accept({"dialogs": x}, s, api, (), None, "author")
+
+    assert not send(rows)
+    c = s["candidates"]["dialog1"]
+    assert [bool(r) for r in c["rows"]] == [True, True, True, False] and c["by"][3] is None
+    assert "NO_ENDING" in dialogue_generation.prompt(s, api.course_plan)
+    assert send([GOOD[3]])
+    assert s["pending"]["dialogs"]["dialogs"][:4] == GOOD
+
+
+def test_command_list_is_rebuilt():
+    s, api = writer(WORDS)
+    assert not dialogue_generation.accept({"dialogs": LESSON1B}, s, api, (), None, "author")
+    c = s["candidates"]["dialog1"]
+    assert c["rows"] == [None] * 4 and "COMMAND_LIST" in c["errors"]["scene"]
+    assert "COMMAND_LIST" in dialogue_generation.prompt(s, api.course_plan)
+
+
+def test_timing_edit_of_an_approved_scene_is_not_blocked(monkeypatch):
+    s, api = writer(WORDS)
+    api.correction = {"issue": "x"}
+    monkeypatch.setattr(script_state, "accept", lambda *_: True)
+    assert dialogue_generation.accept({"dialogs": LESSON1}, s, api, (), None, "author")
+
+
+def test_grammar_is_a_statement():
+    s, api = writer(WORDS)
+    s["body"]["dialogs"] = GOOD + [["牛奶在哪里", "Where is the milk?"], ["在你前面", "In front of you."],
+                                  ["我再喝一点", "I'll have a little more."], ["当然可以", "Of course."]]
+    from acl_factory import staged
+
+    data = {"grammar": "Where are your six items located?", "homework": "Offer a friend a drink",
+            "examples": [["我喝咖啡", "I drink coffee"], ["我不喝牛奶", "I don't drink milk"]]}
+
+    def send(x):
+        return section_repair.accept(x, "grammar", s, api, (), "author", staged.apply_section, staged.normalize)
+
+    assert not send(data)
+    assert s["slots"]["grammar"].keys() == {"homework", "examples"}
+    assert send({"grammar": "Put the person first, then the verb and the object."})
+    assert s["body"]["examples"][0] == ["我喝咖啡", "I drink coffee."]

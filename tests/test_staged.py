@@ -59,6 +59,9 @@ def data(monkeypatch, markers):
     monkeypatch.setattr(a, "reading", lambda z: " ".join("x" for _ in z))
     monkeypatch.setattr("acl_factory.art.register", lambda *_: None)
     monkeypatch.setattr("acl_factory.art.wrap", lambda *_: None)
+    # Letters are not a conversation. tests/test_story.py covers these rules.
+    monkeypatch.setattr("acl_factory.story.scene", lambda rows: {})
+    monkeypatch.setattr("acl_factory.story.polish", lambda z, english: english)
     monkeypatch.setattr(routing, "fetch_free", list)
     monkeypatch.setenv("OPENROUTER_API_KEY", "stub")
     for k in ("GROQ_API_KEY", "ZAI_API_KEY", "CLOUDFLARE_API_TOKEN"):

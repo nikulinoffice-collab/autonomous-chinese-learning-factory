@@ -3,6 +3,7 @@
 import re
 from copy import deepcopy
 
+from . import story
 from .repair import compact
 
 VERSION = "163.1"
@@ -36,6 +37,12 @@ def clean(value, field):
     return value
 
 
+def sentence(z, english, field):
+    if field == "words" or not (isinstance(z, str) and isinstance(english, str)):
+        return english
+    return story.polish(z, english)
+
+
 def project(data, keys, metrics):
     if not set(keys).intersection(data):
         raise ValueError("schema")
@@ -46,7 +53,9 @@ def project(data, keys, metrics):
         v = data[k]
         if isinstance(v, list) and k in ("words", "examples", "dialogs"):
             v = [
-                [r[0], clean(r[1], k)] if isinstance(r, list) and len(r) == 2 else r
+                [r[0], sentence(r[0], clean(r[1], k), k)]
+                if isinstance(r, list) and len(r) == 2
+                else r
                 for r in v
             ]
         else:
@@ -111,11 +120,11 @@ def prompt(s, role, api, base):
     shape, fixed = request(s, role, api)
     p = api.course_plan
     requirements = {
-        "grammar": "English rule 4-14 words",
-        "homework": "specific practice task 3-9 English words, spell numbers out",
-        "examples": f"{len(shape.get('examples', []))} contrasting unique pairs, 2-{p['limit']} simplified Hanzi without punctuation, US gloss 1-8 words. Never copy a forbidden line",
-        "words": f"{len(shape.get('words', []))} new unique pairs, 1-4 simplified Hanzi, US gloss 1-5 words",
-        "scene": "unique English title 2-5 words <=36 chars",
+        "grammar": "one plain English statement of how the pattern works, 4-14 words",
+        "homework": "practice task in this same situation, 3-9 English words, spell numbers out",
+        "examples": f"{len(shape.get('examples', []))} contrasting full sentences a person would say, 2-{p['limit']} simplified Hanzi without punctuation, natural US sentence 1-8 words with articles. Never copy a forbidden line",
+        "words": f"{len(shape.get('words', []))} everyday spoken words for this situation, nothing technical, new unique pairs, 1-4 simplified Hanzi, US gloss 1-5 words",
+        "scene": "one concrete moment between two people, unique English title 2-5 words <=36 chars",
     }
     context = {"fixed": fixed}
     if role == "grammar":
@@ -222,6 +231,9 @@ def accept(raw, role, s, api, review, model, apply, normalize):
     for k in ("grammar", "homework", "scene"):
         if k in errors and isinstance(merged.get(k), str):
             errors[k] += f", got {len(merged[k].split())} words, check ASCII"
+    if role == "grammar" and str(merged.get("grammar", "")).rstrip().endswith("?"):
+        errors["grammar"] = "state the rule, not a question"
+        valid.pop("grammar", None)
     if not errors:
         if not apply(merged, role, s, api, review):
             raise ValueError("inconsistent validation")

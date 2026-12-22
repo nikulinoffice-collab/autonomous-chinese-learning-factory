@@ -122,6 +122,7 @@ def approved(job):
                 "dialogue_generation.py",
                 "section_repair.py",
                 "script_review.py",
+                "story.py",
                 "free_routes.py",
                 "model_routing.py",
                 "gateway.py",

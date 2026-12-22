@@ -1,0 +1,80 @@
+"""What makes four lines a conversation. Local rules, no model calls.
+
+The writer gets RULES and one worked example. The same requirements are then checked
+here, because a free model can return a correct table that nobody would ever say.
+"""
+
+import re
+
+RULES = (
+    "Write what two real people would say, not a list of commands. "
+    "A wants or needs something, B answers what A just said, something small changes, the last turn settles it. "
+    "Include a question and its real answer. Most turns need a person (我 你), a verb and a natural ending (吗 吧 了 呢). "
+    "Bare verb+noun turns like 加牛奶 or 拿杯子 are wrong. Use only phrases a native speaker says at home or in a shop. "
+    "English is what an American would really say, a full sentence with articles and end punctuation. "
+)
+EXAMPLE = (
+    ("外面下雨了吗", "Is it raining outside?"),
+    ("下得很大", "Yes, it's pouring."),
+    ("我没带伞", "I didn't bring an umbrella."),
+    ("用我的吧", "Here, use mine."),
+)
+STYLE = "Style sample on another topic, never copy it: "
+
+# A spoken Chinese line nearly always carries one of these. A dictionary-style
+# fragment (加糖, 倒咖啡, 开始浸泡) carries none.
+SPOKEN = re.compile(
+    "[我你您他她它谁哪吗呢吧啊呀啦了的得很太真挺最不没别是在有想要请谢再也都还就才]"
+    "|什么|怎么|多少|几[个杯点]|可以|一[下点起]|来[一两点杯]|这|那|好[的啊呀吧]|你好|对|行|当然|会|能|给"
+)
+ASKS = re.compile(
+    "[吗呢]$|什么|怎么|哪|谁|多少|几[个杯点]|(.)不\\1|有没有"
+)
+NOT_ASKING = re.compile("没什么|谁都|哪都|什么都|怎么都")
+BARE = re.compile(
+    r"(?i)\bwhere(?:'s| is| are) (?!(?:the|a|an|my|your|his|her|our|their|its|this|that|these|those|it|he|she|they|we|you|everyone|everybody|all|some)\b)[a-z]"
+)
+MIN_HANZI = 14
+
+
+def asks(z):
+    return bool(ASKS.search(z)) and not NOT_ASKING.search(z)
+
+
+def polish(z, english):
+    """Restore the capital and the end mark. They also set the voice's intonation."""
+    text = english.strip()
+    if not text:
+        return english
+    text = text[0].upper() + text[1:]
+    if asks(z) and z.endswith("吗"):
+        return text.rstrip(".!?") + "?"
+    if text[-1] in ".!?":
+        return text
+    return text.rstrip(",'- ") + ("?" if asks(z) else ".")
+
+
+def scene(rows):
+    """Return defects of one four-turn scene. Key "scene" means rebuild all of it."""
+    if len(rows) != 4 or not all(rows):
+        raise ValueError("scene rows")
+    copied = {z for z, _ in EXAMPLE}
+    if any(z in copied for z, _ in rows):
+        return {"scene": "COPIED_SAMPLE"}
+    loose = [i for i, (z, _) in enumerate(rows) if not SPOKEN.search(z)]
+    if len(loose) > 2:
+        return {"scene": "COMMAND_LIST write a conversation between two people"}
+    if sum(len(z) for z, _ in rows) < MIN_HANZI:
+        return {"scene": "TOO_THIN use fuller natural turns"}
+    questions = [e.endswith("?") for _, e in rows]
+    if not any(a and not b for a, b in zip(questions, questions[1:], strict=False)):
+        return {"scene": "NO_REPLY one person must ask and the other must answer"}
+    errors = {}
+    if len(loose) == 2:
+        errors = {str(i + 1): "FRAGMENT say it the way a person would" for i in loose}
+    if questions[-1]:
+        errors["4"] = "NO_ENDING answer or settle it, not a question"
+    for i, (_, e) in enumerate(rows):
+        if BARE.search(e):
+            errors[str(i + 1)] = "ENGLISH_ARTICLE use the, a or my"
+    return errors
