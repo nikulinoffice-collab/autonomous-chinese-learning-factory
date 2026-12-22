@@ -161,3 +161,9 @@ test('STEP 18 compact menu, details and usage coverage',async()=>{
  assert.equal(view(state,'course').text,view(state,'curriculum').text);
  assert.match(view({...state,usage18:{lesson:2,sent:4,measured:2,tokens:300,cut:150}},'budget').text,/2\/4 с данными · 300 ток/);
 });
+test('Timing, total and chapter changes in tenths of a second',()=>{
+ const s={...state,timing18:{lesson:1,total:6000,lengths:[150,256,306,1135,707,607,706,607,607,507,256,156],delta:[0,6,6,-65,7,7,6,7,7,7,6,6]}};
+ assert.match(view(s,'status').text,/10:00 · перераспределено 6.5 с/);
+ assert.match(view(s,'production').text,/Словарь · 113.5 с \(-6.5\)/);
+ assert.match(view({...state,timing18:{lesson:1,section:3,delta:65}},'recovery').text,/не хватает 6.5 с/);
+});

@@ -1,0 +1,127 @@
+"""Plan all chapter lengths in tenths of a second, without retiming speech."""
+
+from .lesson_v2 import ENDS
+
+TARGET = tuple(10 * (b - a) for a, b in zip((0, *ENDS[:-1]), ENDS, strict=True))
+TOTAL = sum(TARGET)
+# Preserve the opening and final length. Prefer allocating spare time to practice.
+MARGIN = tuple(0 if i == 0 else min(150, t // 5) for i, t in enumerate(TARGET))
+PRIORITY = (4, 5, 7, 8, 9, 6, 2, 10, 3, 1, 11, 0)
+
+
+class TimingError(ValueError):
+    def __init__(self, i, delta, bounds):
+        kind = "underfill" if delta > 0 else "overflow"
+        super().__init__(f"section {kind} {i} {delta}")
+        self.report = dict(section=i, delta=delta, bounds=bounds)
+
+
+def limits(line, i, last):
+    if line.echo == 1:
+        return 6, 10
+    if line.gap >= 4:
+        return 40, 80
+    return (12 if last else 5 if i in (0, 2, 7) else 6), (38 if i in (0, 1, 11) else 30)
+
+
+def ranges(section, i):
+    pairs = [
+        limits(line, i, j == len(section) - 1) for j, (line, _) in enumerate(section)
+    ]
+    speech = sum(d for _, d in section)
+    return [speech + sum(v) for v in zip(*pairs, strict=True)]
+
+
+def allocate(bounds):
+    if len(bounds) != len(TARGET):
+        raise ValueError("sections")
+    low = [max(a, t - m) for (a, b), t, m in zip(bounds, TARGET, MARGIN)]
+    high = [min(b, t + m) for (a, b), t, m in zip(bounds, TARGET, MARGIN)]
+    lengths = [min(max(t, a), b) for t, a, b in zip(TARGET, low, high)]
+    for i, (a, b) in enumerate(zip(low, high)):
+        if a > b:
+            raise TimingError(
+                i, TARGET[i] - (bounds[i][0] if a > TARGET[i] else bounds[i][1]), bounds
+            )
+    left = TOTAL - sum(lengths)
+    direction = 1 if left > 0 else -1
+    while left:
+        before = left
+        for i in PRIORITY:
+            if low[i] <= lengths[i] + direction <= high[i]:
+                lengths[i] += direction
+                left -= direction
+                if not left:
+                    break
+        if before == left:
+            i = max(PRIORITY, key=lambda k: direction * (TARGET[k] - lengths[k]))
+            raise TimingError(i, left, bounds)
+    return lengths
+
+
+def plan(sections):
+    bounds = []
+    for i, section in enumerate(sections):
+        # Drop only optional narration if the mandatory pauses would not fit.
+        while ranges(section, i)[0] > TARGET[i] + MARGIN[i]:
+            removable = [
+                j
+                for j, (line, _) in enumerate(section)
+                if line.optional and not line.phrase
+            ]
+            if not removable:
+                break
+            section.pop(removable[-1])
+        bounds.append(ranges(section, i))
+    lengths = allocate(bounds)
+    events = []
+    pos = 0
+    for i, (section, length) in enumerate(zip(sections, lengths, strict=True)):
+        spans = [
+            limits(l, i, j == len(section) - 1) for j, (l, _) in enumerate(section)
+        ]
+        gaps = [
+            min(b, max(a, round(l.gap * 10))) for (l, _), (a, b) in zip(section, spans)
+        ]
+        left = length - sum(gaps) - sum(d for _, d in section)
+        step = 1 if left > 0 else -1
+        while left:
+            before = left
+            for j, (a, b) in enumerate(spans):
+                if a <= gaps[j] + step <= b:
+                    gaps[j] += step
+                    left -= step
+                    if not left:
+                        break
+            if left == before:
+                raise ValueError("pause allocation")
+        for (line, d), gap in zip(section, gaps, strict=True):
+            events.append((pos, pos + d, pos + d + gap, i, line))
+            pos += d + gap
+    return events
+
+
+def evidence(events):
+    lengths = [0] * len(TARGET)
+    cursor = 0
+    previous = -1
+    for start, stop, end, i, line in events:
+        if not (
+            0 <= i < len(TARGET)
+            and previous <= i <= previous + 1
+            and start == cursor
+            and start < stop < end
+        ):
+            raise ValueError("timing sequence")
+        if line.echo == 1 and not 5 <= end - stop <= 10:
+            raise ValueError("echo timing")
+        lengths[i] += end - start
+        previous = i
+        cursor = end
+    if cursor != TOTAL or any(
+        abs(v - t) > m for v, t, m in zip(lengths, TARGET, MARGIN)
+    ):
+        raise ValueError("timing")
+    return dict(
+        lengths=lengths, delta=[v - t for v, t in zip(lengths, TARGET)], total=cursor
+    )

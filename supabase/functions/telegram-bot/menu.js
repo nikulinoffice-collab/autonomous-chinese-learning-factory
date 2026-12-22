@@ -1,4 +1,4 @@
-import {factoryMenus,routerBudget,productionReport,stateLabel,gateLabel} from './production.js';
+import {timingReport,factoryMenus,routerBudget,productionReport,stateLabel,gateLabel} from './production.js';
 import {panels,courseReport} from './course.js';
 export const commands = { ...factoryMenus,...panels, youtube:'YouTube', queue:'Очередь', published:'Опубликовано', storage:'Хранилище', analytics:'Аналитика', monetization:'Монетизация', pause_publish:'Остановить очередь YouTube', resume_publish:'Возобновить очередь YouTube', health:'Диагностика', providers:'Провайдеры', restore:'Архив по номеру', start: 'Главное меню', status: 'Состояние', videos: 'Видеотека', latest: 'Последний урок', scripts: 'Сценарии', agents: 'Модели и решения', limits: 'Лимиты', stats: 'Прогресс курса', errors: 'Сбои', pause: 'Приостановить', resume: 'Возобновить', retry: 'Повторить после сбоя', schedule: 'Расписание', settings: 'Настройки', notifications: 'Уведомления', report: 'Отчёт за неделю', help: 'Справка' };
 export const publicCommands = Object.fromEntries(
@@ -73,7 +73,7 @@ export function view(s, cmd) {
             if(s.stage.startsWith('failed')||s.worker17?.failures) rows.push([btn('⚠ Сбои','errors')]);
             break;
         case 'status':
-            text += '\n'+[stateLabel(s.stage),gateLabel(s),
+            text += '\n'+[stateLabel(s.stage),gateLabel(s),...timingReport(s),
                 s.stage.includes('wait_capacity')?'Проверка выполняется автоматически.':'',
                 s.upload_pending?'ZIP ожидает сверки':'',
                 s.busy && s.worker17?.total ? 'Озвучка · '+s.worker17.done+'/'+s.worker17.total:'',

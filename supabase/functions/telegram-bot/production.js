@@ -14,7 +14,23 @@ Object.assign(reasons,{
     http_403:'Доступ запрещён',http_502:'Ошибка шлюза',http_503:'Сервис недоступен',
     transport_or_schema:'Ошибка соединения или структуры ответа',incomplete:'Ответ не завершён',length:'Ответ оборвался по длине',
 });
+export function timingReport(s,full=false){
+    const t=s.timing18;
+    const labels=['Вступление','Диалог 1','Повторение','Словарь','Выражения','Грамматика','Аудирование','Диалог 2','Практика','Задание','Итоги','Домашняя работа'];
+    if(!t)return [];
+    const sec=v=>(v/10).toFixed(1);
+    if(Number.isInteger(t.section) && labels[t.section] && Number.isInteger(t.delta)){
+        return ['Урок № '+t.lesson+' · '+labels[t.section]+' · '+(t.delta>0?'не хватает ':'превышение ')+sec(Math.abs(t.delta))+' с'];
+    }
+    if(t.total!==6000||t.delta?.length!==12||t.lengths?.length!==12)return [];
+    const moved=t.delta.reduce((n,x)=>n+Math.max(0,x),0);
+    const lines=['Урок № '+t.lesson+' · 10:00 · перераспределено '+sec(moved)+' с'];
+    if(full)t.lengths.forEach((v,i)=>lines.push(labels[i]+' · '+sec(v)+' с ('+(t.delta[i]>0?'+':'')+sec(t.delta[i])+')'));
+    return lines;
+}
 export function stateLabel(stage){
+    if(stage.startsWith('failed/timing_limit/'))return 'Хронометраж · ожидается автоматический пересчёт';
+    if(stage.startsWith('failed/timing_hold/'))return 'Хронометраж вне допустимых границ · сценарий сохранён';
     if(stage.includes('wait_capacity'))return '⏳ Ожидание модели или квоты';
     if(stage.includes('script/fields_'))return 'Требуют исправления полей · '+stage.split('fields_')[1].split('/')[0];
     if(stage.startsWith('script/'))return names[stage.slice(7)] || 'Подготовка сценария';
@@ -98,7 +114,7 @@ export function productionReport(s,key){
         case 'recovery':lines=[resume,ledger[0], 'Разделов с замечаниями · '+(p.issues||0)];break;
         default:lines=['Урок № '+(s.verified+1),waiting?resume:stateLabel(s.stage),p.step?'Рабочий экземпляр сохранён':'Ожидание первого этапа', ...details,'Сценарий утверждён · '+(s.script_saved?'да':'нет'),'Попыток по разделам · '+(p.attempt||0), ledger[0], waiting?'':resume];
     }
-    if(['production','recovery','progress'].includes(key))lines.unshift(...diagnostics(s));
+    if(['production','recovery','progress'].includes(key))lines.unshift(...timingReport(s,key==='production'||key==='recovery'),...diagnostics(s));
     return [factoryMenus[key],...(lines.length?lines:['Пока нет данных STEP 15.2'])].filter(Boolean).join('\n').slice(0,3750);
 }
 

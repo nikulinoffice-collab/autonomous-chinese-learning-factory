@@ -13,7 +13,6 @@ import numpy as np
 from PIL import Image, ImageDraw
 
 from . import art
-from .lesson_v2 import ENDS
 from .studio import RATE
 
 FPS = 25
@@ -114,6 +113,9 @@ def transition(previous, current, idx, steps, kind):
 
 
 def shots(root, n, events, key, cloud, lean):
+    spans={}
+    for s,_,end,i,_ in events:
+        spans.setdefault(i,[s,0])[1]=end
     previous = None
     chapter = -1
     intro = 135
@@ -186,8 +188,8 @@ def shots(root, n, events, key, cloud, lean):
                 if turn or not len(energy)
                 else int(np.clip(round(energy.mean() / 1250), 0, 3))
             )
-            begin = ENDS[i - 1] if i else 0
-            frac = (k / FPS - begin) / (ENDS[i] - begin)
+            begin,finish_tick=spans[i]
+            frac = max(0,min(1,(10*k/FPS-begin)/(finish_tick-begin)))
             stroke = (
                 min(
                     1,

@@ -83,82 +83,36 @@ def prepare(root, n, blocks, *, cloud=True):
 
 def estimate(blocks):
     # Reject impossible schedules before reserving TTS. Exact PCM durations govern fit.
+    from .timing import TARGET, MARGIN, TOTAL
+
+    required = []
     for i, block in enumerate(blocks):
         floor = sum(
             (max(0.35, len(x.text) * 0.20) if x.phrase else len(x.text.split()) / 4.0)
-            + (4 if x.gap >= 4 else 0.6)
+            + (4 if x.gap >= 4 else 0.5)
             for x in block
             if not x.optional
         )
-        if floor > ENDS[i] - (ENDS[i - 1] if i else 0):
+        if floor * 10 > TARGET[i] + MARGIN[i]:
             raise ValueError(f"timing estimate {i}")
+        required.append(max(TARGET[i] - MARGIN[i], floor * 10))
+    if sum(required) > TOTAL:
+        raise ValueError("timing estimate total")
 
 
 def fit(blocks, n, root):
-    events = []
-    pos = 0
-    for i, block in enumerate(blocks):
-        end = ENDS[i] * 10
-        slots = []
+    from .timing import plan
+
+    sections = []
+    for block in blocks:
+        section = []
         for line in block:
-            samples = (root / key(line)).stat().st_size // 2
-            slots.append([line, (samples + UNIT - 1) // UNIT, round(line.gap * 10)])
-
-        # Reserve a breath at paragraph boundaries before distributing spare time.
-        if slots[-1][2] < 40:
-            slots[-1][2] = max(slots[-1][2], 19)
-
-        def remaining(end=end, pos=pos, slots=slots):
-            return end - pos - sum(d + g for _, d, g in slots)
-
-        while remaining() < 0 and any(x[0].optional for x in slots):
-            slots.pop(max(j for j, x in enumerate(slots) if x[0].optional))
-        if slots[-1][2] < 40:
-            slots[-1][2] = max(slots[-1][2], 15)
-        for x in reversed(slots):
-            if remaining() >= 0:
-                break
-            x[2] = max(
-                40 if x[2] >= 40 else 12 if x is slots[-1] else 6, x[2] + remaining()
-            )
-        if remaining() < 0 and i in (0, 2, 7):
-            # Preserve prompts and response time. Only tighten short transitions.
-            for x in slots[:-1]:
-                if x[2] < 40:
-                    x[2] = max(5, x[2] + remaining())
-        if remaining() < 0:
-            raise ValueError(f"section overflow {i} {remaining()}")
-        # Retain a spoken voice even for brief intros/outros on faster TTS engines.
-        ordinary_cap = 30
-        if i in (0, 1, 11) and remaining() > sum(30 - x[2] for x in slots):
-            ordinary_cap = 38
-
-        def cap(slot):
-            if slot[0].echo == 1:
-                return 10
-            return 80 if slot[2] >= 40 else ordinary_cap
-
-        while remaining() > 0:
-            for x in slots:
-                if not remaining():
-                    break
-                if x[2] < cap(x):
-                    x[2] += 1
-            if all(x[2] >= cap(x) for x in slots):
-                break
-        # Small deficits can be absorbed as extra thinking time, within a hard cap.
-        if 0 < remaining() <= 20:
-            for x in reversed(slots):
-                if x[2] >= 40:
-                    x[2] += min(remaining(), 10)
-        if 0 < remaining() <= 12 and i in (0, 2):
-            slots[-1][2] += remaining()
-        if remaining():
-            raise ValueError(f"section underfill {i} {remaining()}")
-        for line, dur, gap in slots:
-            events.append((pos, pos + dur, pos + dur + gap, i, line))
-            pos += dur + gap
-    return events
+            size = (root / key(line)).stat().st_size
+            if not size or size % 2:
+                raise ValueError("invalid PCM")
+            section.append((line, (size // 2 + UNIT - 1) // UNIT))
+        sections.append(section)
+    return plan(sections)
 
 
 def stamp(t):
@@ -287,18 +241,27 @@ def render_directed(out, n, copy, source, trace, *, paired=True):
             events = fit(blocks, n, root)
         except ValueError as exc:
             job = current.get()
-            if (
-                job
-                and str(exc).split()[2:3] not in (["0"], ["2"])
-                and str(exc).startswith(("section overflow ", "section underfill "))
-            ):
-                if (job.state.get("correction") or {}).get("attempt", 0) < 2:
+            from .timing import TimingError
+
+            if job and isinstance(exc, TimingError) and job.state.get("timing18"):
+                job.call("timing18", value=exc.report)
+            if job and str(exc).startswith(("section overflow ", "section underfill ")):
+                section = int(str(exc).split()[2])
+                # Unused time is a scheduling constraint. Never invalidate the
+                # approved words or regenerate speech to fill empty space.
+                if (
+                    str(exc).startswith("section overflow ")
+                    and section not in (0, 2, 3)
+                    and (job.state.get("correction") or {}).get("attempt", 0) < 2
+                ):
                     job.call("timing", issue=str(exc))
                 else:
-                    job.stage = "timing_limit"
+                    job.stage = "timing_hold"
             raise
         report = evidence(n, events, copy, paired=paired)
         if current.get():
+            if current.get().state.get("timing18"):
+                current.get().call("timing18", value=report["timing"])
             current.get().mark("render")
         out.mkdir()
         (out / "teaching.json").write_text(

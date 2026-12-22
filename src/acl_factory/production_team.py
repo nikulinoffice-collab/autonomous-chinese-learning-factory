@@ -94,6 +94,10 @@ def produce(out: Path, n: int, day: str):
     state["thumbnail"] = sha256((out / "cover.png").read_bytes()).hexdigest()
     state["seo"] = {k: info[k] for k in ("title", "description")}
     state["compliance"] = {"review_required": info["status"] == "needs_approval"}
+    from itertools import accumulate
+
+    timing = json.loads((out / "teaching.json").read_text())["timing"]
+    starts = [tick / 10 for tick in accumulate(timing["lengths"][:-1], initial=0)]
     state["qa"] = {
         "voices": info["speakers"] == ["orpheus", "luna", "zm_yunxi"],
         "review": bool(trace and trace[-1].startswith("reviewed by ")),
@@ -103,7 +107,7 @@ def produce(out: Path, n: int, day: str):
         ),
         "opening": True,
         "turns": state["subtitles"]["turns"] >= state["pedagogy"]["min_turns"],
-        "timeline": state["editor"] == {"end": 600, "starts": [0, *ENDS[:-1]]},
+        "timeline": state["editor"] == {"end": 600, "starts": starts},
         "listening": all(
             x["hidden"]
             for x in script

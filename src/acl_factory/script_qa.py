@@ -111,16 +111,16 @@ def audit(n, blocks, u, *, paired=True):
 
 
 def evidence(n, events, u, *, paired=True):
-    from .lesson_v2 import ENDS, TITLES
+    from .lesson_v2 import TITLES
+    from .timing import evidence as timing_evidence
 
     blocks = [[x for *_, j, x in events if i == j] for i in range(12)]
     result = audit(n, blocks, u, paired=paired)
     first = next(s for s, _, _, _, x in events if x.phrase)
-    if first > 250 or [
-        max(e for _, _, e, j, _ in events if i == j) for i in range(12)
-    ] != [t * 10 for t in ENDS]:
-        raise ValueError("timing")
+    if first > 250:
+        raise ValueError("first Mandarin")
     result.update(
+        timing=timing_evidence(events),
         seconds=600,
         first_mandarin=first / 10,
         grammar=blocks[5][0].text,

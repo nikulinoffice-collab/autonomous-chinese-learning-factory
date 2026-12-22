@@ -175,9 +175,11 @@ def test_no_self_review(accounts, monkeypatch, stub):
 
 def test_overflow(tmp_path, markers):
     blocks = lesson_script(1, markers)
-    for line in blocks[0]:
-        with (tmp_path / key(line)).open("wb") as f:
-            f.truncate(48000 * 15)
+    # The allocator measures every section before deciding what can fit.
+    for i, block in enumerate(blocks):
+        for line in block:
+            with (tmp_path / key(line)).open("wb") as f:
+                f.truncate(48000 * (15 if i == 0 else 2))
     with pytest.raises(ValueError, match="overflow"):
         fit(blocks, 1, tmp_path)
 
