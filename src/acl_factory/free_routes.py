@@ -15,10 +15,23 @@ GROQ = "openai/gpt-oss-20b"
 REVIEWERS = ("qwen/qwen3.8-27b", "openai/gpt-oss-120b")
 
 
-def groq_targets(api, review):
+def groq_targets(api):
+    """Models of the free Groq account that its own catalogue lists as active."""
     info = getattr(api, "probes", {}).get("groq", {})
-    extra = [m for m in REVIEWERS if m in info.get("reviewers", [])] if review else []
+    extra = [m for m in REVIEWERS if m in info.get("reviewers", [])]
     return extra + ([GROQ] if info.get("listed", True) else [])
+
+
+def last_reviewer(api, authors, name):
+    """Would this writer use up the last large Groq model able to review the lesson?
+
+    Models of an unfinished section are not owners yet, so they count separately.
+    """
+    from .agents import identity
+
+    used = set(authors) | set(getattr(api, "drafting", ()))
+    large = {identity(m) for m in groq_targets(api) if m != GROQ}
+    return name in large - used and not large - used - {name}
 
 
 def get_metadata(host, path, token):

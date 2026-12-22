@@ -1,0 +1,166 @@
+"""Large Groq models may write, and one of them always stays free to review. No inference."""
+
+import json
+from types import SimpleNamespace
+
+import pytest
+from test_starter import BLIND, FINE, OK, ONE, tool  # noqa: F401
+
+from acl_factory import agents, art, course_engine, gateway, lesson_budget, memory
+from acl_factory import free_routes as f
+from acl_factory import model_routing as routing
+
+QWEN, LARGE = f.REVIEWERS
+WRITING = ("words", "dialog1", "dialog2", "grammar")
+
+
+def api_for(*listed, **more):
+    probes = {"groq": {"status": 200, "listed": True, "reviewers": list(listed)}}
+    base = {"smart": True, "resources": {"groq": {"ready": True, "used": 0, "cap": 60}}, "blocked": set(), "calls": {},
+            "unavailable": set(), "rate_state": {}, "profile": {}, "probes": probes}
+    return SimpleNamespace(**base | more)
+
+
+def budget(tx, monkeypatch, *listed):
+    monkeypatch.setenv("GROQ_API_KEY", "stub")
+    ledger = lesson_budget.RemoteLedger()
+    ledger.request = lambda **kw: "ok" if "wait" in kw else "00000000-0000-0000-0000-000000000001"
+    api = gateway.Budget(tx, ledger=ledger)
+    for k, v in vars(api_for(*listed)).items():
+        if k not in ("calls", "blocked"):
+            setattr(api, k, v)
+    api.lesson_mode = api.v161 = True
+    return api
+
+
+@pytest.mark.parametrize("role", WRITING)
+def test_a_large_model_writes_and_the_other_reviews(role):
+    api = api_for(QWEN, LARGE)
+    assert routing.choose(api, [f.GROQ], role, set(), [], set()) == (f.GROQ, QWEN)
+    assert routing.choose(api, [f.GROQ], "review", {"qwen3827b"}, [], set()) == (f.GROQ, LARGE)
+    # The other large model never becomes an author of the same lesson.
+    api.unavailable = {QWEN}
+    assert routing.choose(api, [f.GROQ], role, {"qwen3827b"}, [], set()) == (f.GROQ, f.GROQ)
+    assert routing.choose(api, [f.GROQ], role, set(), [], set()) == (f.GROQ, LARGE)
+
+
+def test_unfinished_lines_count_as_authorship():
+    api = api_for(QWEN, LARGE, drafting={"gptoss120b"})
+    assert routing.choose(api, [f.GROQ], "dialog1", set(), [], set()) == (f.GROQ, LARGE)
+    api.unavailable = {LARGE}
+    assert routing.choose(api, [f.GROQ], "dialog1", set(), [], set()) == (f.GROQ, f.GROQ)
+
+
+@pytest.mark.parametrize("only", [QWEN, LARGE])
+def test_a_single_large_model_only_reviews(only):
+    api = api_for(only)
+    assert routing.choose(api, [f.GROQ], "words", set(), [], set()) == (f.GROQ, f.GROQ)
+    assert routing.choose(api, [f.GROQ], "review", {"gptoss20b"}, [], set()) == (f.GROQ, only)
+
+
+def test_same_model_from_another_provider_keeps_the_reviewer():
+    row = {"id": "openai/gpt-oss-120b:free", "pricing": {"prompt": 0, "completion": 0},
+           "architecture": {"output_modalities": ["text"]}, "supported_parameters": ["max_tokens", "response_format"]}
+    api = api_for(QWEN, LARGE, free_ids=routing.catalogue([row]))
+    api.resources = {"openrouter": {"ready": True, "used": 0, "cap": 45}, "groq": {"ready": True, "used": 0, "cap": 60}}
+    assert routing.choose(api, [routing.OR], "words", set(), [], set()) == (routing.OR, row["id"])
+    assert routing.choose(api, [routing.OR, f.GROQ], "words", {"qwen3827b"}, [], set())[1] == QWEN
+    assert routing.choose(api, [routing.OR], "words", {"qwen3827b"}, [], set()) is None
+
+
+def test_results_outweigh_the_first_try():
+    bad = [{"sent": True, "model": "qwen3827b", "role": "dialog1", "provider": "groq", "code": "fields", "issues": [i],
+            "http_status": 200, "tokens": 600, "epoch": 1} for i in range(6)]
+    assert routing.choose(api_for(QWEN, LARGE), [f.GROQ], "dialog1", set(), bad, set()) == (f.GROQ, LARGE)
+
+
+@pytest.mark.parametrize("model,effort,schema", [(QWEN, "none", False), (LARGE, "low", True), (f.GROQ, "low", True)])
+def test_writer_request(monkeypatch, model, effort, schema):
+    seen = []
+
+    def tx(host, path, key, body):
+        seen.append(body)
+        return 200, {"model": model, "choices": [{"finish_reason": "stop", "message": {"content": "{}"}}]}
+
+    api = budget(tx, monkeypatch, QWEN, LARGE)
+    api.shape = {"examples": [["ZH", "EN"]]}
+    api.edit_limit = 150
+    assert routing.invoke(api, f.GROQ, model, "JSON", "grammar")[1] == agents.identity(model)
+    body = seen[0]
+    assert (body["model"], body["reasoning_effort"]) == (model, effort)
+    assert body["response_format"]["type"] == ("json_schema" if schema else "json_object")
+    # Thinking and the answer share one limit, so a short repair needs room for both.
+    assert body["max_tokens"] == (400 if schema else 150)
+    # After a refused schema GPT-OSS answers without any forced format.
+    api.profile["skip_schema"] = True
+    routing.invoke(api, f.GROQ, model, "JSON", "grammar")
+    assert seen[1].get("response_format") == (None if schema else {"type": "json_object"})
+
+
+def test_unlisted_model_is_never_called(monkeypatch):
+    api = budget(lambda *_: pytest.fail("no request expected"), monkeypatch, QWEN)
+    for model in (LARGE, "paid/model"):
+        with pytest.raises(gateway.Denied, match="not_free"):
+            routing.invoke(api, f.GROQ, model, "JSON", "words")
+
+
+def lesson(tool, monkeypatch, refuse=()):  # noqa: F811
+    """A whole first lesson with the real code while only Groq answers."""
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    probe = {"status": 200, "listed": True, "reviewers": [QWEN, LARGE]}
+    monkeypatch.setattr(f, "probe", lambda name: dict(probe))
+    monkeypatch.setattr(art, "register", lambda unit: None)  # stroke drawings exist only in the production image
+    job, sent = tool.Job(), []
+
+    def tx(host, path, key, body):
+        assert host == "api.groq.com"
+        text, model = body["messages"][0]["content"], body["model"]
+        if model in refuse:
+            sent.append((model, "refused"))
+            return 400, {"error": {"message": "stub"}}
+        if "Talks:" in text:
+            kind, out = "review", FINE
+        elif "strict Mandarin teacher" in text:
+            kind, out = "review", BLIND(text)
+        elif "Independent Mandarin audit" in text:
+            kind, out = "review", OK
+        elif "One coherent" in text:
+            kind, out = "write", ONE[2 if "Later the same day" in text else 1]
+        else:
+            shape = json.JSONDecoder().raw_decode(text.split("Replace placeholders: ")[1])[0]
+            kind, out = "write", {k: v for k, v in {**ONE[0], **ONE[3]}.items() if k in shape}
+        sent.append((model, kind))
+        return 200, {"model": model, "usage": {"total_tokens": 500},
+                     "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(out, ensure_ascii=False)}}]}
+
+    for _ in range(12):
+        api = budget(tx, monkeypatch, QWEN, LARGE)
+        api.job, api.version, api.history, api.verified, api.correction = job, "test", memory.index([]), [], None
+        api.course_plan = course_engine.prepare([], {})[0] | {"policy": 152}
+        api.resources = {"groq": {"ready": True, "enabled": True, "used": len(sent), "cap": 60}}
+        try:
+            agents.generate(1, api, ())
+            break
+        except (ValueError, gateway.Denied):
+            data = job.state["work152"][0]["data"]
+            data.pop("retry_at", None)
+            job.state["work152"][0]["hash"] = tool.staged.digest(data)
+    return job.state["work152"][0]["data"], sent
+
+
+def test_groq_alone_finishes_a_lesson(tool, monkeypatch):  # noqa: F811
+    data, sent = lesson(tool, monkeypatch)
+    assert data["verdict"] == "PASS" and len(sent) == 7
+    assert {m for m, kind in sent if kind == "write"} == {QWEN}
+    assert {m for m, kind in sent if kind == "review"} == {LARGE}
+    assert data["reviewer"] == "gptoss120b" and data["body"]["scene"] == "How to Greet People"
+
+
+def test_another_model_takes_over_after_a_refusal(tool, monkeypatch):  # noqa: F811
+    data, sent = lesson(tool, monkeypatch, {QWEN})
+    assert data["verdict"] == "PASS"
+    writers = {m for m, kind in sent if kind == "write"}
+    reviewers = {m for m, kind in sent if kind == "review"}
+    assert QWEN not in writers | reviewers and not writers & reviewers
+    # A refused model rests for an hour instead of being asked in every run.
+    assert sent.count((QWEN, "refused")) <= 4

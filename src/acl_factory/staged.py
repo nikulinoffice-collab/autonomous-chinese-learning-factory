@@ -685,6 +685,16 @@ def produce(n, api, review, pool):
         if sum(api.calls.values()) >= (5 if api.split else 4) - int(role != "review"):
             defer("run_budget")
         authors = {name for names in s["owners"].values() for name in names}
+        # Authors of lines that are already kept, though their section is unfinished.
+        api.drafting = {
+            name
+            for part in (
+                *s.get("contributors", {}).values(),
+                *s.get("row_authors", {}).values(),
+            )
+            for name in part
+            if name
+        }
         avoid = set(s["avoid"].get(role, []))
         profile = s.setdefault("profiles", {}).setdefault(task, {})
         api.profile = profile
@@ -1033,12 +1043,11 @@ def produce(n, api, review, pool):
                 code = "400_format"
             elif (
                 smart
-                and role == "review"
                 and route == "openai/gpt-oss-20b"
                 and str(exc) == "http_400"
             ):
                 holds[key] = now + 3600
-                code = "400_review"
+                code = "400_review" if role == "review" else "400_bad_request"
             elif route == routes.OR and str(exc) == "http_400":
                 reason = api.failure or "bad_request"
                 code = "400_" + reason

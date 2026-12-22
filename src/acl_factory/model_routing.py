@@ -92,7 +92,7 @@ def remaining(api, route):
 
 
 def choose(api, pool, role, authors, events, avoid):
-    from .free_routes import GROQ, groq_targets
+    from .free_routes import GROQ, groq_targets, last_reviewer
 
     review = role == "review"
     smart = getattr(api, "smart", False)
@@ -113,7 +113,7 @@ def choose(api, pool, role, authors, events, avoid):
                         and r == GROQ
                         and any(
                             identity(m) not in authors and (route != GROQ or m != GROQ)
-                            for m in groq_targets(api, True)
+                            for m in groq_targets(api)
                         )
                     )
                     or (r != route and identity(ROUTES[r][-1]) not in authors)
@@ -123,7 +123,7 @@ def choose(api, pool, role, authors, events, avoid):
         ):
             continue
         targets = (
-            groq_targets(api, review)
+            groq_targets(api)
             if smart and route == GROQ
             else [ROUTES[route][-1]]
         )
@@ -153,6 +153,8 @@ def choose(api, pool, role, authors, events, avoid):
             if getattr(api, "smart", False):
                 from .free_routes import weight
 
+                if not review and last_reviewer(api, authors, name):
+                    continue
                 provider = ROUTES[route][0]
                 rank = weight(events, role, name, provider)
                 if rank is None:
@@ -166,9 +168,13 @@ def choose(api, pool, role, authors, events, avoid):
                 if provider == "cloudflare" and role in ("dialog1", "dialog2"):
                     rank += 6
                 if provider == "groq" and review:
-                    rank += 24 if key.startswith("qwen/") else 14
+                    rank += 24 if key.startswith("qwen/") else 4 if key == GROQ else 14
                 if provider == "groq" and not review:
-                    rank += 8 if role == "grammar" else -4
+                    # Unmeasured large models get a first try, results decide later.
+                    if key != GROQ:
+                        rank += 12 if key.startswith("qwen/") else 10
+                    else:
+                        rank += 8 if role == "grammar" else -4
                 if provider == "openrouter" and api.rate_state.get(provider, 0) >= 2:
                     rank -= 12
             else:
@@ -262,18 +268,27 @@ def grow(profile, role):
     profile.pop("lower_limit", None)
 
 
+# GPT-OSS on Groq thinks before it answers and both share one output limit.
+# Short repairs measured up to 300 reasoning tokens, so 150 cut the JSON off.
+THINKING_FLOOR = 400
+
+
 def invoke(api, route, key, text, role):
     api.role = "reviewer" if role == "review" else "writer"
     api.direct_free = key if route == OR and key != OR else None
     api.structured_review = role == "review"
-    api.groq_review = None
-    if api.structured_review and getattr(api, "smart", False):
-        api.profile["review_model"] = key
+    api.groq_model = None
+    if getattr(api, "smart", False):
+        if api.structured_review:
+            api.profile["review_model"] = key
         if ROUTES[route][0] == "groq":
-            api.groq_review = key
+            api.groq_model = key
     limit = output_limit(role, getattr(api, "profile", {}), text)
     if getattr(api, "edit_limit", 0):
-        limit = min(limit, api.edit_limit * 2 ** min(3, api.profile.get("level", 0)))
+        edit = api.edit_limit * 2 ** min(3, api.profile.get("level", 0))
+        if api.groq_model and "gpt-oss" in key:
+            edit = max(edit, THINKING_FLOOR)
+        limit = min(limit, edit)
     profile = getattr(api, "profile", {}) if route == OR else {}
     params = getattr(getattr(api, "free_ids", None), "params", {}).get(key, ())
     api.reasoning_supported = (
@@ -320,7 +335,7 @@ def invoke(api, route, key, text, role):
     if (
         getattr(api, "smart", False)
         and route != OR
-        and actual != identity(api.groq_review or ROUTES[route][-1])
+        and actual != identity(api.groq_model or ROUTES[route][-1])
     ):
         raise Denied("model mismatch")
     if key != OR and route == OR and actual != identity(key):

@@ -209,18 +209,18 @@ class Budget:
             body["chat_template_kwargs"] = {"enable_thinking": False}
         if name == "groq":
             body["reasoning_effort"] = "low"
-            target = getattr(self, "groq_review", None)
+            target = getattr(self, "groq_model", None)
             if target:
                 if not (
                     getattr(self, "smart", False)
-                    and self.role == "reviewer"
-                    and target in free.groq_targets(self, True)
+                    and target in free.groq_targets(self)
                 ):
                     raise Denied("not_free")
                 body["model"] = target
                 if target.startswith("qwen/"):
                     body["reasoning_effort"] = "none"
-                body["response_format"] = {"type": "json_object"}
+                if target.startswith("qwen/") or self.role == "reviewer":
+                    body["response_format"] = {"type": "json_object"}
         if name == "zai":
             body["thinking"] = {"type": "disabled"}
             if (
@@ -249,7 +249,8 @@ class Budget:
                     body.pop("response_format", None)
             body["provider"] = {"max_price": {"prompt": 0, "completion": 0}}
         structured = False
-        supports_schema = name == "groq" or (
+        # Only the plain JSON mode of Qwen is confirmed by real answers.
+        supports_schema = (name == "groq" and not body["model"].startswith("qwen/")) or (
             name == "openrouter"
             and "structured_outputs"
             in getattr(getattr(self, "free_ids", None), "params", {}).get(
