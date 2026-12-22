@@ -627,6 +627,10 @@ def produce(n, api, review, pool):
         circles = smart and section_repair.stuck(s, api)
         if circles or (smart and section_repair.exhausted(s, role, api)):
             day = int(time.time()) // 86400
+            if circles and api.correction:
+                # The approved lesson is the base of a length edit. Keep it and try again tomorrow.
+                s.update(turned={}, spent=0, wait_reason="circles", retry_at=(day + 1) * 86400)
+                defer()
             if s.get("restarted") == day:
                 # One new start a day. The rest of the free requests stay for tomorrow.
                 s.update(wait_reason="circles" if circles else "rules", retry_at=(day + 1) * 86400)
@@ -863,7 +867,7 @@ def produce(n, api, review, pool):
                     s["avoid"][part] = s["owners"].get(part, [])
                     counts = s.setdefault("rejections", {})
                     counts[part] = counts.get(part, 0) + 1
-                    if step != "rule" and "grammar" not in flagged:
+                    if "starter" not in api.course_plan or (step != "rule" and "grammar" not in flagged):
                         # Refused rules have their own limits, see grammar_lab and exhausted().
                         turned = s.setdefault("turned", {})
                         turned[part] = turned.get(part, 0) + 1

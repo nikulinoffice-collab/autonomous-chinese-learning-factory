@@ -69,7 +69,7 @@ def rule_word(rule):
 
 # Pinyin that is also an English word a rule may need.
 SHARED = frozenset(
-    "a an ban bang beijing can dang die do fan gang he hang lie long mama man me men pan she so song sun tie to women you".split()
+    "a an ban bang beijing can dang die do fan gang he hang lie long mama man me men pan she so song sun tie to women you yuan".split()
 )
 
 
@@ -87,8 +87,8 @@ def spellings():
 
 
 def has_pinyin(text):
-    """Pinyin in an English line. Ni hao is known to everybody."""
-    said = re.sub(r"\bni hao\b", " ", re.sub("['’-]", "", text.lower()))
+    """Pinyin in an English line. A few names are English by now."""
+    said = re.sub(r"\b(?:ni hao|tai chi|kung fu|feng shui|ping ?pong)\b", " ", re.sub("['’-]", "", text.lower()))
     return any(w in spellings() for w in re.findall("[a-z]+", said))
 
 
@@ -110,7 +110,7 @@ def scalar(field, value, limit):
     """English text. A grammar rule may name one Chinese word."""
     if field != "grammar" or not isinstance(value, str) or not HANZI.search(value):
         value = english(value, limit)
-        if field in ("grammar", "homework") and has_pinyin(value):
+        if field in ("scene", "grammar", "homework") and has_pinyin(value):
             raise ValueError("no pinyin, name the word in English")
         return value
     if len(set(HANZI.findall(value))) > 1 or len(rule_word(value)) > 4:

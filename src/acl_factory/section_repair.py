@@ -127,10 +127,9 @@ SPENT = 36  # useful answers for one lesson. A normal lesson needs about ten.
 
 
 def stuck(s, api):
-    """The writer and the reviewer go in circles. New words are cheaper than more of the same."""
+    """The writer and the reviewer go in circles, in any lesson and in a length edit too."""
     return bool(
-        "starter" in api.course_plan
-        and not getattr(api, "correction", None)
+        api.course_plan.get("closed")
         and (max(s.get("turned", {}).values(), default=0) >= REFUSALS or s.get("spent", 0) >= SPENT)
     )
 
@@ -155,7 +154,7 @@ def exhausted(s, role, api):
 
 
 def restart(s, day):
-    """Begin the lesson again with other words. Keep what was refused, and the model statistics."""
+    """Begin the lesson again, with other words unless it repeats old ones. Keep what was refused, and the model statistics."""
     s.setdefault("dropped", []).append(s["body"].get("scene", ""))
     s.update(body={}, owners={}, fix={}, pending={}, fails={}, avoid={}, rejections={}, turned={}, spent=0, restarted=day)
     for k in (
@@ -255,6 +254,8 @@ def prompt(s, role, api, base):
         )
     elif p["focus"]:
         context["required"] = p["meanings"]
+        if s.get("dropped"):
+            context["earlier_topics"] = s["dropped"]
     elif "starter" in p:
         plan = p["starter"]
         context.update(
@@ -371,7 +372,7 @@ def accept(raw, role, s, api, review, model, apply, normalize):
             errors["grammar"] = "only one Chinese word in the rule"
         elif len(agents.rule_word(rule)) <= 4 and agents.names_pinyin(rule):
             errors["grammar"] = "write the Chinese word in Hanzi only, never in pinyin"
-    for k in ("grammar", "homework"):
+    for k in ("scene", "grammar", "homework"):
         text = merged.get(k)
         if k in errors and isinstance(text, str) and not agents.HANZI.search(text) and agents.has_pinyin(text):
             errors[k] = "no pinyin, name the word in English"

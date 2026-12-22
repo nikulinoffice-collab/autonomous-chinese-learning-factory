@@ -132,6 +132,7 @@ def approved(job):
                 "lesson_v2.py",
                 "standard.json",
                 "neutral.json",
+                "second.json",
                 "readings.py",
                 "script_qa.py",
                 "memory.py",

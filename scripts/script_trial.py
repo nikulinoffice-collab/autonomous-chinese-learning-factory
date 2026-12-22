@@ -125,6 +125,32 @@ def trial(calls, send, free_ids, log=None, history=()):
     return job, used, False
 
 
+# The reading is certain. The factory reads the last four wrong or cannot decide, so a model
+# that only repeats the usual reading fails here.
+KNOWN = [
+    ("头发很长", "Her hair is long.", 3, "cháng"), ("我还没吃", "I have not eaten yet.", 1, "hái"),
+    ("老师得工作", "The teacher has to work.", 2, "děi"), ("他是好学生", "He is a good student.", 2, "hǎo"),
+    ("他飞快地跑", "He runs very fast.", 3, "de"), ("他高兴得跳", "He is so happy that he jumps.", 3, "de"),
+    ("请把音量调小", "Please turn the volume down.", 4, "tiáo"), ("他在家看孩子", "He looks after the children at home.", 3, "kān"),
+]
+
+
+def readings_check(send, model):
+    """One request: how well does a free model choose between readings?"""
+    from acl_factory import readings, repair, script_review
+
+    rows = [[f"{z[:i]}[{z[i]}]{z[i + 1 :]}", en, sorted({*readings.choices(z[i]), right})] for z, en, i, right in KNOWN]
+    body = {"model": model, "messages": [{"role": "user", "content": script_review.VOICE + repair.compact(rows)}],
+            "max_tokens": 2000, "provider": {"max_price": {"prompt": 0, "completion": 0}}}
+    answer = send("/api/v1/chat/completions", os.environ["OPENROUTER_API_KEY"], body)
+    if answer[0] != 200:
+        return None, answer[1]
+    said = repair.decode(answer[1]["choices"][0]["message"]["content"]).get("read")
+    if not isinstance(said, list) or len(said) != len(KNOWN):
+        return None, said
+    return sum(a == k[3] for a, k in zip(said, KNOWN)), [[k[0], k[3], a] for a, k in zip(said, KNOWN)]
+
+
 def show(job, used, passed):
     data = job.state["work152"][0]["data"] if job.state["work152"] else {}
     body = data.get("body", {})
@@ -149,6 +175,7 @@ def main():
     parser.add_argument("--calls", type=int, default=12, choices=range(5, 21), metavar="5-20")
     parser.add_argument("--course", help="JSON file with passed trial lessons, the next one is added to it")
     parser.add_argument("--log", help="append requests and raw answers to this file")
+    parser.add_argument("--readings", metavar="MODEL", help="only ask this free model for eight known readings, one request")
     args = parser.parse_args()
     if not os.getenv("OPENROUTER_API_KEY"):
         raise SystemExit("OPENROUTER_API_KEY is required")
@@ -156,6 +183,13 @@ def main():
     free = model_routing.catalogue(models.get("data", []))
     if status != 200 or not free:
         raise SystemExit(f"model list {status}")
+    if args.readings:
+        if args.readings not in free:
+            raise SystemExit("not a free model: " + args.readings)
+        right, rows = readings_check(fetch, args.readings)
+        print("right", right, "of", len(KNOWN))
+        print(json.dumps(rows, ensure_ascii=False))
+        return
     course = Path(args.course) if args.course else None
     history = json.loads(course.read_text()) if course and course.exists() else []
     job, used, passed = trial(args.calls, fetch, free, args.log, history)

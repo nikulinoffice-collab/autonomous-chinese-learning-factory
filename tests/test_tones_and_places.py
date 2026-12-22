@@ -68,6 +68,7 @@ def test_dictionary_words_keep_their_reading():
     odd = [z for z in words if any(
         c not in "一不" and r.apart(row[0], s) for c, row, s in zip(z, r.listed()[z], r.read(z)))]
     # Course words side by side (都会, 和面) and rare bookish words.
+    odd = [z for z in odd if z not in r.second()["fixed"]]
     assert len(words) > 40000 and len(odd) <= 25
     assert not {"学长", "团长", "助教", "银行", "爱好", "教学", "好奇", "首都", "长大"} & set(odd)
 
@@ -176,3 +177,50 @@ def test_register_switches_the_place(art, monkeypatch):
     assert art.theme_of(1) == "market" and not art.GREETING
     art.register(lesson("Anything", "money", plan=False))
     assert art.theme_of(1) == art.THEMES[0]
+
+
+@pytest.mark.parametrize("z,part", [("照片", "piàn"), ("我肚子疼", "dù"), ("温差", "chā"), ("美国都有什么", "dōu"), ("两国关系紧密", "jì")])
+def test_two_dictionaries_correct_the_third(z, part):
+    """The last one stays wrong, so it must at least be a doubt."""
+    from acl_factory import readings as r
+
+    assert part in agents.reading(z).split()
+    if part == "jì":
+        assert any("xi" in x for _, x in r.doubts(z))
+
+
+@pytest.mark.parametrize("z,ch,right", [
+    ("他表明了态度", "了", "le"), ("变为", "为", "wéi"), ("这件事很踏实", "踏", "tā"), ("还款", "还", "huán"),
+    ("便宜行事", "便", "biàn"),
+])
+def test_doubts_that_were_silent(z, ch, right):
+    from acl_factory import readings as r
+
+    found = {z[i]: x for i, x in r.doubts(z)}
+    assert right in found[ch]
+
+
+def test_second_opinion_file_is_complete():
+    from acl_factory import readings as r
+
+    data = r.second()
+    assert len(data["fixed"]) > 100 and len(data["other"]) > 3000 and "美国" in data["guard"]
+    assert not set(data["other"]) & (set(data["fixed"]) | set(r.course()))
+    for z, row in data["fixed"].items():
+        assert all(0 <= int(i) < len(z) and s for i, s in row.items())
+    assert all(len(x) == len(z) for z, rows in data["other"].items() for x in rows)
+
+
+@pytest.mark.parametrize("z,want", [
+    ("我用过期牛奶", "guò"), ("我用过了", "guo"), ("他太自私了", "le"), ("他说明了道理", "le"), ("我去不了", "liǎo"),
+])
+def test_word_that_begins_or_ends_inside_another(z, want):
+    assert want in agents.reading(z).split()
+
+
+def test_rule_or_known_word_inside_a_listed_word_is_a_doubt():
+    from acl_factory.readings import doubts
+
+    # A rule changed 地盘, and the taught 累 and 都 sound different inside 拖累 and 京都.
+    assert "dì" in dict(doubts("它在慢慢地盘旋"))[4]
+    assert dict(doubts("他拖累家人"))[2] and dict(doubts("京都"))[1]

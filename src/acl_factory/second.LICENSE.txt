@@ -1,0 +1,6 @@
+second.json is derived from CC-CEDICT, https://www.mdbg.net/chinese/dictionary?page=cc-cedict
+License: Creative Commons Attribution-ShareAlike 4.0 International,
+https://creativecommons.org/licenses/by-sa/4.0/
+Changes: only words whose reading differs from pypinyin were kept, plus a list of plain words.
+pinyin-pro (MIT, https://github.com/zh-lx/pinyin-pro) was used as a third vote.
+Built by tools/build_second.py. The derived file is shared under the same license.

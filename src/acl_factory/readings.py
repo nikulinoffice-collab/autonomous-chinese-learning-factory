@@ -4,14 +4,16 @@
    rest. Taking the longest dictionary word instead found hào xué, fond of learning, in
    hǎo xué sheng, a good student.
 2. Rules read the few characters whose sound depends on their neighbours.
-3. doubts() names every character where the dictionary disagrees or where a character on
-   its own has several common readings. Another model then chooses the reading without
+3. doubts() names every character where a dictionary disagrees (pypinyin or CC-CEDICT, see
+   second) or where a character on its own has several common readings. Another model then chooses the reading without
    seeing ours (see script_review.voice). A sentence they disagree about is rewritten.
 """
 
+import json
 import re
 from collections import Counter, defaultdict
 from functools import lru_cache
+from pathlib import Path
 
 FALLING = set("àèìòùǜ")
 PLAIN = str.maketrans("āēīōūǖáéíóúǘǎěǐǒǔǚàèìòùǜ", "aeiouü" * 4)
@@ -76,6 +78,14 @@ def course():
     return frozenset(GLOSS)
 
 
+@lru_cache(1)
+def second():
+    """What other dictionaries say. Built by tools/build_second.py, see second.LICENSE.txt."""
+    data = json.loads(Path(__file__).with_name("second.json").read_text("utf8"))
+    other = {z: tuple(tuple(x.split()) for x in rows) for z, rows in data["other"].items()}
+    return {"fixed": data["fixed"], "other": other, "guard": frozenset(data["guard"])}
+
+
 @lru_cache(8192)
 def word(z):
     """The reading of one word, with its light syllables."""
@@ -83,7 +93,11 @@ def word(z):
 
     from .agents import lighten
 
-    return tuple(lighten(z, lazy_pinyin(z, style=Style.TONE)))
+    out = lighten(z, lazy_pinyin(z, style=Style.TONE))
+    # Two other dictionaries agree against this one: zhào piàn, dù zi.
+    for i, sound in second()["fixed"].get(z, {}).items():
+        out[int(i)] = sound
+    return tuple(out)
 
 
 def apart(a, b):
@@ -106,12 +120,14 @@ def splits(z):
 @lru_cache(8192)
 def lexical(z):
     """True when the dictionary may join these characters."""
-    if z in course() or z in KEEP:
+    if z in course() or z in KEEP or z in second()["guard"]:
         return True
     from .agents import neutral
 
-    if len(z) < 2 or z in NEVER or (z not in listed() and z not in neutral()):
+    if len(z) < 2 or z in NEVER or (z not in listed() and z not in neutral() and z not in second()["fixed"]):
         return False
+    if len(z) == 2 and z[1] == "了" and z[0] not in "不得":
+        return False  # 自私了 is not 自 + 私了
     parts = splits(z)
     # 都会 is all can, not a metropolis: the course taught 都 and 会.
     return parts is None or not any(
@@ -167,9 +183,19 @@ def doubts(z):
     inside = []
     for w in cut(z):
         inside.append((at, at + len(w)))
-        if len(w) == 1 and w not in course() and w not in "一不" and len(choices(w)) > 1:
+        if len(w) == 1 and w not in course() and w not in "一不" and len({*choices(w), ours[at]}) > 1:
             found[at] = set(choices(w))
         elif len(w) > 1:
+            if w not in course() and w not in KEEP:
+                # The word may have swallowed one the learner knows: 都 in 国都, 了 in 明了.
+                for a in range(len(w)):
+                    for b in range(a + 1, len(w) + 1):
+                        if w[a:b] in course() and w[a:b] != w:
+                            for k, own in enumerate(word(w[a:b]), at + a):
+                                if z[k] not in "一不" and apart(own, ours[k]):
+                                    found.setdefault(k, set()).add(own)
+                if w[-1] == "了" and ours[at + len(w) - 1] == "liǎo" and w[-2] not in "不得":
+                    found.setdefault(at + len(w) - 1, set()).add("le")
             # A rule changed a dictionary word.
             for k, usual in enumerate(word(w)):
                 if w[k] not in "一不" and usual != ours[at + k] and (
@@ -180,11 +206,18 @@ def doubts(z):
     for start in range(len(z)):
         for end in range(start + 2, min(len(z), start + 5) + 1):
             w = z[start:end]
-            if w not in listed() or any(a <= start and end <= b for a, b in inside):
-                continue
-            for k, other in enumerate(word(w)):
-                if w[k] not in "一不" and apart(other, ours[start + k]):
-                    found.setdefault(start + k, set()).add(other)
+            rows = list(second()["other"].get(w, ()))
+            if any(a <= start and end <= b for a, b in inside):
+                if any(z[a:b] in course() and a <= start and end <= b for a, b in inside):
+                    continue
+            elif w in listed():
+                rows.append(word(w))
+            for row in rows:
+                for k, other in enumerate(row):
+                    mine = ours[start + k]
+                    # guān xi against jì: a light syllable, but another sound.
+                    if w[k] not in "一不" and (apart(other, mine) or other.translate(PLAIN) != mine.translate(PLAIN)):
+                        found.setdefault(start + k, set()).add(other)
     return tuple((i, tuple(sorted({*r, ours[i]}))) for i, r in sorted(found.items()))
 
 
@@ -200,15 +233,19 @@ def one(z, i, following):
 
 
 def adjust(z, syllables):
-    out, free, at = list(syllables), set(), 0
+    out, free, begins, at = list(syllables), set(), set(), 0
     for w in cut(z):
         if len(w) == 1:
             free.add(at)
+        else:
+            begins.add(at)
         at += len(w)
     for rules, anywhere in ((ALONE, False), (ALWAYS, True)):
         for pattern, sound in rules:
             for m in pattern.finditer(z):
-                if anywhere or m.end() - 1 in free:
+                i = m.end() - 1
+                # 过期 is a word of its own, also after 用.
+                if (anywhere or i in free) and not (z[i] == "过" and i in begins):
                     out[m.end() - 1] = sound
     for i, ch in enumerate(z):
         if ch == "一":

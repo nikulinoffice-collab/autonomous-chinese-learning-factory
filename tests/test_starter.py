@@ -509,10 +509,12 @@ def test_circle_limits():
 
     from acl_factory import section_repair as r
 
-    api = SimpleNamespace(course_plan={"starter": {}})
+    api = SimpleNamespace(course_plan={"closed": True})
     assert not r.stuck({}, api) and not r.stuck({"turned": {"dialogs": 5}, "spent": 35}, api)
     assert r.stuck({"turned": {"dialogs": 6}}, api) and r.stuck({"spent": 36}, api)
     api.correction = {"attempt": 1}
+    assert r.stuck({"spent": 99}, api)
+    api.course_plan = {}  # courses that began before the beginner plan
     assert not r.stuck({"spent": 99}, api)
 
 
@@ -524,3 +526,159 @@ def test_new_start_drops_every_old_line():
     r.restart(s, 9)
     assert not {"slots", "candidates", "row_authors", "contributors", "checked", "rule", "dialogue_ok", "review165"} & set(s)
     assert s["turned"] == {} and s["spent"] == 0 and s["unsure"] == ["好学生"]
+
+
+def test_review_lesson_has_a_limit_too(tool):
+    """Lessons 6 and 7 of a week repeat old words, so only the text can change."""
+    from acl_factory import memory
+
+    history = []
+    while True:
+        plan, review = course_engine.prepare(history, memory.index(history))
+        if plan["kind"] != "learn":
+            break
+        first = plan["starter"]["grammar"][:1]
+        fresh = (first + [z for z in plan["starter"]["open"] if z not in first])[:7]
+        history.append({"record": {
+            "introduced": [[z, agents.reading(z), starter.GLOSS[z]] for z in fresh], "review": [r.hanzi for r in review],
+            "active": fresh, "topic": f"Topic {len(history)}",
+            "course": plan | {"grammar": f"Rule number {len(history)}", "reviewed": True}}})
+    assert len(history) == 5 and "starter" not in plan
+    words = {"scene": "How to Order Coffee", "words": [[z, g] for z, g in plan["meanings"].items()]}
+    one = {"dialogs": [["你吃什么呢", "What are you eating?"], ["我不吃谢谢", "I'm not eating, thanks."],
+                       ["你要喝咖啡吗", "Would you like coffee?"], ["我很高兴喝咖啡", "I'm glad to drink coffee."]]}
+    two = {"dialogs": [["他是什么人", "Who is he?"], ["他是我老师", "He is my teacher."],
+                       ["他也喝咖啡吗", "Does he drink coffee too?"], ["他要吃他很忙", "He wants to eat, he is busy."]]}
+    sent, tasks = [], iter(range(99))
+
+    def send(path, token, body):
+        text = body["messages"][0]["content"]
+        sent.append(text)
+        if "Independent Mandarin audit" in text:
+            answer = {"verdict": "FAIL", "issues": [["homework", None, "P1", "meaning"]]}
+        elif "Talks:" in text:
+            answer = FINE
+        elif "One coherent A B A B dialogue" in text:
+            answer = one if "First meeting" in text else two
+        elif '"required"' in text:
+            answer = words
+        else:
+            answer = {"homework": ["Greet two people", "Say hello to two friends", "Ask two friends about lunch"][next(tasks) % 3]}
+            if '"examples"' in text.split("Data only")[0]:
+                answer |= {"grammar": "The person comes before the verb.",
+                           "examples": [["我喝咖啡", "I drink coffee."], ["他吃什么", "What does he eat?"]]}
+        return 200, {"model": body["model"], "usage": {"total_tokens": 9}, "choices": [
+            {"finish_reason": "stop", "message": {"content": json.dumps(answer, ensure_ascii=False)}}]}
+
+    job, used, passed = tool.trial(80, send, [f"test/{c}:free" for c in "abcdefgh"], history=history)
+    data = job.state["work152"][0]["data"]
+    assert not passed and data["wait_reason"] == "circles" and data["turned"]["grammar"] == 6
+    assert used < 40 and sum('"required"' in x for x in sent) == 2
+
+
+def test_length_edit_stops_for_the_day_and_keeps_the_lesson(tool, monkeypatch):
+    prior = {k: v for a in ONE for k, v in a.items() if k in ("scene", "words", "grammar", "examples", "homework")}
+    prior["dialogs"] = ONE[1]["dialogs"] + ONE[2]["dialogs"]
+    prior["words"] = [[z, starter.GLOSS[z]] for z, _ in prior["words"]]
+    correction = {"prior": prior, "issue": "section overflow 7 -12", "attempt": 1}
+    owners = {k: ["writer"] for k in ("words", "dialogs", "grammar")}
+
+    class Budget(tool.gateway.Budget):
+        correction = property(lambda self: correction, lambda self, value: None)
+
+    class Job(tool.Job):
+        def __init__(self):
+            super().__init__()
+            self.state["previous_owners"] = owners
+
+    monkeypatch.setattr(tool.gateway, "Budget", Budget)
+    monkeypatch.setattr(tool, "Job", Job)
+    lines, count, waits = ["他好", "他很好你好", "你好他好", "我很好你好吗"], iter(range(99)), []
+
+    def send(path, token, body):
+        text = body["messages"][0]["content"]
+        if "Talks:" in text:
+            answer = {"scenes": [{"happens": "a", "bad": []}, {"happens": "b", "bad": [1]}]}
+        else:
+            answer = {"dialogs": [[lines[next(count) % len(lines)], "He is well."]]}
+        return 200, {"model": body["model"], "usage": {"total_tokens": 9}, "choices": [
+            {"finish_reason": "stop", "message": {"content": json.dumps(answer, ensure_ascii=False)}}]}
+
+    save = tool.Job.call
+
+    def call(self, op, number, value, event):
+        if value["data"].get("wait_reason") == "circles":
+            waits.append(value["data"]["retry_at"])
+        return save(self, op, number, value, event)
+
+    monkeypatch.setattr(tool.Job, "call", call)
+    job, used, passed = tool.trial(30, send, [f"test/{c}:free" for c in "abcdefgh"])
+    data = job.state["work152"][0]["data"]
+    assert not passed and waits and waits[0] % 86400 == 0
+    assert data["body"]["words"] == prior["words"] and data["body"]["scene"] == prior["scene"] and "restarted" not in data
+
+
+def test_refused_rules_do_not_count_as_circles(tool):
+    """Three invented and two prepared rules may fail. That is normal work, not a circle."""
+    data, sent, _ = run(tool, [*ONE, FINE, lambda text: BLIND(text, true=False)], 1, calls=6)
+    assert data["rule_fails"] == 1 and "turned" not in data
+
+
+def test_useful_answers_are_counted(tool):
+    data, sent, passed = run(tool, [*ONE, FINE, BLIND, OK], 1)
+    assert passed and data["spent"] == len(sent) - 1 == 6  # the final approval ends the lesson
+
+
+def test_disputed_sentence_never_comes_back_in_examples(tool):
+    odd = dict(TWO_RULE, examples=[["他不是好学生", "He is not a good student."], TWO_RULE["examples"][1]], broken="他好学生不是")
+    blind = lambda text: BLIND(text, ("他好学生不是",))  # noqa: E731
+    data, sent, passed = run(tool, [*TWO[:3], odd, FINE, blind, {"read": ["hào"]}, {"examples": [odd["examples"][0]]},
+                                    {"examples": [TWO_RULE["examples"][0]]}, blind, OK], 2, calls=16)
+    assert passed and data["unsure"] == ["他不是好学生"] and "pronunciation is unclear" not in str(data["body"])
+    assert data["body"]["examples"] == TWO_RULE["examples"]
+
+
+def test_at_most_eight_questions_at_once():
+    from acl_factory import script_review
+
+    rows = [[f"他是好学生{x}", "He is a good student."] for x in "吗呢了的很你我都是要"]
+    state = {"body": {"words": [], "dialogs": rows, "examples": []}}
+    assert len(script_review.unsure(state)) == 8
+    for _ in range(4):
+        left = script_review.unsure(state)
+        if left:
+            script_review.heard({"read": [readings_of(r) for r in left]}, state)
+    assert not script_review.unsure(state) and "unsure" not in state
+
+
+def readings_of(row):
+    from acl_factory import readings
+
+    return readings.read(row[2])[row[4]]
+
+
+def test_pinyin_in_a_title_and_english_names():
+    with pytest.raises(ValueError, match="pinyin"):
+        agents.scalar("scene", "How to Use Hen", 5)
+    for field, text in (("scene", "How to Say Ni Hao"), ("homework", "Count ten yuan"), ("homework", "Invite a friend to tai chi"),
+                        ("homework", "Play ping pong with a friend")):
+        assert agents.scalar(field, text, 9) == text
+
+
+def test_eight_known_readings_take_one_request(tool):
+    sent = []
+
+    def send(path, token, body):
+        sent.append(body)
+        assert body["provider"]["max_price"] == {"prompt": 0, "completion": 0}
+        said = [k[3] for k in tool.KNOWN[:7]] + ["kàn"]
+        return 200, {"choices": [{"message": {"content": json.dumps({"read": said}, ensure_ascii=False)}}]}
+
+    right, rows = tool.readings_check(send, "test/a:free")
+    text = sent[0]["messages"][0]["content"]
+    assert right == 7 and len(sent) == 1 and len(rows) == 8
+    from acl_factory import readings
+    for (z, _, i, answer), row in zip(tool.KNOWN, json.loads(text.split("Rows ")[1])):
+        assert z[i] == row[0].split("[")[1][0] and answer in row[2] and len(row[2]) > 1 and row[2] == sorted(row[2])
+        assert readings.doubts(z) or z == "他在家看孩子"
+    assert tool.readings_check(lambda *a: (429, {"category": "rate"}), "x") == (None, {"category": "rate"})
