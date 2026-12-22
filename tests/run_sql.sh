@@ -49,4 +49,6 @@ done
 [ "$ran" -eq "${#covers[@]}" ] || { echo "a mapped migration is missing" >&2; exit 1; }
 check tests/publisher_held.sql
 check tests/edition_before.sql scripts/activate_public_edition.sql tests/edition_after.sql tests/retention_after.sql
-echo "all migrations and $((ran + 2)) SQL checks passed"
+check tests/edition_before.sql scripts/activate_public_edition.sql tests/edition_after.sql \
+  tests/restart_before.sql scripts/restart_course.sql tests/restart_after.sql
+echo "all migrations and $((ran + 3)) SQL checks passed"

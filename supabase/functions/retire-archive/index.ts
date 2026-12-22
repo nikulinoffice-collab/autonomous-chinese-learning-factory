@@ -17,7 +17,7 @@ Deno.serve(async (req: Request) => {
   if (!result.ok) return new Response(null,{status:503});
   const path = await result.json();
   if (path === null) return new Response(null,{status:204});
-  if (typeof path !== "string" || !/^(?:step18\/)?(0[2-9]|[1-9][0-9]+)\.zip$/.test(path))
+  if (typeof path !== "string" || !/^(?:step1[89]\/)?(0[2-9]|[1-9][0-9]+)\.zip$/.test(path))
     return new Response(null,{status:409});
   const res = await fetch(base+"/storage/v1/object/mandarin-private",{
     method:"DELETE",headers,redirect:"error",body:JSON.stringify({prefixes:[path]})
