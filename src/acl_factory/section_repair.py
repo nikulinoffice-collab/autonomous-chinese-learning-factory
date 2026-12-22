@@ -3,7 +3,7 @@
 import re
 from copy import deepcopy
 
-from . import story
+from . import starter, story
 from .repair import compact
 
 VERSION = "163.1"
@@ -92,6 +92,14 @@ def reopen(s, role, actions):
 
 
 def request(s, role, api):
+    if role == "words" and "starter" in api.course_plan:
+        # The beginner word list is the curriculum. Only the title is written here.
+        s.setdefault("slots", {}).setdefault(role, {})["words"] = deepcopy(
+            api.course_plan["starter"]["words"]
+        )
+        # A complaint about a fixed word can only be answered by a new title.
+        if all(k in s["slots"][role] for k in FIELDS[role]):
+            s["slots"][role].pop("scene")
     fixed = s.get("slots", {}).get(role, {})
     field, count = layout(role, api.course_plan, len(fixed.get("words", [])))
     rows = fixed.get(field, [None] * count)
@@ -129,7 +137,14 @@ def prompt(s, role, api, base):
     context = {"fixed": fixed}
     if role == "grammar":
         b = s["body"]
-        if not p.get("anchor") and p.get("form") in story.FACTS:
+        if p.get("closed"):
+            context["known"] = list(api.history)[-60:]
+            context["rule"] = (
+                f"Examples use only vocab and known words, at most {p['turn_max']} Hanzi"
+            )
+        if "starter" in p:
+            context["fact_to_teach"] = p["starter"]["fact"]
+        elif not p.get("anchor") and p.get("form") in story.FACTS:
             context["fact_to_teach"] = story.FACTS[p["form"]]
         lines = [r[0] for r in b["dialogs"]]
         context.update(
@@ -236,6 +251,17 @@ def accept(raw, role, s, api, review, model, apply, normalize):
     if role == "grammar" and str(merged.get("grammar", "")).rstrip().endswith("?"):
         errors["grammar"] = "state the rule, not a question"
         valid.pop("grammar", None)
+    if role == "grammar" and api.course_plan.get("closed"):
+        known = {w for w, _ in s["body"]["words"]} | set(api.history)
+        for i, row in enumerate(merged["examples"]):
+            if f"examples[{i}]" not in errors:
+                why = starter.defect(
+                    valid["examples"][i][0] if "examples" in valid else row[0].strip("。？！?!. "),
+                    api.course_plan,
+                    known,
+                )
+                if why:
+                    errors[f"examples[{i}]"] = why
     if role == "grammar" and not getattr(api, "correction", None):
         for i, row in enumerate(merged["examples"]):
             if f"examples[{i}]" not in errors and not story.full_sentence(row[0]):

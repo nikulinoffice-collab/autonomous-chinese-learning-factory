@@ -49,7 +49,7 @@ class Job:
 
 
 @pytest.fixture
-def data(monkeypatch, markers):
+def data(monkeypatch, markers, ordinary):
     def norm(z, l, h):
         if not isinstance(z, str) or not l <= len(z) <= h:
             raise ValueError("length")
@@ -60,7 +60,7 @@ def data(monkeypatch, markers):
     monkeypatch.setattr("acl_factory.art.register", lambda *_: None)
     monkeypatch.setattr("acl_factory.art.wrap", lambda *_: None)
     # Letters are not a conversation. tests/test_story.py covers these rules.
-    monkeypatch.setattr("acl_factory.story.scene", lambda rows: {})
+    monkeypatch.setattr("acl_factory.story.scene", lambda *_: {})
     monkeypatch.setattr("acl_factory.story.full_sentence", lambda z: True)
     monkeypatch.setattr("acl_factory.story.polish", lambda z, english: english)
     monkeypatch.setattr(routing, "fetch_free", list)

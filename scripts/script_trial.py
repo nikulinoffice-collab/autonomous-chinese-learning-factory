@@ -18,7 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from acl_factory import agents, art, course_engine, free_routes, gateway, model_routing, staged
+from acl_factory import agents, art, course_engine, free_routes, gateway, memory, model_routing, staged, starter
 
 HOST = "https://openrouter.ai"
 
@@ -60,6 +60,18 @@ def fetch(path, token=None, body=None):
         return e.code, note, e.headers
 
 
+def past(n):
+    """Pretend the earlier beginner lessons were released, so lesson n can be tried alone."""
+    history = []
+    for i in range(n - 1):
+        plan = course_engine.prepare(history, memory.index(history))[0]
+        words = [[z, agents.reading(z), e] for z, e in starter.words(i)]
+        record = {"introduced": words, "review": [], "active": [w[0] for w in words], "topic": plan["starter"]["situation"],
+                  "course": plan | {"grammar": plan["starter"]["fact"], "reviewed": True}}
+        history.append({"record": record})
+    return history
+
+
 def usable(models, busy):
     left = model_routing.Catalogue(m for m in models if m not in busy)
     left.params = getattr(models, "params", {})
@@ -67,8 +79,11 @@ def usable(models, busy):
     return left
 
 
-def trial(calls, send, free_ids, log=None):
+def trial(calls, send, free_ids, log=None, lesson=1):
     job, used, busy = Job(), 0, set()
+    job.n = lesson
+    history = past(lesson)
+    known = memory.index(history)
 
     def transport(host, path, token, body):
         nonlocal used
@@ -94,12 +109,13 @@ def trial(calls, send, free_ids, log=None):
     while used < calls:
         before = used
         api = gateway.Budget(transport)
-        api.job, api.version, api.history, api.verified, api.correction = job, "trial", {}, [], None
-        api.course_plan = course_engine.prepare([], {})[0] | {"policy": 152}
+        api.job, api.version, api.history, api.verified, api.correction = job, "trial", known, history, None
+        plan, review = course_engine.prepare(history, known)
+        api.course_plan = plan | {"policy": 152}
         api.resources = {"openrouter": {"ready": True, "used": used, "cap": calls}}
         api.free_ids = usable(free_ids, busy)
         try:
-            agents.generate(job.n, api, ())
+            agents.generate(job.n, api, review)
             return job, used, True
         except (ValueError, gateway.Denied) as exc:
             print("  pause:", type(exc).__name__, exc, flush=True)
@@ -134,6 +150,7 @@ def show(job, used, passed):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--calls", type=int, default=12, choices=range(5, 21), metavar="5-20")
+    parser.add_argument("--lesson", type=int, default=1, choices=range(1, 6), metavar="1-5")
     parser.add_argument("--log", help="append requests and raw answers to this file")
     args = parser.parse_args()
     if not os.getenv("OPENROUTER_API_KEY"):
@@ -142,7 +159,7 @@ def main():
     free = model_routing.catalogue(models.get("data", []))
     if status != 200 or not free:
         raise SystemExit(f"model list {status}")
-    show(*trial(args.calls, lambda path, token, body: fetch(path, token, body), free, args.log))
+    show(*trial(args.calls, lambda path, token, body: fetch(path, token, body), free, args.log, args.lesson))
 
 
 if __name__ == "__main__":

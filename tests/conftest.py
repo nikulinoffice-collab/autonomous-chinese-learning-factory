@@ -7,6 +7,12 @@ from acl_factory.curriculum import Phrase
 
 
 @pytest.fixture
+def ordinary(monkeypatch):
+    """A course without the beginner plan. tests/test_starter.py covers that plan."""
+    monkeypatch.setattr("acl_factory.starter.extend", lambda p, history: p)
+
+
+@pytest.fixture
 def markers():
     items = tuple(Phrase(chr(65 + i), "x", "X") for i in range(23))
     return Unit(

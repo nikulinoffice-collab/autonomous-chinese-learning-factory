@@ -19,7 +19,7 @@ LESSON = [
 ]
 
 
-def test_natural_lesson_fits_the_real_pipeline(monkeypatch, capsys):
+def test_natural_lesson_fits_the_real_pipeline(monkeypatch, capsys, ordinary):
     spec = importlib.util.spec_from_file_location("script_trial", Path(__file__).parents[1] / "scripts/script_trial.py")
     tool = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tool)

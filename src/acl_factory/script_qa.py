@@ -22,6 +22,7 @@ def preflight():
 def audit(n, blocks, u, *, paired=True):
     if len(blocks) != 12 or not all(blocks):
         raise ValueError("sections")
+    closed = bool(u.plan and u.plan.get("closed"))
     lines = [x for b in blocks for x in b]
     counts = Counter(x.text for x in lines if x.phrase and x.echo != 1)
     if paired:
@@ -50,10 +51,28 @@ def audit(n, blocks, u, *, paired=True):
         for idx, targets in ((4, u.scenes[0]), (5, u.examples), (7, u.scenes[1])):
             if [x.phrase for x in blocks[idx] if x.echo == 2] != list(targets):
                 raise ValueError("repetition coverage")
-        if (not u.plan or u.plan["kind"] == "learn") and [
-            x.phrase for x in blocks[3] if x.echo == 2
-        ] != list(u.words):
+        taught = [x.phrase for x in blocks[3] if x.echo == 2]
+        if (not u.plan or u.plan["kind"] == "learn") and (
+            sorted(taught, key=lambda p: p.hanzi)
+            != sorted(u.words, key=lambda p: p.hanzi)
+            if closed
+            else taught != list(u.words)
+        ):
             raise ValueError("repetition vocabulary")
+        if closed and u.plan["kind"] == "learn":
+            # Every new word is explained alone, then heard in the next full sentence.
+            waiting = []
+            for x in blocks[3]:
+                if x.echo == 2:
+                    waiting.append(x.text)
+                elif x.style == "context":
+                    if x.phrase not in u.sentences or not all(
+                        w in x.text for w in waiting
+                    ):
+                        raise ValueError("word without its sentence")
+                    waiting = []
+            if waiting:
+                raise ValueError("word without its sentence")
     for x in lines:
         if x.phrase and (
             x.phrase not in u.approved
@@ -71,10 +90,11 @@ def audit(n, blocks, u, *, paired=True):
     if not {p.hanzi for p in u.approved} <= counts.keys():
         raise ValueError("missing phrase")
     standalone = max(counts.values())
-    if standalone > 4:
+    # Beginner lessons add one hearing of a sentence right after its new words.
+    if standalone > (5 if closed else 4):
         raise ValueError(f"isolated repetition {n} {standalone}")
     words = {p.hanzi for p in u.words}
-    if words != {x.text for x in blocks[3] if x.phrase}:
+    if words != {x.text for x in blocks[3] if x.phrase and x.style != "context"}:
         raise ValueError("early teaching")
     if any(not x.hidden for x in blocks[6] if x.gap >= 4):
         raise ValueError("answer leak")

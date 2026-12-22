@@ -123,6 +123,7 @@ def approved(job):
                 "section_repair.py",
                 "script_review.py",
                 "story.py",
+                "starter.py",
                 "free_routes.py",
                 "model_routing.py",
                 "gateway.py",

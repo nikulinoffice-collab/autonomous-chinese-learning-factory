@@ -1,7 +1,7 @@
 """Independent, bounded audits. Only complete coverage may unlock CP08."""
 
 from .repair import compact, decode
-from .story import REVIEW
+from .story import REVIEW, TALK
 
 CATEGORIES = [
     "safety",
@@ -21,6 +21,36 @@ CATEGORIES = [
 SIMPLE_BYTES = 2544
 
 
+def talk_digest(state, digest):
+    return digest([state["body"]["dialogs"], state["owners"].get("dialogs")])
+
+
+def talk(state, plan, digest):
+    """The dialogue question is asked alone and only once for the same dialogues."""
+    state.pop("review_step", None)
+    if not plan.get("closed") or state.get("talk") == talk_digest(state, digest):
+        return None
+    state["review_step"] = "talk"
+    rows = state["body"]["dialogs"]
+    return TALK + compact([rows[:4], rows[4:]])
+
+
+def scenes(obj):
+    """Turn the short answer into the common verdict."""
+    found = obj["scenes"]
+    if not isinstance(found, list) or len(found) != 2:
+        raise ValueError("scenes")
+    issues = []
+    for i, x in enumerate(found):
+        bad = x.get("bad") if isinstance(x, dict) else None
+        if not isinstance(bad, list) or any(
+            type(k) != int or not 1 <= k <= 4 for k in bad
+        ):
+            raise ValueError("scenes")
+        issues += [["dialogs", 4 * i + k - 1, "P1", "natural"] for k in sorted(set(bad))]
+    return {"verdict": "FAIL" if issues else "PASS", "issues": issues}
+
+
 def prompt(state, head, u, review, digest):
     body = state["body"]
     readings = [x.pinyin for x in u.words + u.sentences]
@@ -36,7 +66,7 @@ def prompt(state, head, u, review, digest):
         return (
             head
             + rules
-        + REVIEW
+            + REVIEW
             + scope
             + " Data "
             + compact(fields)
@@ -80,6 +110,8 @@ def prompt(state, head, u, review, digest):
 
 def expand(raw):
     obj = decode(raw)
+    if "scenes" in obj:
+        obj = scenes(obj)
     if type(obj.get("issues")) != list or len(obj["issues"]) > 8:
         raise ValueError("issues")
     for pos, row in enumerate(obj["issues"]):

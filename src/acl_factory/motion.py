@@ -134,7 +134,8 @@ def shots(root, n, events, key, cloud, lean):
             continue
         show = max(start, intro)
         practice = end - t >= 40
-        ink = i == 3 and line.phrase is not None
+        # Stroke order is drawn for single words, not for a whole sentence.
+        ink = i == 3 and line.phrase is not None and line.style != "context"
         data = (root / key(line)).read_bytes()
         rms, edges = alignment(data, line)
         keys = {show, stop}

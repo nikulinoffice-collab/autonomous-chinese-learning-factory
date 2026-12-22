@@ -247,7 +247,7 @@ def instruction(role, s, api, review, u=None):
                 api.edit_limit = 150 * len(gaps)
     if s.get("split") and role == "dialogs":
         return (
-            dialogue_generation.prompt(s, p)
+            dialogue_generation.prompt(s, p, api.history)
             if s.get("prompt_version")
             else script_state.prompt(s, p)
         )
@@ -260,7 +260,9 @@ def instruction(role, s, api, review, u=None):
         if getattr(api, "smart", False):
             from . import script_review
 
-            return script_review.prompt(s, head, u, review, digest)
+            return script_review.talk(s, p, digest) or script_review.prompt(
+                s, head, u, review, digest
+            )
         audit = head + (
             "Independent audit. Check safety, stage, skill, vocabulary, natural short replies, grammar, translation, pronunciation and task. Check the full lesson against the given goal. Return {\u0022verdict\u0022:\u0022PASS\u0022,\u0022issues\u0022:[]} only if correct. Otherwise verdict FAIL, issues array with section (words/dialogs/examples/grammar/homework/scene), index (zero-based or null), severity (P0 safety or wrong meaning, P1 pedagogy, P2 format, P3 style only), reason, required_action. Concise. Style alone permits PASS. Data: "
             + compact(body)
@@ -810,8 +812,13 @@ def produce(n, api, review, pool):
                 ok = fmt = True
                 code = "rejected" if groups else "pass"
                 if smart:
+                    step = s.pop("review_step", None)
                     if groups:
                         s.pop("review165", None)
+                    elif step:
+                        s[step] = script_review.talk_digest(s, digest)
+                        partial_review = True
+                        code = "part_pass"
                     else:
                         audit = s["review165"]
                         audit["passed"].append(model)

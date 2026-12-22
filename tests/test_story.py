@@ -8,6 +8,8 @@ import pytest
 from acl_factory import course_engine, dialogue_generation, script_state, section_repair
 from acl_factory import story
 
+pytestmark = pytest.mark.usefixtures("ordinary")
+
 LESSON1 = [["你要咖啡吗", "Do you want coffee"], ["加牛奶", "Add milk"],
            ["多糖", "More sugar"], ["好喝吗", "Is it good"]]
 LESSON1B = [["拿杯子", "Take cup"], ["倒咖啡", "Pour coffee"], ["加糖", "Add sugar"], ["好喝", "Tastes good"]]

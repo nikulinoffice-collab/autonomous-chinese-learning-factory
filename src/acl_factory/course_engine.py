@@ -3,6 +3,7 @@
 from collections import Counter
 from hashlib import sha256
 import re
+from . import starter
 from .tones import tone
 
 # Internal units of coverage, not official exam cutoffs or learner scores.
@@ -212,6 +213,7 @@ def select_material(p, history, mem):
         )
     p["meanings"] = {x.hanzi: x.gloss for x in focus}
     p["focus"] = [x.hanzi for x in focus]
+    starter.extend(p, history)
     return p, select_due(n, mem, 7, set(p["focus"]))
 
 
@@ -333,6 +335,11 @@ def brief(p, history, candidate=None):
         task += f" Reinforce tone {p['tone_focus']} where natural."
     if prev:
         task += " Build on " + prev[-1]["topic"] + "."
+    if "starter" in p:
+        return (
+            f"First steps in Mandarin for a complete beginner. Situation: {p['starter']['situation']}. "
+            f"Grammar fact: {p['starter']['fact']}. Avoid repeating titles: {context}. "
+        )
     rule = p.get("anchor") or p["form"]
     return (
         f"Stage {p['level']}: {LEVELS[p['level'] - 1]}. {p['kind']} {skill}, "

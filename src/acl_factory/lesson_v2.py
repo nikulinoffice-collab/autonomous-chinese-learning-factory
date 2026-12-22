@@ -3,6 +3,7 @@
 from dataclasses import dataclass, replace
 
 from .agents import generate
+from .starter import groups
 from .pathway import lesson_at
 from .studio import course as course
 
@@ -92,6 +93,20 @@ def teaching_pairs(blocks):
             else:
                 result.append(line)
         blocks[i] = result
+
+
+def word_then_sentence(u, say):
+    """Explain each new word alone, then play the full sentence that uses it."""
+    out = [Line("New words first, then the whole sentence.")]
+    for fresh, sentence in groups(u.words, u.sentences):
+        for p in fresh:
+            gloss = p.gloss[0].upper() + p.gloss[1:].rstrip(".!?") + "."
+            out += [Line(gloss, "answer", speaker="luna"), say(p, 4, slow=True)]
+        out += [
+            Line(sentence.gloss, "story", speaker="luna"),
+            replace(say(sentence), style="context"),
+        ]
+    return out
 
 
 def lesson_script(n, u, *, paired=True):
@@ -310,6 +325,8 @@ def lesson_script(n, u, *, paired=True):
                 if not (line.phrase and line.style == "model")
             ]
         blocks[7][5] = replace(blocks[7][5], optional=True)
+        if u.plan and u.plan.get("closed") and not revisiting:
+            blocks[3] = word_then_sentence(u, say)
         teaching_pairs(blocks)
     audit(n, blocks, u, paired=paired)
     return blocks
