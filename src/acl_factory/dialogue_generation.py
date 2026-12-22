@@ -61,8 +61,6 @@ def prompt(s, p, learned=()):
     context = {"scene": s["body"]["scene"], "goal": p["goal"], "vocab": words}
     if p.get("closed"):
         context["known"] = [w for w in list(learned)[-60:] if w not in dict(words)]
-        if "starter" in p:
-            context["scene"] += ", " + p["starter"]["situation"]
     if prior:
         context["forbidden_lines"] = [z for z, _ in prior]
         if needed:

@@ -18,7 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from acl_factory import agents, art, course_engine, free_routes, gateway, memory, model_routing, staged, starter
+from acl_factory import agents, art, course_engine, free_routes, gateway, memory, model_routing, staged
 
 HOST = "https://openrouter.ai"
 
@@ -60,16 +60,13 @@ def fetch(path, token=None, body=None):
         return e.code, note, e.headers
 
 
-def past(n):
-    """Pretend the earlier beginner lessons were released, so lesson n can be tried alone."""
-    history = []
-    for i in range(n - 1):
-        plan = course_engine.prepare(history, memory.index(history))[0]
-        words = [[z, agents.reading(z), e] for z, e in starter.words(i)]
-        record = {"introduced": words, "review": [], "active": [w[0] for w in words], "topic": plan["starter"]["situation"],
-                  "course": plan | {"grammar": plan["starter"]["fact"], "reviewed": True}}
-        history.append({"record": record})
-    return history
+def record(body, history):
+    """What a released lesson would add to the course, so the next trial can build on it."""
+    plan, review = course_engine.prepare(history, memory.index(history))
+    unit = agents.parse(json.dumps(body), review, plan | {"policy": 152})
+    return {"record": {"introduced": [[w.hanzi, w.pinyin, w.gloss] for w in unit.words],
+                       "review": [r.hanzi for r in review], "active": [w.hanzi for w in unit.words],
+                       "topic": unit.scene, "course": course_engine.evidence(unit, plan)}}
 
 
 def usable(models, busy):
@@ -79,10 +76,10 @@ def usable(models, busy):
     return left
 
 
-def trial(calls, send, free_ids, log=None, lesson=1):
+def trial(calls, send, free_ids, log=None, history=()):
     job, used, busy = Job(), 0, set()
-    job.n = lesson
-    history = past(lesson)
+    history = list(history)
+    job.n = len(history) + 1
     known = memory.index(history)
 
     def transport(host, path, token, body):
@@ -150,7 +147,7 @@ def show(job, used, passed):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--calls", type=int, default=12, choices=range(5, 21), metavar="5-20")
-    parser.add_argument("--lesson", type=int, default=1, choices=range(1, 6), metavar="1-5")
+    parser.add_argument("--course", help="JSON file with passed trial lessons, the next one is added to it")
     parser.add_argument("--log", help="append requests and raw answers to this file")
     args = parser.parse_args()
     if not os.getenv("OPENROUTER_API_KEY"):
@@ -159,7 +156,13 @@ def main():
     free = model_routing.catalogue(models.get("data", []))
     if status != 200 or not free:
         raise SystemExit(f"model list {status}")
-    show(*trial(args.calls, lambda path, token, body: fetch(path, token, body), free, args.log, args.lesson))
+    course = Path(args.course) if args.course else None
+    history = json.loads(course.read_text()) if course and course.exists() else []
+    job, used, passed = trial(args.calls, fetch, free, args.log, history)
+    show(job, used, passed)
+    if passed and course:
+        history.append(record(job.state["work152"][0]["data"]["body"], history))
+        course.write_text(json.dumps(history, ensure_ascii=False))
 
 
 if __name__ == "__main__":

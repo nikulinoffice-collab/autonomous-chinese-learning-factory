@@ -92,14 +92,6 @@ def reopen(s, role, actions):
 
 
 def request(s, role, api):
-    if role == "words" and "starter" in api.course_plan:
-        # The beginner word list is the curriculum. Only the title is written here.
-        s.setdefault("slots", {}).setdefault(role, {})["words"] = deepcopy(
-            api.course_plan["starter"]["words"]
-        )
-        # A complaint about a fixed word can only be answered by a new title.
-        if all(k in s["slots"][role] for k in FIELDS[role]):
-            s["slots"][role].pop("scene")
     fixed = s.get("slots", {}).get(role, {})
     field, count = layout(role, api.course_plan, len(fixed.get("words", [])))
     rows = fixed.get(field, [None] * count)
@@ -110,6 +102,9 @@ def request(s, role, api):
     shape = {
         k: ([["ZH", "EN"] for _ in gaps] if k == field else "English") for k in need
     }
+    if "starter" in api.course_plan and {"scene", "words"} <= set(shape):
+        # Comparing three ideas first gives a better topic than taking the first one.
+        shape = {"ideas": "English", **shape}
     api.shape = shape
     api.edit_count = (
         len(need) - int(field in need) + (len(gaps) if field in need else 0)
@@ -132,8 +127,19 @@ def prompt(s, role, api, base):
         "homework": "practice task in this same situation, 3-9 English words, spell numbers out",
         "examples": f"{len(shape.get('examples', []))} sentences using that pattern, contrasting full sentences a person would say, 2-{p['limit']} simplified Hanzi without punctuation, natural US sentence 1-8 words with articles. Never copy a forbidden line",
         "words": f"{len(shape.get('words', []))} everyday spoken words for this situation, nothing technical, new unique pairs, 1-4 simplified Hanzi, US gloss 1-5 words",
+        "ideas": "three different things this learner would want to be able to say next, comma separated",
         "scene": "one concrete moment between two people, unique English title 2-5 words <=36 chars",
     }
+    if "starter" in p and role == "words":
+        requirements["scene"] = (
+            "the best idea as a lesson title people would search for, naming what the learner will be able to say, "
+            f"2-5 words <=36 chars, {starter.TITLE_RULE}. "
+            "The two people must be able to have this talk with vocab and known words only"
+        )
+        requirements["words"] = (
+            f"{len(shape.get('words', []))} words copied from open that this talk needs, "
+            "enough to ask a question and answer it, with US gloss. At least one from grammar"
+        )
     context = {"fixed": fixed}
     if role == "grammar":
         b = s["body"]
@@ -143,7 +149,9 @@ def prompt(s, role, api, base):
                 f"Examples use only vocab and known words, at most {p['turn_max']} Hanzi"
             )
         if "starter" in p:
-            context["fact_to_teach"] = p["starter"]["fact"]
+            context["fact_to_teach"] = starter.fact(p, b["words"]) or story.FACTS[
+                p["form"]
+            ]
         elif not p.get("anchor") and p.get("form") in story.FACTS:
             context["fact_to_teach"] = story.FACTS[p["form"]]
         lines = [r[0] for r in b["dialogs"]]
@@ -155,6 +163,14 @@ def prompt(s, role, api, base):
         )
     elif p["focus"]:
         context["required"] = p["meanings"]
+    elif "starter" in p:
+        plan = p["starter"]
+        context.update(
+            open=plan["open"],
+            grammar=plan["grammar"],
+            known=list(api.history)[-40:],
+            earlier_topics=plan["done"],
+        )
     else:
         context["avoid"] = list(api.history)[-40:]
     # Never relay reviewer free text as commands.
@@ -238,6 +254,13 @@ def accept(raw, role, s, api, review, model, apply, normalize):
             rows[i] = row
     merged = {k: old.get(k, data.get(k)) for k in FIELDS[role]}
     merged[field] = rows
+    beginner = role == "words" and "starter" in api.course_plan
+    if beginner:
+        # Checked translations replace whatever the model wrote.
+        for i, row in enumerate(rows):
+            if isinstance(row, list) and row and isinstance(row[0], str):
+                z = row[0].strip()
+                rows[i] = [z, starter.GLOSS.get(z, row[-1])]
     up = (
         {k: s["body"][k] for k in ("scene", "words", "dialogs")}
         if role == "grammar"
@@ -248,6 +271,16 @@ def accept(raw, role, s, api, review, model, apply, normalize):
     for k in ("grammar", "homework", "scene"):
         if k in errors and isinstance(merged.get(k), str):
             errors[k] += f", got {len(merged[k].split())} words, check ASCII"
+    if beginner:
+        found = starter.topic_defects(
+            api.course_plan,
+            merged.get("scene"),
+            [r if isinstance(r, list) and r else None for r in rows],
+        )
+        for k, why in found.items():
+            errors.setdefault(k, why)
+        if "scene" in found:
+            valid.pop("scene", None)
     if role == "grammar" and str(merged.get("grammar", "")).rstrip().endswith("?"):
         errors["grammar"] = "state the rule, not a question"
         valid.pop("grammar", None)

@@ -1,45 +1,75 @@
-"""The first ten teaching lessons for a complete beginner, and the known-words rule.
+"""How a complete beginner's course grows, and the known-words rule.
 
-Only the word list, one grammar fact and a turn length are fixed. The factory still
-writes every dialogue, example, title and task. Later lessons keep the known-words rule.
+No topic is written here. The factory invents every topic, title, dialogue and task.
+The code only holds the level: which simple words are open now, their checked
+translations, how long a turn may be, and which grammar facts are true.
 """
 
-LESSONS = (
-    ("saying hello and asking how someone is", 6,
-     "吗 at the end turns a statement into a yes or no question. 你好吗",
-     "你好 hello|你 you|我 I|他 he|很 very|好 good|吗 question ending|谢谢 thank you"),
-    ("saying who you are, student or teacher", 6,
-     "是 links two nouns, 不 before it means not. 我不是老师",
-     "是 am, is or are|不 not|学生 student|老师 teacher|呢 and what about|也 also|再见 goodbye"),
-    ("asking what someone drinks", 6,
-     "什么 stays where the answer goes. 你喝什么",
-     "喝 drink|什么 what|茶 tea|水 water|咖啡 coffee|她 she"),
-    ("offering a guest something to drink", 7,
-     "要 before a noun means want, 不要 politely refuses. 我要茶",
-     "要 want|请 please|牛奶 milk|糖 sugar|加 add|和 and"),
-    ("asking who is in a family photo", 7,
-     "有 means have, its negative is always 没有. 我没有茶",
-     "这 this|谁 who|妈妈 mom|爸爸 dad|有 have|没 not|朋友 friend"),
-    ("saying how many friends someone has", 8,
-     "a number needs 个 before a person, two people is 两个. 我有两个朋友",
-     "一 one|两 two of something|三 three|四 four|五 five|几 how many|个 counting word"),
-    ("asking the price of a drink", 8,
-     "多少钱 comes right after the thing you ask about. 茶多少钱",
-     "六 six|七 seven|八 eight|九 nine|十 ten|多少 how much|钱 money|块 yuan"),
-    ("buying a drink in a small shop", 8,
-     "a number and 杯 come before the drink. 我要一杯茶",
-     "买 buy|想 would like to|杯 cup of|大 big|小 small|给 give"),
-    ("talking about food you like", 8,
-     "喜欢 goes before another verb. 我喜欢吃面",
-     "吃 eat|喜欢 like|面 noodles|米饭 rice|苹果 apple|好吃 tasty"),
-    ("saying where you are going today", 8,
-     "the time word goes before the verb. 我今天去商店",
-     "今天 today|明天 tomorrow|去 go|在 be at|哪里 where|家 home|商店 shop"),
+import re
+
+# Everyday beginner words, easiest first. A lesson may choose from the first open ones,
+# so numbers and shopping cannot appear before a greeting.
+POOL = [
+    entry.split(" ", 1)
+    for entry in (
+        "你好 hello|你 you|我 I|很 very|好 good|吗 question ending|谢谢 thank you|再见 goodbye|"
+        "叫 be called|什么 what|名字 name|是 am, is or are|不 not|他 he|她 she|呢 and what about|"
+        "也 also|高兴 happy|认识 meet or know|老师 teacher|学生 student|忙 busy|累 tired|"
+        "中国人 Chinese person|美国人 American person|哪里 where|人 person|都 all or both|"
+        "喝 drink|吃 eat|茶 tea|水 water|咖啡 coffee|要 want|请 please|喜欢 like|米饭 rice|面 noodles|"
+        "这 this|那 that|谁 who|有 have|没 not|朋友 friend|妈妈 mom|爸爸 dad|家 home|的 belonging to|"
+        "一 one|两 two of something|三 three|四 four|五 five|几 how many|个 counting word|"
+        "六 six|七 seven|八 eight|九 nine|十 ten|今天 today|明天 tomorrow|现在 now|点 o'clock|"
+        "去 go|来 come|在 be at|学校 school|商店 shop|工作 work|学习 study|中文 Chinese language|"
+        "说 speak|会 can or know how to|一点 a little|对不起 sorry|没关系 no problem|"
+        "多少 how much|钱 money|块 yuan|买 buy|想 would like to|杯 cup of|大 big|小 small|太 too|"
+        "了 change or completion|贵 expensive|苹果 apple|牛奶 milk|好吃 tasty|和 and|热 hot|冷 cold|"
+        "看 look or watch|书 book|电影 movie|电话 phone|时候 time or moment|怎么 how|车 car|坐 sit or ride|"
+        "昨天 yesterday|早上 morning|晚上 evening|睡觉 sleep|起床 get up|天气 weather|下雨 rain|"
+        "漂亮 pretty|新 new|能 be able to|给 give|帮 help|医生 doctor|医院 hospital|饭店 restaurant|"
+        "狗 dog|猫 cat|孩子 child|儿子 son|女儿 daughter|岁 years old|年 year|月 month|"
+        "听 listen|音乐 music|写 write|字 character|读 read|爱 love|住 live|北京 Beijing|"
+        "前面 in front|后面 behind|里 inside|桌子 table|衣服 clothes|水果 fruit|菜 dish|多 many|少 few"
+    ).split("|")
+]
+GLOSS = dict(POOL)
+OPEN = 26  # how many of the next unused words a lesson may choose from
+
+# A true statement per grammar word. The writer explains it and never invents a rule.
+FACTS = (
+    ("吗", "吗 at the end turns a statement into a yes or no question"),
+    ("很", "很 stands between a person and an adjective, where English uses am or is"),
+    ("什么", "什么 stays in the place where the answer goes"),
+    ("叫", "叫 goes between the person and the name"),
+    ("不", "不 goes right before the verb or adjective to make it negative"),
+    ("是", "是 links two nouns, it is not used before an adjective"),
+    ("呢", "呢 after a person asks the same question back"),
+    ("也", "也 goes after the person and before the verb"),
+    ("哪里", "哪里 stays in the place where the location goes"),
+    ("都", "都 goes after the people it counts and before the verb"),
+    ("要", "要 before a thing means want"),
+    ("喜欢", "喜欢 can go before a thing or before another verb"),
+    ("谁", "谁 stays in the place where the person goes"),
+    ("没", "没 is the only negative used before 有"),
+    ("的", "的 goes between the owner and the thing owned"),
+    ("个", "个 goes between a number and a person or thing"),
+    ("今天", "今天 and other time words go before the verb, never at the end"),
+    ("在", "在 goes before a place to say where someone is"),
+    ("会", "会 goes before a verb for a skill someone has learned"),
+    ("多少", "多少 asks for a number and stays where the number goes"),
+    ("想", "想 before a verb means would like to"),
+    ("太", "太 before an adjective and 了 after it mean too much"),
+    ("怎么", "怎么 goes before the verb to ask how something is done"),
+    ("能", "能 goes before a verb to say something is possible"),
+    ("给", "给 is followed by the person and then the thing"),
 )
+# A title promises a skill, the way people search for a lesson.
+TITLE = re.compile(r"(?:How to [A-Za-z]|[A-Z][a-z]+ing [A-Za-z])")
+TITLE_RULE = "start with How to, or with a word ending in ing"
 
 
-def words(i):
-    return [entry.split(" ", 1) for entry in LESSONS[i][3].split("|")]
+def words_open(known):
+    return [z for z, _ in POOL if z not in known][:OPEN]
 
 
 def lineage(history):
@@ -48,18 +78,44 @@ def lineage(history):
 
 
 def extend(p, history):
-    """Add the beginner plan to a course that started with it."""
+    """Add the beginner limits to a course that started with them."""
     if not lineage(history):
         return p
-    done = sum(x["record"]["course"]["kind"] == "learn" for x in history)
+    known = {z for x in history for z, *_ in x["record"]["introduced"]}
+    size = len(known)
     p["closed"] = True
-    p["turn_max"] = LESSONS[min(done, len(LESSONS) - 1)][1]
-    if done >= len(LESSONS):
-        p["turn_max"] = p["limit"]
-    elif p["kind"] == "learn":
-        situation, _, fact, _ = LESSONS[done]
-        p["starter"] = {"situation": situation, "fact": fact, "words": words(done)}
+    p["turn_max"] = 6 if size < 20 else 7 if size < 40 else p["limit"]
+    free = words_open(known)
+    if p["kind"] == "learn" and len(free) >= 12:
+        p["starter"] = {
+            "number": 1 + sum(x["record"]["course"]["kind"] == "learn" for x in history),
+            "open": free,
+            "grammar": [z for z, _ in FACTS if z in free],
+            "done": [x["record"].get("topic", "") for x in history][-12:],
+        }
+        # A few short function words are needed before anything can be said.
+        p["preferred"] = 7
     return p
+
+
+def fact(p, words):
+    """The first true statement about a grammar word this lesson introduces."""
+    chosen = {z for z, _ in words}
+    return next((text for z, text in FACTS if z in chosen), None)
+
+
+def topic_defects(p, scene, rows):
+    """Check the invented topic and its words against the level, not against taste."""
+    plan, errors = p["starter"], {}
+    if isinstance(scene, str) and not TITLE.match(scene):
+        errors["scene"] = TITLE_RULE
+    chosen = [r[0] for r in rows if r]
+    for i, row in enumerate(rows):
+        if row and row[0] not in plan["open"]:
+            errors[f"words[{i}]"] = row[0] + " is not in open"
+    if plan["grammar"] and not set(plan["grammar"]) & set(chosen):
+        errors["words"] = "include one of " + ",".join(plan["grammar"][:8])
+    return errors
 
 
 def unknown(sentence, known):
