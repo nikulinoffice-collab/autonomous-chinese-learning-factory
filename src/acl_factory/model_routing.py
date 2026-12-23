@@ -263,6 +263,7 @@ OUTPUT_STEPS = {
 
 INPUT = 4000 - 256  # bytes of a request and tokens of its answer together
 ROOM = 7500  # the same with the allowance, for a talk by GPT-OSS on Groq, once the database allows it
+SHAPE = 400  # bytes of the form that Groq gets beside the request
 THINKING = 4400  # tokens for such a talk. With 2100 nine answers of fourteen were cut off, with 4400 none of twenty.
 
 
@@ -313,7 +314,7 @@ def invoke(api, route, key, text, role):
     limit = output_limit(role, getattr(api, "profile", {}), text)
     api.roomy = roomy(api, key)
     if api.roomy:
-        limit = min(THINKING, ROOM - 256 - len(text.encode()))
+        limit = min(THINKING, ROOM - 256 - SHAPE - len(text.encode()))
     elif (role == "words" or getattr(api, "talking", False)) and api.groq_model and "gpt-oss" in key:
         # The thinking comes on top of the talk.
         limit = min(limit + THINKING_FLOOR, INPUT - len(text.encode()))

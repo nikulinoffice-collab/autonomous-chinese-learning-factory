@@ -32,6 +32,7 @@ HOST = "https://openrouter.ai"
 GROQ_HOST = "https://api.groq.com"
 GROQ_MODELS = (*free_routes.REVIEWERS, free_routes.GROQ)
 FREE = {"x-ratelimit-limit-requests": 20000, "x-ratelimit-limit-tokens": 100000}  # a free account allows far less
+LONG = 5500  # tokens of the longest request, a talk with time to think
 MINUTE = 61  # seconds. Groq counts tokens by the minute, for each model on its own.
 BUSY = 4  # models in a row that did not answer. Later they may be free again.
 IDLE = 4  # answers in a row that brought nothing new. One repair cycle takes three.
@@ -49,7 +50,7 @@ class Job:
     file = None
 
     def __init__(self):
-        self.state = {"work152": [], "performance": [], "step16": True, "gate": {"policy": 161}}
+        self.state = {"work152": [], "performance": [], "step16": True, "gate": {"policy": 161, "room": model_routing.ROOM}}  # as after migration room_to_think
 
     def mark(self, stage):
         print("  stage", stage, flush=True)
@@ -196,7 +197,7 @@ def trial(calls, send, free_ids, log=None, history=(), state=None, thrifty=False
             pause = float(named) + 1 if re.fullmatch(r"\d{1,6}(?:\.\d+)?", str(named)) else 0
         if host == "api.groq.com":
             heads = {k.lower(): int(v) for k, v in answer[2].items() if str(v).isdigit()} if len(answer) > 2 else {}
-            if heads.get("x-ratelimit-remaining-tokens", 4000) < 4000:
+            if heads.get("x-ratelimit-remaining-tokens", LONG) < LONG:
                 rest[model] = time.time() + MINUTE
             if any(heads.get(k, 0) > most for k, most in FREE.items()):
                 print("  groq is left out, these limits belong to a paid account", flush=True)
