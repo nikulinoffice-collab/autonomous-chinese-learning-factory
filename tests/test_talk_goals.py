@@ -120,7 +120,7 @@ def test_a_second_talk_asks_something_new():
 def test_the_goals_of_the_first_lesson_are_given(tool):  # noqa: F811
     data, sent, passed = run(tool, [whole(NAMES, HOW), SAYS, FINE, ASK, OK], 1)
     assert passed and len(sent) == 5 and all(x in sent[0] for x in starter.FIRST_GOALS) and '"goals"' not in sent[0]
-    assert [z for z, _ in data["body"]["words"]] == ["你", "好", "叫", "什么", "我", "呢", "吗", "很"]
+    assert [z for z, _ in data["body"]["words"]] == ["你好", "你", "叫", "什么", "我", "呢", "好", "吗", "很"]
 
 
 def test_later_lessons_take_their_goals_from_the_title(tool, anytopic):  # noqa: F811
@@ -240,7 +240,7 @@ def test_the_request_never_wants_what_the_check_refuses(tool):  # noqa: F811
     assert "Ask nothing that forbidden_lines ask" in dialogue_generation.prompt(s, plan, {"茶": 1})
 
 
-def test_the_words_leave_room_for_both_goals(tool):  # noqa: F811
+def test_the_words_leave_room_for_both_goals(tool, eight):  # noqa: F811
     """Eight words of a good first talk without 吗, and nobody could ask 你好吗 any more."""
     first = [["你叫什么名字", "What's your name?"], ["我叫安娜", "My name is Anna."], ["认识你很高兴", "Nice to meet you."], ["我很高兴", "I'm glad."]]
     bad = [["安娜再见", "Goodbye, Anna."], ["李明再见", "Goodbye, Li Ming."], ["你叫什么", "What's your name?"], ["我叫李明", "I'm Li Ming."]]
@@ -248,7 +248,7 @@ def test_the_words_leave_room_for_both_goals(tool):  # noqa: F811
     assert data["drafts"] == 2 and "no room is left for 好 吗" in sent[1]
 
 
-def test_goal_words():
+def test_goal_words(eight):
     assert starter.goal_words(0, {"你", "我"}) == ["叫"] and not starter.goal_words(0, {"是"}) and not starter.goal_words(0, {"叫"})
     assert starter.goal_words(1, {"好"}) == ["吗"] and not starter.goal_words(1, {"好", "吗"}) and not starter.goal_words(1, {"怎么样"})
     lines = ["你叫什么名字", "我叫安娜", "认识你很高兴", "我很高兴", None, None, None, None]

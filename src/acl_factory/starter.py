@@ -10,6 +10,11 @@ its own new words. The known-words rule and the independent review still hold.
 
 import re
 
+# New words of one lesson. The writer is asked for LEAST to ASKED and tends to take a few more,
+# so up to MOST are accepted instead of writing both talks again.
+LEAST, ASKED, MOST = 6, 8, 10
+WORDS = range(LEAST, MOST + 1)
+
 # Everyday beginner words, easiest first. A lesson may choose from the first open ones,
 # so numbers and shopping cannot appear before a greeting.
 POOL = [
@@ -257,7 +262,7 @@ def starved(plan, chosen, known):
 def complete(plan, rows, known):
     """Add the one basic word that is missing. Without 你 nobody can ask 你叫什么名字."""
     chosen = [r[0] for r in rows if isinstance(r, list) and r]
-    if len(chosen) == len(rows) < 8 and starved(plan, chosen, known):
+    if len(chosen) == len(rows) < MOST and starved(plan, chosen, known):
         for z in ("你", "我", *plan["open"]):
             if z in plan["open"] and z not in chosen and not starved(plan, [*chosen, z], known):
                 return [*rows, [z, GLOSS[z]]]

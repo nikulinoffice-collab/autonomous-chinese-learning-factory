@@ -6,6 +6,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from .pathway import lesson_at, CATALOG
+from .starter import WORDS
 
 
 def preflight():
@@ -107,7 +108,7 @@ def audit(n, blocks, u, *, paired=True):
         len(text) for _, text in {(x.speaker, x.text) for x in lines if not x.phrase}
     )
     if not (
-        6 <= len(words) <= 8
+        len(words) in WORDS
         and len(u.examples) == 2
         and len(u.sentences) == 10
         and len(u.review) <= 7

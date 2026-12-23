@@ -9,6 +9,7 @@ from .directed import render_directed
 from .pathway import lesson_at
 from .lesson_v2 import ENDS, TITLES, write_copy
 from .roles import ORDER
+from .starter import WORDS
 
 
 def produce(out: Path, n: int, day: str):
@@ -40,7 +41,7 @@ def produce(out: Path, n: int, day: str):
         ]
     state["recovery"] = {"fallback": "defer", "max_attempts": 2}
     state["research"] = {p.hanzi: [p.pinyin, p.gloss] for p in u.words}
-    if not 6 <= len(state["research"]) <= 8 or not all(
+    if len(state["research"]) not in WORDS or not all(
         all(x) for x in state["research"].values()
     ):
         raise ValueError("source")

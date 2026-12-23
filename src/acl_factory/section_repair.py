@@ -136,7 +136,7 @@ def layout(role, p, n=0):
     if role == "grammar":
         return "examples", 2
     return "words", len(p["focus"]) or (
-        n if n in (6, 7, 8) else max(6, min(8, p.get("preferred") or 6))
+        n if n in starter.WORDS else max(starter.LEAST, min(starter.ASKED, p.get("preferred") or 6))
     )
 
 

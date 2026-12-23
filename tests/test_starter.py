@@ -732,7 +732,7 @@ def test_every_word_has_its_own_translation():
     assert not {g for g in glosses if glosses.count(g) > 1}
 
 
-def test_a_lesson_needs_a_word_to_ask_with(tool):
+def test_a_lesson_needs_a_word_to_ask_with(tool, eight):
     mute = {**ONE[0], "words": [[z, "x"] for z in ("你好", "你", "我", "他", "很", "好", "谢谢")]}
     data, sent, passed = run(tool, [mute, *ONE[1:], FINE, BLIND, OK], 1)
     assert passed and data["body"]["words"][-1] == ["吗", starter.GLOSS["吗"]]
@@ -823,7 +823,7 @@ def test_the_missing_basic_word_is_added_without_a_request(tool, first, added):
     assert starter.questions(words) >= 2
 
 
-def test_a_full_list_without_a_basic_word_is_asked_again(tool):
+def test_a_full_list_without_a_basic_word_is_asked_again(tool, eight):
     full = {**NAME, "words": [*NAME["words"], ["再见", "x"]]}
     data, sent, _ = run(tool, [full, {"words": [["你", "you"]]}, *[{}] * 6], 1, calls=8)
     assert "include 你" in sent[1] and "你" in [z for z, _ in data["body"]["words"]]

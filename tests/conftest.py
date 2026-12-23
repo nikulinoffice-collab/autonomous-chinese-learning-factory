@@ -51,3 +51,12 @@ def wordsfirst(monkeypatch):
 def onedraft(wordsfirst, monkeypatch):
     """One answer without talks is asked for first, then the words."""
     monkeypatch.setattr("acl_factory.draft.TRIES", 1)
+
+
+@pytest.fixture
+def eight(monkeypatch):
+    """Answers recorded when a lesson held at most eight new words. The same cases with ten: test_ten_words."""
+    from acl_factory import draft, starter
+
+    monkeypatch.setattr(draft, "MOST", 8)
+    monkeypatch.setattr(starter, "MOST", 8)

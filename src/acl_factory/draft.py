@@ -9,7 +9,7 @@ import re
 from . import agents, dialogue_generation, model_routing, readings, section_repair, starter, story
 from .repair import compact
 
-MOST, LEAST = 8, 6  # new words of one lesson
+LEAST, ASKED, MOST = starter.LEAST, starter.ASKED, starter.MOST
 OFFERED = 40  # words named for a talk that is written again
 UNSAID = 2  # words that no line has yet. The lesson check allows as many.
 TRIES = 3  # whole conversations that brought nothing. Then the words are chosen first, the old way.
@@ -44,7 +44,7 @@ def prompt(s, api, base):
         "ideas": "English",
         "title": "English",
         "goals": ["English", "English"],
-        "words": [["ZH", "EN"]] * (MOST - 1),
+        "words": [["ZH", "EN"]] * (ASKED - 1),
         "dialogs": [[f"ZH{i}", f"EN{i}"] for i in range(1, 9)],
     }
     first = starter.newcomer(p, api.history)
@@ -63,7 +63,7 @@ def prompt(s, api, base):
         if s.get("refused_facts"):
             context["use_one_of"] = starter.fresh_grammar(p["starter"], s["refused_facts"])[:8]
         level = (
-            f"The learner knows only known. First fill words: {LEAST} to {MOST} new words, the most common everyday ones, "
+            f"The learner knows only known. First fill words: {LEAST} to {ASKED} new words, the most common everyday ones, "
             "1-4 Hanzi, never a phrase, US gloss 1-5 words. "
             + ("They must be enough to ask and to answer, so take 你, 我 and a question word. " if missing((), api.history) else "")
             + "Then build both talks from words, known and names only, "
@@ -160,7 +160,7 @@ def listed_words(rows, api):
 
 
 def choose(needs, good=(True, True)):
-    """The rows to keep, so that together they bring at most eight new words. A whole good talk is worth most."""
+    """The rows to keep, so that together they bring at most MOST new words. A whole good talk is worth most."""
     usable = [i for i, need in enumerate(needs) if need is not None]
     best = (0, 0, 0), ()
     for mask in range(1, 1 << len(usable)):
@@ -215,10 +215,15 @@ def survey(lines, own, known, good=(True, True), first=False):
     for z in dict.fromkeys([*basic, *spare, *(own if len(kept) < len(lines) else ())]):
         if z not in chosen and len(chosen) < room:
             chosen.append(z)
+    if "你好" in chosen and lost():
+        # 你 and 好 explain 你好, so it gives its place to a word nobody can do without.
+        fewer = list(dict.fromkeys([*(z for z in chosen if z != "你好"), *basic]))
+        if {"你", "好"} <= {*fewer, *known} and len(fewer) <= MOST:
+            chosen = fewer
     why = None
     if cut and not whole:
-        # Eight words cut out of many carry no talk: 我 了 喝 吃饭 吗 那 水 吧 had no 你 and no 好.
-        why = f"you used {len(said)} new words: {' '.join(said[:24])}. Only {MOST} fit. Keep {MOST} of them that can ask and answer, with 你 and 我, and write both talks again from these alone"
+        # A few words cut out of many carry no talk: 我 了 喝 吃饭 吗 那 水 吧 had no 你 and no 好.
+        why = f"you used {len(said)} new words: {' '.join(said[:24])}. That is too many. Keep {ASKED} of them that can ask and answer, with 你 and 我, and write both talks again from these alone"
     elif gone := lost():
         why = f"no room is left for {' '.join(gone)}, use fewer other words and write both talks again"
     order = [*basic, *(z for row in heard for z in row or ())]
@@ -323,7 +328,7 @@ def take(data, s, api, review, model, apply, normalize):
         elif off or why:
             why = "; ".join(x for x in (off, why) if x)
         elif len(words) < LEAST:
-            why = f"only {len(words)} new words with a translation, use {LEAST} to {MOST} and list them in words"
+            why = f"only {len(words)} new words with a translation, use {LEAST} to {ASKED} and list them in words"
         elif starter.fact(p, words, api.history, (), refused) in (None, *refused):
             why = "use one of " + ",".join(starter.fresh_grammar(p["starter"], refused)[:8])
     else:

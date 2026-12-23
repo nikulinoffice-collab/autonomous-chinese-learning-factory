@@ -28,7 +28,7 @@ def test_a_lesson_takes_five_requests(tool):  # noqa: F811
     data, sent, passed = run(tool, [whole(MEET, AGAIN), GRAMMAR, FINE, ASK, OK], 1)
     assert passed and len(sent) == 5
     words = [z for z, _ in data["body"]["words"]]
-    assert "什么" in words and "名字" in words and len(words) <= 8  # nobody had to list them
+    assert "什么" in words and "名字" in words and len(words) <= draft.MOST  # nobody had to list them
     assert data["body"]["dialogs"][0] == ["你好吗", "How are you?"]
     assert "draft" not in data and data["owners"]["dialogs"] == data["owners"]["words"]
 
@@ -45,7 +45,7 @@ def test_only_the_bad_talk_is_written_again(tool):  # noqa: F811
     assert [z for z, _ in data["body"]["dialogs"][:4]] == ["你好吗", "我很好", "你叫什么名字", "我叫王芳"]
 
 
-def test_a_talk_with_too_many_words_is_written_again_as_a_whole(tool, anytopic):  # noqa: F811
+def test_a_talk_with_too_many_words_is_written_again_as_a_whole(tool, anytopic, eight):  # noqa: F811
     """The kept lines would ask for the refused word again."""
     second = [["你喝咖啡吗", "Do you drink coffee?"], ["我不喝咖啡", "I don't drink coffee."], ["你要茶吗", "Do you want tea?"], ["谢谢", "Thank you."]]
     data, sent, passed = run(tool, [whole(MEET, second), {"dialogs": AGAIN}, GRAMMAR, FINE, ASK, OK], 1)
@@ -100,7 +100,7 @@ def now(s):
     return s["talk_words"]
 
 
-def test_a_repaired_line_may_bring_a_common_word():
+def test_a_repaired_line_may_bring_a_common_word(eight):
     s, api = state("你 好 吗 我 很 叫", "你好吗", "我很好")
     draft.admit("你叫什么", s, api)
     assert now(s) == ["你", "好", "吗", "我", "很", "叫", "什么"] and s["body"]["words"][-1] == ["什么", "what"]
@@ -124,7 +124,7 @@ def test_words_never_change_under_the_grammar_or_in_other_courses():
         assert s["body"]["words"] == before_
 
 
-def test_a_word_of_the_waiting_talk_is_not_given_away():
+def test_a_word_of_the_waiting_talk_is_not_given_away(eight):
     s, api = state("你 好 吗 我 很 叫 名字 累", "你好吗", "我很好")
     s["draft"] = {"by": "m", "dialog2": [["我很累", "x"], ["", ""], None, ["你叫什么", "x"]]}
     draft.admit("他忙吗", s, api)
@@ -158,7 +158,7 @@ def test_what_is_not_a_word_to_teach():
     assert draft.listed_words(rows, api) == {"超市": "supermarket", "水": "water"}
 
 
-def test_a_whole_talk_is_worth_more_than_single_lines():
+def test_a_whole_talk_is_worth_more_than_single_lines(eight):
     a, b = [{"1", "2"}, {"3", "4"}, {"5", "6"}, {"7", "8"}], [{"1"}, {"9"}, {"2"}, {"1", "2"}]
     kept = set(draft.choose([*a, *b]))
     assert len(kept) == 7 and (kept >= {0, 1, 2, 3} or kept >= {4, 5, 6, 7})
@@ -173,7 +173,7 @@ def test_the_writers_own_cut_wins():
 
 
 @pytest.mark.parametrize("line,more", [(["你叫什么名字", "What is your name?"], ["什么", "名字"]), (["你好吗汤姆", "How are you, Tom?"], ["你好"])])
-def test_words_follow_a_repaired_line(tool, line, more):  # noqa: F811
+def test_words_follow_a_repaired_line(tool, line, more, eight):  # noqa: F811
     """他 and 忙 were listed, but nobody says them. 什么 was not, but the new line needs it."""
     first = [["你好吗", "How are you?"], ["我很好", "I'm fine."], ["你叫李明吗", "Is your name Li Ming?"], ["我叫王芳", "My name is Wang Fang."]]
     second = [["你好王芳", "Hello, Wang Fang."], ["", ""], ["我叫汤姆", "My name is Tom."], ["你好汤姆", "Hello, Tom."]]

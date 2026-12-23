@@ -10,6 +10,7 @@ from hashlib import sha256
 from pathlib import Path
 
 from .pathway import lesson_at
+from .starter import WORDS
 
 current = ContextVar("production", default=None)
 BASE = {"lesson.mp4", "lesson.srt", "cover.png", "review.json", "run.json"}
@@ -106,7 +107,7 @@ def validate(blob, n, legacy=False):
             or t["lesson"] != n
             or (not t.get("course") and t["topic"] != lesson.topic)
             or t["seconds"] != 600
-            or not 6 <= len(targets) <= 8
+            or len(targets) not in WORDS
             or len({x[0] for x in targets}) != len(targets)
         ):
             raise ValueError("teaching identity")

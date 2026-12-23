@@ -12,6 +12,7 @@ from pathlib import Path
 from .curriculum import Phrase
 from .gateway import Denied
 from .pathway import CATALOG, lesson_at, objective
+from .starter import WORDS
 from .story import ENGLISH_WORDS
 
 PLAIN = str.maketrans("āēīōūǖáéíóúǘǎěǐǒǔǚàèìòùǜ", "aeiouü" * 4)
@@ -238,7 +239,7 @@ def parse(raw, review, plan=None, marks=None):
             out.append(Phrase(z, voiced(marked(z, g, pauses), reading(z)), g, pauses))
         return tuple(out)
 
-    words = rows(obj["words"], (6, 7, 8), True)
+    words = rows(obj["words"], WORDS, True)
     dialogs = rows(obj["dialogs"], (8,))
     u = Unit(
         words,
@@ -281,7 +282,7 @@ def previous(n, store):
                     raise ValueError("history identity")
                 entries = record["introduced"]
                 pool = [Phrase(z, today(z, py), g) for z, py, g in entries]
-                if not 6 <= len(pool) <= 8 or any(
+                if len(pool) not in WORDS or any(
                     not re.fullmatch("[一-鿿]{1,4}", p.hanzi)
                     or not same_sounds(p.pinyin, p.hanzi)
                     or english(p.gloss, 5) != p.gloss

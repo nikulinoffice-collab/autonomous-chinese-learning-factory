@@ -58,7 +58,7 @@ def talk_state(words, first, **errors):
     return s, plan, SimpleNamespace(course_plan=plan, history={}, correction=None)
 
 
-def test_a_writer_who_takes_what_is_offered_is_never_refused():
+def test_a_writer_who_takes_what_is_offered_is_never_refused(eight):
     first = ["你好吗", "我很好", "你好吗", "我很好"]
     s, plan, _ = talk_state("你 好 吗 我 很 叫 什么 名字", first)
     text = dialogue_generation.prompt(s, plan, {})
@@ -75,7 +75,7 @@ def test_a_writer_who_takes_what_is_offered_is_never_refused():
             assert not starter.unknown("我" + z, dialogue_generation.vocabulary(s, api)), (pick, z)
 
 
-def test_hello_counts_once():
+def test_hello_counts_once(eight):
     """你好 brings no 你 and 好 along, and 你好吗 does not say 你好."""
     s, plan, api = talk_state("你 好 你好 家 能 水果 狗 九", ["能家", "狗能", "九狗", "家狗"])
     assert draft.free_places(s) == 4
@@ -88,7 +88,7 @@ def test_hello_counts_once():
     assert draft.said(s, draft.spoken(s), ()) == ["你", "好", "吗"]
 
 
-def test_hello_gives_its_place_away():
+def test_hello_gives_its_place_away(eight):
     s, *_ = talk_state("你 好 你好 吗 我 很 叫 他", ["你好", "你好吗", "我很好", "你叫王芳"])
     assert draft.said(s, draft.spoken(s), ()) == ["你", "好", "你好", "吗", "我", "很", "叫"] and draft.free_places(s) == 2
     assert "你好" not in draft.offer(talk_state("你 好 吗", [""])[0], {})

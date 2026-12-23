@@ -9,7 +9,7 @@ from copy import deepcopy
 from . import agents as a
 from . import course_engine as course
 from . import model_routing as routes
-from . import dialogue_generation, draft, punctuation, readings, script_state, section_repair, story
+from . import dialogue_generation, draft, punctuation, readings, script_state, section_repair, starter, story
 from .gateway import Denied
 from .repair import bounds, compact, decode
 
@@ -73,7 +73,7 @@ def normalize(body, p, review, known, history=()):
         except ValueError:
             errors[key] = f"unique English {lo}-{hi} words"
     for key, counts in (
-        ("words", (len(p["focus"]),) if p["focus"] else (6, 7, 8)),
+        ("words", (len(p["focus"]),) if p["focus"] else starter.WORDS),
         ("dialogs", (8,)),
         ("examples", (2,)),
     ):

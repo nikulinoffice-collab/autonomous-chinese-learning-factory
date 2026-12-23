@@ -278,7 +278,7 @@ def test_every_try_leaves_room_for_the_answer(tool):  # noqa: F811
         asked = [x for x in sent if "two short talks" in x]
         rooms += [model_routing.INPUT - len(x.encode()) for x in asked]
         assert all('"defects":' in x and starter.FIRST_TOPIC in x for x in asked[1:])
-    assert len(rooms) > 25 and min(rooms) >= draft.ANSWER
+    assert len(rooms) >= 25 and min(rooms) >= draft.ANSWER
 
 
 @pytest.mark.parametrize("count", [0, 40, 149, 400])

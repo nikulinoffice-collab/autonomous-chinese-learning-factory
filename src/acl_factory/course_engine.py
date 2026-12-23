@@ -129,7 +129,7 @@ def progression(history):
         if t["kind"] == "learn":
             if (
                 focus
-                or not 6 <= len(set(fresh)) == len(fresh) <= 8
+                or not len(set(fresh)) == len(fresh) in starter.WORDS
                 or known.intersection(fresh)
             ):
                 raise ValueError("curriculum coverage")

@@ -70,7 +70,7 @@ def test_a_draft_about_drinks_comes_back_with_the_reason(tool):  # noqa: F811
 
 
 @pytest.mark.parametrize("first,second", [(MEET, DRINKS), (DRINKS, MEET)])
-def test_the_talk_about_people_stays(tool, first, second):  # noqa: F811
+def test_the_talk_about_people_stays(tool, first, second, eight):  # noqa: F811
     data, sent, passed = run(tool, [whole(first, second), {"dialogs": DRINKS}, {"dialogs": AGAIN}, GRAMMAR, FINE, ASK, OK], 1)
     assert "write another talk about something else, this is the first lesson" in sent[1] and "Topic: this is the first lesson" in sent[1]
     assert "FIRST_LESSON" in sent[2] or "UNKNOWN_WORDS" in sent[2]
@@ -90,7 +90,7 @@ def test_the_sample_shows_what_is_asked():
     rows = [list(r) for r in story.FIRST_EXAMPLE + story.FIRST_AGAIN]
     lines = [z.replace("，", "") for z, _ in rows]
     said = {w for z in lines for w in draft.pieces(z, starter.GLOSS, (), ())}
-    assert said - {*starter.NAMES} == set(story.FIRST_WORDS) and len(story.FIRST_WORDS) == draft.MOST and len(set(lines)) == 8
+    assert said - {*starter.NAMES} == set(story.FIRST_WORDS) and len(story.FIRST_WORDS) == draft.ASKED and len(set(lines)) == 8
     assert all(len(z) <= PLAN["turn_max"] and not starter.misnamed(z, e) and not story.unsaid(z, e) for z, (_, e) in zip(lines, rows, strict=True))
     assert not draft.missing(story.FIRST_WORDS, ())
     for k in (0, 4):
