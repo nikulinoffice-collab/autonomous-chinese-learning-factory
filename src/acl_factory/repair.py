@@ -267,7 +267,7 @@ def run(n, api, review, pool, base):
                         "review targets",
                         "row count",
                         "schema",
-                        "listening variety",
+                        "three new words must be heard only inside longer sentences",
                         "shorten for review",
                     )
                     else "structure or timing"

@@ -176,9 +176,10 @@ def choose(api, pool, role, authors, events, avoid):
                 if provider == "groq" and review:
                     rank += 24 if key.startswith("qwen/") else 4 if key == GROQ else 14
                 if provider == "groq" and not review:
-                    # Unmeasured large models get a first try, results decide later.
+                    # In the trial of December 23 Qwen wrote broken Chinese and broken JSON.
+                    # The larger model writes first and Qwen reviews. Results decide later.
                     if key != GROQ:
-                        rank += 12 if key.startswith("qwen/") else 10
+                        rank += 10 if key.startswith("qwen/") else 12
                     else:
                         rank += 8 if role == "grammar" else -4
                 if provider == "openrouter" and api.rate_state.get(provider, 0) >= 2:
@@ -293,6 +294,9 @@ def invoke(api, route, key, text, role):
         if ROUTES[route][0] == "groq":
             api.groq_model = key
     limit = output_limit(role, getattr(api, "profile", {}), text)
+    if role == "words" and api.groq_model and "gpt-oss" in key:
+        # A whole draft is the longest answer, and the thinking comes on top.
+        limit = min(limit + THINKING_FLOOR, INPUT - len(text.encode()))
     if getattr(api, "edit_limit", 0):
         edit = api.edit_limit * 2 ** min(3, api.profile.get("level", 0))
         if api.groq_model and "gpt-oss" in key:

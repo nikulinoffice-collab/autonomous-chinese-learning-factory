@@ -43,6 +43,46 @@ def clean(value, field):
     return value
 
 
+GAP = re.compile(r"(?<=[一-鿿，。？！、,?!]) +(?=[一-鿿，。？！、,?!])")
+# 二块 and 二个 are never said, 第二个 and 十二块 are.
+TWO = re.compile("(?<![十第百千零一二三四五六七八九初周])二(?=[个块杯本张只瓶碗份件]|点(?![零一二三四五六七八九]))")
+GLUED = re.compile(r"([一-鿿][一-鿿，。？！、,?! ]*)[-–—:|]?\s*([A-Za-z].*)")
+
+
+def tidy(data):
+    """Slips of typing that never deserve a new request: 我 要 苹果, 二块, a pair written as one text."""
+    out = dict(data)
+    for key in ("words", "dialogs", "examples"):
+        if not isinstance(data.get(key), list):
+            continue
+        rows = out[key] = []
+        for row in data[key]:
+            if isinstance(row, str) and (m := GLUED.fullmatch(row.strip())):
+                row = [m[1].strip(), m[2]]
+            if isinstance(row, list) and row and isinstance(row[0], str):
+                row = [TWO.sub("两", GAP.sub("", row[0].strip())), *row[1:]]
+            rows.append(row)
+    if isinstance(data.get("broken"), str):
+        out["broken"] = GAP.sub("", data["broken"].strip())
+        if data.get("point") not in ("二", "两"):  # else 二个 may be the mistake to find
+            out["broken"] = TWO.sub("两", out["broken"])
+    return out
+
+
+def row_fault(why, row, p):
+    """The short code of a refused example in words the writer can act on."""
+    from .repair import bounds
+
+    z = agents.join_clauses(row[0]).strip("。？！?!. ")[:8] if isinstance(row, list) and row and isinstance(row[0], str) else ""
+    return {
+        "duplicate": f"{z} is already in the lesson, write a new sentence about another person or thing",
+        "pair": "give two texts, the Chinese sentence and its English translation",
+        "hanzi characters": "only simplified Hanzi in the Chinese sentence",
+        "hanzi length": f"2-{p.get('turn_max') or bounds('examples', p)[1]} Hanzi",
+        "English field": "plain English sentence, 1-8 words, only letters and ,.!?'-",
+    }.get(why, why)
+
+
 LENGTHS = {"scene": (2, 5, 36), "grammar": (4, 14, 81), "homework": (3, 9, 81)}
 
 
@@ -414,6 +454,10 @@ def accept(raw, role, s, api, review, model, apply, normalize):
     for k in ("grammar", "homework", "scene"):
         if k in errors and isinstance(merged.get(k), str):
             errors[k] = fault(k, merged[k])
+    if role == "grammar":
+        for i, row in enumerate(merged["examples"]):
+            if f"examples[{i}]" in errors:
+                errors[f"examples[{i}]"] = row_fault(errors[f"examples[{i}]"], row, api.course_plan)
     rule = merged.get("grammar")
     if "grammar" in errors and isinstance(rule, str) and agents.HANZI.search(rule):
         if len(set(agents.HANZI.findall(rule))) > 1:
@@ -467,7 +511,7 @@ def accept(raw, role, s, api, review, model, apply, normalize):
                     valid["examples"][i][0] if "examples" in valid else row[0].strip("。？！?!. "),
                     api.course_plan,
                     known,
-                ) or starter.misnamed(row[0], str(row[1]))
+                ) or starter.misnamed(row[0], str(row[1])) or story.unsaid(row[0], str(row[1]))
                 if why:
                     errors[f"examples[{i}]"] = why
     if role == "grammar" and not getattr(api, "correction", None):

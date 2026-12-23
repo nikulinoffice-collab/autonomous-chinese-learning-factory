@@ -148,7 +148,7 @@ def polish(z, english):
 
 BOTH_SIDES = re.compile("谢.*(?:不客气|不用谢)|(?:不客气|不用谢).*谢谢")
 HELLO = re.compile(r"(?i)(?:hello|hi|hey|good (?:morning|afternoon|evening))\b")
-MET = re.compile("叫|认识|" + "|".join(NAMES))
+MET = re.compile("叫|认识|(?:是|^)(?:" + "|".join(NAMES) + ")$")
 
 
 def late_greeting(rows):
@@ -169,6 +169,20 @@ def wrong_person(ask, reply):
         return False
     name = next(z for z, e in NAMES.items() if e == m[1])
     return not any(z in reply[0] for z in (name, "他", "她"))
+
+
+# 妈妈, 看看 and 慢慢 are words, 钱钱 is not.
+DOUBLED = re.compile(r"([钱水茶饭菜书店车块元肉米杯瓶桌椅门票])\1")
+PRICED = re.compile("(?:" + "|".join(NAMES) + ")(?:多少钱|几块|怎么卖)")
+
+
+def unsaid(z, english):
+    """Chinese that no native says and a free model still writes."""
+    if m := DOUBLED.search(z):
+        return f"NOT_CHINESE {m[0]} is no word, say {m[1]} once"
+    if PRICED.search(z) and not re.match(r"(?:" + "|".join(NAMES.values()) + r")\b,", english):
+        return "NOT_CHINESE this asks what a person costs, name the thing"
+    return None
 
 
 def scene(rows, least=MIN_HANZI):
@@ -202,6 +216,8 @@ def scene(rows, least=MIN_HANZI):
             errors[str(i + 1)] = "TWO_SPEAKERS one person thanks, the other one answers"
         if BARE.search(e):
             errors[str(i + 1)] = "ENGLISH_ARTICLE use the, a or my"
+        if why := unsaid(z, e):
+            errors[str(i + 1)] = why
     for i in range(3):
         if wrong_person(rows[i], rows[i + 1]):
             errors[str(i + 1)] = "WRONG_PERSON speak to the other person with 你, not about them by name"

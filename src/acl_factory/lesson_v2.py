@@ -251,17 +251,19 @@ def lesson_script(n, u, *, paired=True):
     from collections import Counter
 
     used = Counter(x.text for block in blocks for x in block if x.phrase)
+    # A beginner may hear a word five times, see script_qa.audit. Two hearings are added here.
+    most = 3 if u.plan and u.plan.get("closed") else 2
     samples = sorted(
         (
             p
             for p in u.words
-            if p.hanzi not in {q.hanzi for q in u.sentences} and used[p.hanzi] <= 2
+            if p.hanzi not in {q.hanzi for q in u.sentences} and used[p.hanzi] <= most
         ),
         key=lambda p: used[p.hanzi],
     )
     blocks[6] = [Line(copy["listening"])]
     if len(samples) < 3:
-        raise ValueError("listening variety")
+        raise ValueError("three new words must be heard only inside longer sentences")
     for p in samples[:3]:
         blocks[6] += [
             say(p, 5, hidden=True),

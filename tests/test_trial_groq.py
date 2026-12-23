@@ -44,7 +44,7 @@ def test_groq_writes_and_another_model_reviews(groq, monkeypatch, free):
     sent = []
     job, used, passed = groq.trial(12, answer(sent), free, thrifty=True, groq=[QWEN, LARGE, SMALL])
     data = job.data()
-    assert passed and used == len(sent) == 5 and sent[0][1] == QWEN
+    assert passed and used == len(sent) == 5 and sent[0][1] == LARGE
     assert sent[0][0].startswith("/openai/") and data["reviewer"] not in {m for v in data["owners"].values() for m in v}
 
 
@@ -56,8 +56,8 @@ def test_without_groq_nothing_goes_there(groq):
 
 def test_a_busy_groq_model_is_not_asked_again(groq):
     sent = []
-    _, _, passed = groq.trial(12, answer(sent, {QWEN: 429}), FREE, thrifty=True, groq=[QWEN, LARGE, SMALL])
-    assert passed and sum(m == QWEN for _, m in sent) == 1
+    _, _, passed = groq.trial(12, answer(sent, {LARGE: 429}), FREE, thrifty=True, groq=[QWEN, LARGE, SMALL])
+    assert passed and sum(m == LARGE for _, m in sent) == 1
 
 
 def test_the_trial_waits_when_the_minute_is_used_up(groq):

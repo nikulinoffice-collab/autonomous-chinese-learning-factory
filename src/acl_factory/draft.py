@@ -11,7 +11,7 @@ from .repair import compact
 MOST, LEAST = 8, 6  # new words of one lesson
 UNSAID = 2  # words that no line has yet. The lesson check allows as many.
 TRIES = 3  # whole conversations that brought nothing. Then the words are chosen first, the old way.
-ANSWER = 650  # tokens for the whole conversation
+ANSWER = 800  # tokens for the whole conversation
 PARTS = ("dialog1", "dialog2")
 # A "word" with one of these inside is a phrase: 我很好, 喝茶吗.
 PHRASE = re.compile("[我你您他她它吗呢很也是叫不]")

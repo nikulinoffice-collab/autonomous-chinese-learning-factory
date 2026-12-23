@@ -34,14 +34,14 @@ def budget(tx, monkeypatch, *listed):
 
 
 @pytest.mark.parametrize("role", WRITING)
-def test_a_large_model_writes_and_the_other_reviews(role):
+def test_the_larger_model_writes_and_qwen_reviews(role):
     api = api_for(QWEN, LARGE)
-    assert routing.choose(api, [f.GROQ], role, set(), [], set()) == (f.GROQ, QWEN)
-    assert routing.choose(api, [f.GROQ], "review", {"qwen3827b"}, [], set()) == (f.GROQ, LARGE)
-    # The other large model never becomes an author of the same lesson.
-    api.unavailable = {QWEN}
-    assert routing.choose(api, [f.GROQ], role, {"qwen3827b"}, [], set()) == (f.GROQ, f.GROQ)
     assert routing.choose(api, [f.GROQ], role, set(), [], set()) == (f.GROQ, LARGE)
+    assert routing.choose(api, [f.GROQ], "review", {"gptoss120b"}, [], set()) == (f.GROQ, QWEN)
+    # The other large model never becomes an author of the same lesson.
+    api.unavailable = {LARGE}
+    assert routing.choose(api, [f.GROQ], role, {"gptoss120b"}, [], set()) == (f.GROQ, f.GROQ)
+    assert routing.choose(api, [f.GROQ], role, set(), [], set()) == (f.GROQ, QWEN)
 
 
 def test_unfinished_lines_count_as_authorship():
@@ -69,9 +69,9 @@ def test_same_model_from_another_provider_keeps_the_reviewer():
 
 
 def test_results_outweigh_the_first_try():
-    bad = [{"sent": True, "model": "qwen3827b", "role": "dialog1", "provider": "groq", "code": "fields", "issues": [i],
+    bad = [{"sent": True, "model": "gptoss120b", "role": "dialog1", "provider": "groq", "code": "fields", "issues": [i],
             "http_status": 200, "tokens": 600, "epoch": 1} for i in range(6)]
-    assert routing.choose(api_for(QWEN, LARGE), [f.GROQ], "dialog1", set(), bad, set()) == (f.GROQ, LARGE)
+    assert routing.choose(api_for(QWEN, LARGE), [f.GROQ], "dialog1", set(), bad, set()) == (f.GROQ, QWEN)
 
 
 @pytest.mark.parametrize("model,effort,schema", [(QWEN, "none", False), (LARGE, "low", True), (f.GROQ, "low", True)])
@@ -153,9 +153,9 @@ def lesson(tool, monkeypatch, refuse=()):  # noqa: F811
 def test_groq_alone_finishes_a_lesson(tool, monkeypatch):  # noqa: F811
     data, sent = lesson(tool, monkeypatch)
     assert data["verdict"] == "PASS" and len(sent) == 5
-    assert {m for m, kind in sent if kind == "write"} == {QWEN}
-    assert {m for m, kind in sent if kind == "review"} == {LARGE}
-    assert data["reviewer"] == "gptoss120b" and data["body"]["scene"] == "How to Greet People"
+    assert {m for m, kind in sent if kind == "write"} == {LARGE}
+    assert {m for m, kind in sent if kind == "review"} == {QWEN}
+    assert data["reviewer"] == "qwen3827b" and data["body"]["scene"] == "How to Greet People"
 
 
 def test_another_model_takes_over_after_a_refusal(tool, monkeypatch):  # noqa: F811

@@ -681,6 +681,11 @@ def produce(n, api, review, pool):
                     target = "grammar" if part == "grammar" else "scene"
                     section_repair.reopen(s, part, [[target, None]])
                     s["fix"][part] = [[target, msg]]
+                if api.v161 and part == "dialogs":
+                    # Without the reason the writer can only guess what to change.
+                    fresh = dialogue_generation.empty()
+                    fresh["errors"] = {"scene": "REBUILD_CONTEXT " + " ".join(map(str, s["fix"][part]))}
+                    s["candidates"] = {"dialog1": fresh}
                 s["fails"][part] = s["fails"].get(part, 0) + 1
                 s["avoid"][part] = s["owners"].get(part, [])
                 save("repair")
@@ -897,6 +902,8 @@ def produce(n, api, review, pool):
                 if task == "grammar" and getattr(api, "smart", False):
                     api.measurements["grammar_shape"] = "invalid_object"
                 data = decode(raw)
+                if smart:
+                    data = section_repair.tidy(data)
                 punctuation.keep(s, data)
                 if task == "grammar" and getattr(api, "smart", False):
                     required = set(api.shape or FIELDS[role])
