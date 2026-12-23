@@ -3,7 +3,8 @@
 Uses the production writer, checks and reviewer. Nothing is stored, voiced or
 published, and the database is never contacted. OpenRouter routes with a zero price
 are used, and with GROQ_API_KEY the three Groq models of the factory too. The Groq key
-must belong to a free account: Groq names no price in its answers. Both share the
+must belong to a free account. Groq names no price, but its limits show a paid one,
+and then the trial leaves Groq after the first answer. Both share the
 factory's daily free allowance, so --calls caps the two together.
 Every request counts, also a refused one. With --state an unfinished lesson is kept
 in a file and the next trial goes on from there.
@@ -29,6 +30,7 @@ from acl_factory import agents, art, course_engine, free_routes, gateway, lesson
 HOST = "https://openrouter.ai"
 GROQ_HOST = "https://api.groq.com"
 GROQ_MODELS = (*free_routes.REVIEWERS, free_routes.GROQ)
+FREE = {"x-ratelimit-limit-requests": 20000, "x-ratelimit-limit-tokens": 100000}  # a free account allows far less
 MINUTE = 61  # seconds. Groq counts tokens by the minute, for each model on its own.
 BUSY = 4  # models in a row that did not answer. Later they may be free again.
 IDLE = 4  # answers in a row that brought nothing new. One repair cycle takes three.
@@ -148,7 +150,7 @@ def groq_models(token):
 
 def trial(calls, send, free_ids, log=None, history=(), state=None, thrifty=False, groq=()):
     job, used, busy, silent, rest = Job(), 0, set(), 0, {}
-    history = list(history)
+    history, groq = list(history), list(groq)
     job.n = len(history) + 1
     known = memory.index(history)
     if state:
@@ -170,8 +172,10 @@ def trial(calls, send, free_ids, log=None, history=(), state=None, thrifty=False
         nonlocal used, silent
         model = body["model"]
         if host == "api.groq.com":
-            if model not in groq or model not in GROQ_MODELS:
+            if model not in GROQ_MODELS:
                 raise ValueError("free routes only")
+            if model not in groq:
+                raise gateway.Denied("disabled")
         elif host != "openrouter.ai" or body["provider"]["max_price"] != {"prompt": 0, "completion": 0}:
             raise ValueError("free routes only")
         if used >= calls:
@@ -188,9 +192,12 @@ def trial(calls, send, free_ids, log=None, history=(), state=None, thrifty=False
         if answer[0] == 429:
             busy.add(model)  # production waits minutes, the trial moves on
         if host == "api.groq.com":
-            left = {k.lower(): v for k, v in answer[2].items()}.get("x-ratelimit-remaining-tokens") if len(answer) > 2 else None
-            if left is not None and str(left).isdigit() and int(left) < 4000:
+            heads = {k.lower(): int(v) for k, v in answer[2].items() if str(v).isdigit()} if len(answer) > 2 else {}
+            if heads.get("x-ratelimit-remaining-tokens", 4000) < 4000:
                 rest[model] = time.time() + MINUTE
+            if any(heads.get(k, 0) > most for k, most in FREE.items()):
+                print("  groq is left out, these limits belong to a paid account", flush=True)
+                groq.clear()
         if log:
             with open(log, "a") as f:
                 f.write(json.dumps([body, answer[:2]], ensure_ascii=False) + "\n")
@@ -259,7 +266,7 @@ def main():
         status, models, _ = fetch("/api/v1/models")
         free = model_routing.catalogue(models.get("data", []))
         if status != 200 or not free:
-            raise SystemExit(f"model list {status}")
+            print("  openrouter is left out, its model list answered", status, flush=True)
     groq = groq_models(os.environ["GROQ_API_KEY"]) if os.getenv("GROQ_API_KEY") else []
     if not free and not groq:
         raise SystemExit("no free model can be asked now")

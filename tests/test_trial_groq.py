@@ -20,7 +20,7 @@ def groq(tool, monkeypatch):  # noqa: F811
     return tool
 
 
-def answer(sent, refuse=(), tokens="8000"):
+def answer(sent, refuse=(), tokens="8000", **limits):
     """Every model writes and reviews well, whatever is asked."""
 
     def send(path, token, body):
@@ -31,7 +31,8 @@ def answer(sent, refuse=(), tokens="8000"):
         out = (FINE if "Talks:" in text else ASK if "strict Mandarin teacher" in text else OK if "Independent Mandarin audit" in text
                else whole(MEET, AGAIN) if "two short talks" in text else GRAMMAR)
         return 200, {"model": model, "usage": {"total_tokens": 9}, "choices": [
-            {"finish_reason": "stop", "message": {"content": reply([out], text)}}]}, {"x-ratelimit-remaining-tokens": tokens}
+            {"finish_reason": "stop", "message": {"content": reply([out], text)}}]}, {"x-ratelimit-remaining-tokens": tokens, "x-ratelimit-reset-tokens": "7.66s"} | {
+                "X-RateLimit-Limit-" + k: v for k, v in limits.items()}
 
     return send
 
@@ -77,6 +78,28 @@ def test_only_the_three_known_groq_models_are_asked(groq, monkeypatch):
     monkeypatch.setattr(free_routes, "GROQ", SMALL)
     _, used, passed = groq.trial(6, answer(sent), [], groq=["paid/model", "paid/other"])
     assert not passed and not sent and not used
+
+
+@pytest.mark.parametrize("limits,paid", [({"Requests": "1000", "Tokens": "8000"}, False), ({"Requests": "500000"}, True), ({"Tokens": "250000"}, True)])
+def test_a_paid_account_is_left_after_the_first_answer(groq, capsys, limits, paid):
+    sent = []
+    _, _, passed = groq.trial(12, answer(sent, **limits), FREE, thrifty=True, groq=[QWEN, LARGE, SMALL])
+    asked = sum(path.startswith("/openai/") for path, _ in sent)
+    assert passed and (asked == 1 if paid else asked > 1) and ("paid account" in capsys.readouterr().out) == paid
+
+
+def test_a_broken_openrouter_list_does_not_stop_groq(groq, monkeypatch, capsys):
+    sent = []
+    write = answer(sent)
+    lists = {"/openai/v1/models": (200, {"data": [{"id": m} for m in groq.GROQ_MODELS]}, {}), "/api/v1/models": (503, {}, {})}
+    monkeypatch.setattr(groq, "fetch", lambda path, *a: lists[path] if path in lists else write(path, *a))
+    monkeypatch.setattr("sys.argv", ["x"])
+    groq.main()
+    out = capsys.readouterr().out
+    assert "openrouter is left out" in out and "REVIEWER PASSED" in out
+    lists["/openai/v1/models"] = (503, {}, {})
+    with pytest.raises(SystemExit, match="no free model"):
+        groq.main()
 
 
 def test_the_model_list_decides(groq, monkeypatch, capsys):

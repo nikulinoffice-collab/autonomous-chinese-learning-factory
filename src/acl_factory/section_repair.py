@@ -53,7 +53,7 @@ def fault(field, text):
     odd = "".join(dict.fromkeys(re.sub(r"[a-zA-Z ,.?!'’\-]", "", said)))
     count = len(said.split())
     if odd:
-        return "write numbers as words" if odd.isdigit() else f"do not use {odd} here, only English letters and ,.!?'-"
+        return "write numbers as words" if odd.isdigit() else f"do not use {odd[:8]} here, only English letters and ,.!?'-"
     if not lo <= count <= hi:
         return f"{lo}-{hi} words, got {count}"
     if len(said) > most:

@@ -207,7 +207,7 @@ def scene(rows, least=MIN_HANZI):
             errors[str(i + 1)] = "WRONG_PERSON speak to the other person with 你, not about them by name"
     for i in (2, 3):
         z = rows[i][0]
-        if len(z) > 1 and z not in COMMON and z in rows[i - 2][0]:
+        if len(z) > 1 and z not in COMMON and z not in NAMES and z in rows[i - 2][0]:
             errors.setdefault(str(i + 1), "ECHO this person already said that, add something new")
     if late_greeting(rows):
         errors["4"] = "LATE_GREETING people say hello first, end the talk in another way"
