@@ -87,6 +87,11 @@ MEETING = re.compile(
 MEETING_TITLE = re.compile(r"(?i)\b(?:hello|hi|greet\w*|goodbye|meet\w*|names?|introduc\w*|yourself|friends?|people|someone|somebody|strangers?|how .* (?:are|is)|talk\w*|chat\w*|know)\b")
 FIRST_TOPIC = "this is the first lesson, people say 你好 and get to know each other, nothing else yet"
 
+# The owner's decision: names first, then how they are. The writer still makes up the lines.
+FIRST_GOALS = ("they learn each other's names", "only now they ask how somebody is and answer")
+TOLD = re.compile("(?:叫|是)(?:" + "|".join(NAMES) + ")")
+STATE = re.compile("(好|忙|累|高兴|开心|舒服|饿|渴)(?:吗|不\\1)|怎么样")
+
 
 def newcomer(p, known):
     """Nobody has taught this learner a word."""
@@ -104,6 +109,26 @@ def off_topic(p, known, *talks):
             return FIRST_TOPIC
     lines = [z for talk in talks for z in talk]
     return FIRST_TOPIC if all(lines) and len(lines) == 8 and not any("你好" in z for z in lines) else None
+
+
+def off_goal(p, known, part, lines):
+    """What this talk of the first lesson is for, when it is about something else. A talk with a gap is judged later."""
+    if not newcomer(p, known) or not lines or not all(lines) or any((TOLD, STATE)[part].search(z) for z in lines):
+        return None
+    return FIRST_GOALS[part]
+
+
+def goal_words(part, have):
+    """Words without which this talk of the first lesson cannot reach its goal."""
+    if part == 0:
+        return [] if {"叫", "是"} & {*have} else ["叫"]
+    return [] if "怎么样" in have else [z for z in ("好", "吗") if z not in have]
+
+
+def swapped(first, second):
+    """Free models like to ask how somebody is before the names."""
+    has = lambda rule, lines: any(rule.search(z) for z in lines if z)  # noqa: E731
+    return has(STATE, first) and has(TOLD, second) and not has(TOLD, first) and not has(STATE, second)
 
 
 def untitled(p, scene, known):
@@ -221,6 +246,8 @@ def starved(plan, chosen, known):
     lost = [z for z in ("你", "我") if z in plan["open"] and z not in have]
     if lost:
         return "two people talk to each other, include " + ",".join(lost)
+    if plan["open"] and not known and (lost := goal_words(0, have) + goal_words(1, have)):
+        return "in one talk people tell their names, in the other they ask 你好吗, include " + ",".join(lost)
     # Later lessons can always use the questions of the earlier ones.
     if plan["open"] and not known and questions(chosen) < 2:
         return "only one question can be asked with these words, two different talks need two"

@@ -90,12 +90,14 @@ TALK = (
     'Return only JSON {"scenes":[{"happens":"one short sentence","bad":[]},{"happens":"one short sentence","bad":[]}]}. '
     "bad lists the wrong turn numbers 1-4 of that talk. Talks: "
 )
+# Asked with it until a talk was refused for this reason once.
+FITS = "fits is false only if the talk clearly has nothing to do with the title. "
 # Asked with it once per lesson. The code cannot know what a beginner needs first.
 ORDER = (
     "Also judge the order of the course: early is true only if this topic clearly needs simpler or more common everyday talk "
     "that the learner has not had yet, else false. The learner began from zero. "
 )
-PLAN = "one sentence: who A and B are, where, what A wants, how it ends"
+PLAN = "one sentence: what A wants to find out here, as the title promises, what B answers, how it ends"
 STYLE = "Style sample on another topic, never copy it: "
 
 # A spoken Chinese line nearly always carries one of these. A dictionary-style
@@ -196,8 +198,45 @@ DOUBLED = re.compile(r"([钱水茶饭菜书店车块元肉米杯瓶桌椅门票]
 PRICED = re.compile("(?:" + "|".join(NAMES) + ")(?:多少钱|几块|怎么卖)")
 
 
+WHO = "|".join(NAMES)
+ASKS_BACK = re.compile(f"..(?:[你您他她]|{WHO})呢$")  # 我很好，你呢 answers before it asks
+SELF = re.compile(f"我(?:叫|是)({WHO})")
+NAMELESS = re.compile("[我你您他她]叫(?=$|[吗呢吧]|你呢)")
+ASKS_NAME = re.compile(f"[你您](?:叫(?:什么|谁|(?:{WHO})吗)|是谁|是(?:{WHO})吗)|[你您]的?名字")
+
+
+def question(z):
+    """What is asked, without the name of the listener and hello. A bare 你呢 or 狗呢 asks nothing of its own."""
+    z = "".join(re.findall("[一-鿿]", z))
+    z = re.sub(f"^(?:你好(?!吗))?(?:(?:{WHO})(?=[你您]))?(?:你好(?!吗))?", "", z)
+    if not asks(z) or (z.endswith("呢") and not asks(z[:-1])):
+        return ""
+    return re.sub("(?:名字)?[呀啊呢]?$", "", z)
+
+
+def repeated(prior, rows, questions=True):
+    """Defects of a talk that asks what the other talk of the same two people already told."""
+    told = {m[1] for r in prior for m in SELF.finditer(r[0])}
+    errors = {}
+    for i, (z, _) in enumerate(rows[:3]):
+        answer = SELF.search(rows[i + 1][0])
+        if ASKS_NAME.search(z) and (len(told) > 1 or (answer and answer[1] in told)):
+            for k in (i, i + 1):
+                errors[str(k + 1)] = "ASKED_BEFORE the names were told in the other talk, ask and answer something else"
+    if len(errors) > 2:
+        return {"scene": errors["1"]}
+    ours, before = ({q for r in x if (q := question(r[0]))} for x in (rows, prior))
+    if questions and ours and ours <= before:
+        return {"scene": f"SAME_QUESTION the other talk already asks {' '.join(sorted(ours))}, ask something else"}
+    return errors
+
+
 def unsaid(z, english):
     """Chinese that no native says and a free model still writes."""
+    if NAMELESS.search(z):
+        return "NOT_CHINESE a name must follow after 叫"
+    if "叫谁" in z and "name" in english:
+        return "NOT_CHINESE nobody asks for a name with 谁"
     if m := DOUBLED.search(z):
         return f"NOT_CHINESE {m[0]} is no word, say {m[1]} once"
     if PRICED.search(z) and not re.match(r"(?:" + "|".join(NAMES.values()) + r")\b,", english):
@@ -222,7 +261,8 @@ def scene(rows, least=MIN_HANZI):
         return {"scene": "TOO_THIN use fuller natural turns"}
     questions = [e.endswith("?") for _, e in rows]
     offers = [invites(a[0], b[0]) for a, b in zip(rows, rows[1:], strict=False)]
-    if not any((a or o) and not b for a, o, b in zip(questions, offers, questions[1:], strict=False)):
+    silent = [q and not ASKS_BACK.search(z) for q, (z, _) in zip(questions, rows, strict=True)]
+    if not any((a or o) and not b for a, o, b in zip(questions, offers, silent[1:], strict=False)):
         return {"scene": "NO_REPLY one person must ask and the other must answer"}
     errors = {}
     if len(loose) == 2:
@@ -245,6 +285,12 @@ def scene(rows, least=MIN_HANZI):
         z = rows[i][0]
         if len(z) > 1 and z not in COMMON and z not in NAMES and z in rows[i - 2][0]:
             errors.setdefault(str(i + 1), "ECHO this person already said that, add something new")
+    for i in (2, 3):
+        before, now = (SELF.search(rows[k][0]) for k in (i - 2, i))
+        if before and now and before[1] != now[1]:
+            errors[str(i + 1)] = f"TWO_NAMES this person already said {before[0]}"
+            if asks(rows[i - 1][0]):
+                errors[str(i)] = "ASKED_BEFORE the other person already told this name, say something else"
     if late_greeting(rows):
         errors["4"] = "LATE_GREETING people say hello first, end the talk in another way"
     return errors

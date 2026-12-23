@@ -10,6 +10,8 @@ from acl_factory import agents, art, course_engine, gateway, lesson_budget, memo
 from acl_factory import free_routes as f
 from acl_factory import model_routing as routing
 
+pytestmark = pytest.mark.usefixtures("anygoal")
+
 QWEN, LARGE = f.REVIEWERS
 WRITING = ("words", "dialog1", "dialog2", "grammar")
 

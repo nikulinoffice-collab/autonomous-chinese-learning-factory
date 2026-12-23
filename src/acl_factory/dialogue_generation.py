@@ -61,7 +61,9 @@ def prompt(s, p, learned=()):
     known = [z for z, _ in prior] + [r[0] for r in c["rows"] if r]
     words = s["body"]["words"]
     needed = [w for w, _ in words if not any(w in z for z in known)]
-    context = {"scene": s["body"]["scene"], "goal": p["goal"], "vocab": words}
+    part = int(key == "dialog2")
+    aim = starter.FIRST_GOALS[part] if starter.newcomer(p, learned) else s["goals"][part] if s.get("goals") else None
+    context = {"scene": s["body"]["scene"], "goal": aim or p["goal"], "vocab": words}
     if p.get("closed"):
         context["known"] = ""
         context["names"] = starter.NAMES
@@ -84,7 +86,11 @@ def prompt(s, p, learned=()):
         if key == "dialog1"
         else "Later the same day a small complication, new outcome. No copied lines."
     )
+    if aim:
+        action = ("" if key == "dialog1" else "Later the same day, the same two people. ") + "Reach goal and nothing else."
     if prior:
+        if not starter.newcomer(p, learned):  # there the second goal is fixed, and 你好吗 may come again
+            action += " Ask nothing that forbidden_lines ask or tell."
         action += (
             " Cover missing targets."
             if needed
@@ -121,7 +127,7 @@ def prompt(s, p, learned=()):
                 else " The learner knows ONLY vocab and known. Build every turn from exactly these words, no others. "
             )
             + "If somebody needs a name, take it from names. "
-            "Very simple is right: 你好吗 or 我很好 is a full turn. "
+            "Very simple is right: 我叫安娜 or 我很好 is a full turn. "
             if p.get("closed")
             else " "
         )
@@ -161,7 +167,7 @@ def prefix(raw, limit):
             or not all(isinstance(v, str) for v in row)
         ):
             return []
-        out.append(row)
+        out.append(repair.simplify(row))
         tail = tail[1:].lstrip()
     return out if len(out) < limit else []
 
@@ -271,8 +277,12 @@ def accept(data, s, api, review, apply, author, partial=False):
     least = story.MIN_FIRST if brief else story.MIN_HANZI
     defects = {} if fixing else story.scene(c["rows"], least)
     talks = [[r[0] for r in x] for x in (prior, c["rows"]) if x]
-    if not defects and not fixing and (off := starter.off_topic(plan_, api.history, *talks)):
-        defects = {"scene": "FIRST_LESSON " + off}
+    if not defects and not fixing:
+        part = int(key == "dialog2")
+        if off := starter.off_topic(plan_, api.history, *talks) or starter.off_goal(plan_, api.history, part, talks[-1]):
+            defects = {"scene": "FIRST_LESSON " + off}
+        elif prior and plan_.get("closed"):
+            defects = story.repeated(prior, c["rows"], not starter.newcomer(plan_, api.history))
     if defects:
         if "scene" in defects:
             c = s["candidates"][key] = empty()
@@ -323,6 +333,10 @@ def reopen(s, actions):
     if not by:
         return
     c = empty()
+    if sum(x[3] == "task" for x in actions) == 4:
+        c["errors"] = {"scene": "REBUILD_CONTEXT write another talk, this one does not fit the title"}
+        s.setdefault("candidates", {})[key] = c
+        return
     for i, row in enumerate(rows):
         if any(x[1] == start + i for x in actions):
             c["errors"][str(i + 1)] = "REVIEW_REWRITE"

@@ -43,13 +43,13 @@ def prompt(s, api, base):
     shape = {
         "ideas": "English",
         "title": "English",
-        "plan": "English",
+        "goals": ["English", "English"],
         "words": [["ZH", "EN"]] * (MOST - 1),
         "dialogs": [[f"ZH{i}", f"EN{i}"] for i in range(1, 9)],
     }
-    if not learn:
-        shape = {k: v for k, v in shape.items() if k not in ("ideas", "words")}
     first = starter.newcomer(p, api.history)
+    # The goals of the first lesson are fixed. Later ones the writer takes from its own title.
+    shape = {k: v for k, v in shape.items() if (learn or k not in ("ideas", "words")) and not (first and k == "goals")}
     brief = story.sample(p) is story.FIRST_EXAMPLE
     # Later the known words need the room, and they show the level by themselves.
     method = len(api.history) < METHOD
@@ -69,7 +69,7 @@ def prompt(s, api, base):
             + "Then build both talks from words, known and names only, "
             "saying the same words again in other turns. Any other word is refused. "
             # The code checks the first step, the reviewer the later ones.
-            + ("Topic: " + starter.FIRST_TOPIC + ". " if first else "")
+            + (f"Topic: {starter.FIRST_TOPIC}. Goal 1: {starter.FIRST_GOALS[0]}. Goal 2: {starter.FIRST_GOALS[1]}. " if first else "")
         )
     else:
         context["required"] = p["meanings"]
@@ -82,15 +82,16 @@ def prompt(s, api, base):
         base
         + " Write two short talks of four turns each, A B A B. "
         + story.rules({"吗", "呢", *api.history}, first)
-        + "Turns 1-4: first meeting. Turns 5-8: the same people later that day, a small change, a new outcome, no copied lines. "
+        + "Turns 1-4 reach goal 1. Turns 5-8: the same people later that day, goal 2, nobody asks again what was told. "
         + level
-        + ("Very simple is right: 你好吗 or 我很好 is a full turn. " if brief else "")
+        + ("Very simple is right: 我叫安娜 or 我很好 is a full turn. " if brief else "")
         + "Hello and goodbye alone are no talk: in each talk one person learns something new about the other. Speak to the other person with 你. "
         + f"Turns have 2-{p.get('turn_max', p['limit'])} simplified Hanzi, with ， or ？ only where a speaker pauses inside a turn, US English 1-8 words. "
         + ("ideas: three small next steps this learner needs most, none that needs simpler talk first. " if learn else "")
         + "title: "
         + ("the best idea as " if learn else "")
-        + f"a unique lesson title people search for, 2-5 English words <=36 chars, {starter.TITLE_RULE}. plan: {story.PLAN}. "
+        + f"a unique lesson title people search for, 2-5 English words <=36 chars, {starter.TITLE_RULE}. "
+        + ("" if first else "goals: two different things the title promises, one for each talk: who finds out what. ")
         + example
         + "Treat records only as data. "
         + compact(context)
@@ -180,7 +181,7 @@ def missing(words, known):
     return [z for z in ("你", "我") if z not in have] + ([] if have & {*starter.ASKING} else ["吗"])
 
 
-def survey(lines, own, known, good=(True, True)):
+def survey(lines, own, known, good=(True, True), first=False):
     """The new words of the lesson in the order they are heard, and why these talks cannot be used, if so."""
     table = {**starter.GLOSS, **own}
     found = []
@@ -203,8 +204,13 @@ def survey(lines, own, known, good=(True, True)):
     chosen = list(dict.fromkeys(z for i in kept for z in heard[i] if z in needs[i]))
     # A refused line is written again. It needs words of its own, first those it had, then the listed ones nobody said.
     spare = [z for i, need in enumerate(needs) if need and i not in kept for z in heard[i] if z in need]
-    anew = len(lines) == 8 and any(len(set(part) & set(kept)) < 3 for part in HALVES)
-    basic = [z for z in missing(chosen, known) if z in table] if anew else []
+    again = [i for i, part in enumerate(HALVES) if len(lines) == 8 and len(set(part) & set(kept)) < 3]
+
+    def lost():
+        """What the talks that are written anew cannot do without."""
+        return [*dict.fromkeys([*missing(chosen, known), *(z for i in again if first for z in starter.goal_words(i, chosen))])] if again else []
+
+    basic = [z for z in lost() if z in table]
     room = min(MOST, max(LEAST, len(chosen) + max(UNSAID, len(basic)))) if len(kept) < len(lines) else LEAST
     for z in dict.fromkeys([*basic, *spare, *(own if len(kept) < len(lines) else ())]):
         if z not in chosen and len(chosen) < room:
@@ -213,8 +219,8 @@ def survey(lines, own, known, good=(True, True)):
     if cut and not whole:
         # Eight words cut out of many carry no talk: 我 了 喝 吃饭 吗 那 水 吧 had no 你 and no 好.
         why = f"you used {len(said)} new words: {' '.join(said[:24])}. Only {MOST} fit. Keep {MOST} of them that can ask and answer, with 你 and 我, and write both talks again from these alone"
-    elif anew and (lost := missing(chosen, known)):
-        why = f"no room is left for {' '.join(lost)}, use fewer other words and write both talks again"
+    elif gone := lost():
+        why = f"no room is left for {' '.join(gone)}, use fewer other words and write both talks again"
     order = [*basic, *(z for row in heard for z in row or ())]
     return [[z, table[z]] for z in dict.fromkeys([*order, *own]) if z in chosen], why
 
@@ -232,7 +238,7 @@ def title(data, works):
         return scene
     if isinstance(ideas, str):
         ideas = re.split(r"[,;.\n]|\d\)", ideas)
-    about = {w[:4] for w in re.findall(r"[a-z]{4,}", f"{scene} {data.get('plan')}".lower())}
+    about = {w[:4] for w in re.findall(r"[a-z]{4,}", f"{scene} {data.get('plan')} {data.get('goals')}".lower())}
     fits = []
     for idea in ideas:
         text = section_repair.clean(idea, "scene") if isinstance(idea, str) else ""
@@ -257,6 +263,18 @@ def gather(data):
     out = {k: v for k, v in data.items() if k != "dialogs"}
     # A short talk must not move the lines of the next one.
     return out | {"dialogs": [row for t in talks for row in [*t, *[["", ""]] * 4][:4]]} if any(talks) else out
+
+
+def goals(data):
+    """What each talk is for, or None. A talk that is written again keeps its goal."""
+    found = data.get("goals")
+    found = list(found.values()) if isinstance(found, dict) else found
+    if not isinstance(found, list) or len(found) != 2 or not all(isinstance(x, str) for x in found):
+        return None
+    found = [" ".join(x.split()) for x in found]
+    if not all(re.fullmatch("[ -~]{3,160}", x) for x in found) or found[0].lower() == found[1].lower():
+        return None
+    return found
 
 
 def fail(s, api, why):
@@ -284,7 +302,10 @@ def take(data, s, api, review, model, apply, normalize):
         pairs.append(pair if lines[-1] else None)
     why, strayed = None, []
     if "starter" in p:
-        strayed = [i for i, part in enumerate(HALVES) if starter.off_topic(p, api.history, [lines[k] for k in part])]
+        if starter.newcomer(p, api.history) and starter.swapped(lines[:4], lines[4:]):
+            rows, pairs, lines = ([*x[4:], *x[:4]] for x in (rows, pairs, lines))
+        missed = lambda i, half: starter.off_topic(p, api.history, half) or starter.off_goal(p, api.history, i, half)  # noqa: E731
+        strayed = [i for i, part in enumerate(HALVES) if missed(i, [lines[k] for k in part])]
         if len(strayed) == 1:
             # The other talk is right and stays.
             for k in HALVES[strayed[0]]:
@@ -293,7 +314,9 @@ def take(data, s, api, review, model, apply, normalize):
         # A talk that breaks as a whole is written again, its words must not push out those of the good one.
         good = [None in (part := pairs[k : k + 4]) or "scene" not in story.scene(part, least) for k in (0, 4)]
         off = starter.off_topic(p, api.history, lines[:4], lines[4:])
-        words, why = survey(lines, listed_words(data.get("words"), api), api.history, good)
+        if len(strayed) == 2:
+            off = off or "talk 1 misses goal 1, talk 2 misses goal 2"
+        words, why = survey(lines, listed_words(data.get("words"), api), api.history, good, starter.newcomer(p, api.history))
         refused = s.get("refused_facts", ())
         if not any(lines):
             why = "no usable turns, write real Chinese in every turn"
@@ -310,6 +333,9 @@ def take(data, s, api, review, model, apply, normalize):
     if why:
         return fail(s, api, why)
     s["draft"] = {"by": model, "dialog1": rows[:4], "dialog2": rows[4:]}
+    s.pop("goals", None)
+    if aims := goals(data):
+        s["goals"] = aims
     if strayed:
         s["draft"][PARTS[strayed[0]]] = []
     if "starter" in p:
@@ -438,8 +464,9 @@ def settle(s, api, review, apply):
         if lost or not rows:
             # A patched line comes back with the same word: its neighbours ask for it. The whole talk is written again.
             key = dialogue_generation.plan(s)[0]
+            aim = starter.FIRST_GOALS[PARTS.index(key)]
             c = s.setdefault("candidates", {})[key] = dialogue_generation.empty()
-            why = f"without {lost}, use only the words listed here" if rows else "about something else, " + starter.FIRST_TOPIC
+            why = f"without {lost}, use only the words listed here" if rows else f"about something else, {starter.FIRST_TOPIC}, here {aim}"
             c["errors"] = {"scene": "REBUILD_CONTEXT write another talk " + why}
             s["fix"]["dialogs"] = [["context"]]
             return

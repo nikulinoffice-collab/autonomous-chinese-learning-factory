@@ -10,6 +10,8 @@ from test_starter import FINE, OK, run, tool  # noqa: F401
 
 from acl_factory import dialogue_generation, draft, starter
 
+pytestmark = pytest.mark.usefixtures("anygoal")
+
 REAL = json.loads((Path(__file__).parent / "real_drafts.json").read_text())
 SHOP = [["苹果多少钱", "How much are the apples?"], ["苹果两块钱", "The apples are two yuan."], ["你要多少", "How many do you want?"], ["我要两块钱", "Two yuan's worth, please."]]
 WALK = [["你去哪儿", "Where are you going?"], ["我去李明家", "I'm going to Li Ming's home."], ["李明好吗", "Is Li Ming well?"], ["李明很好", "Li Ming is very well."]]

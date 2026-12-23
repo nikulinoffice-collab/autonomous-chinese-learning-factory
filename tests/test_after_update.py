@@ -11,6 +11,8 @@ from test_starter import BLIND, FINE, OK, ONE, TWO, before, run, tool  # noqa: F
 from acl_factory import agents, art, course_engine, directed, distribution, memory, motion, punctuation, recovery, starter, yunxi
 from acl_factory.lesson_v2 import Line, lesson_script
 
+pytestmark = pytest.mark.usefixtures("anygoal")
+
 MARKS = {"我是老师你呢": "我是老师，你呢"}
 
 

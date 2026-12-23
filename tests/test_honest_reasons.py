@@ -8,6 +8,8 @@ from test_starter import BLIND, FINE, OK, ONE, run, tool  # noqa: F401
 
 from acl_factory import agents, grammar_lab, section_repair, starter, story
 
+pytestmark = pytest.mark.usefixtures("anygoal")
+
 LINES = [["你好吗李明", "How are you, Li Ming?"], ["王芳好吗", "Is Wang Fang okay?"]]
 
 

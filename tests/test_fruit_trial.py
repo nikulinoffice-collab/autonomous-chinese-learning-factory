@@ -9,6 +9,8 @@ from test_starter import BLIND, FINE, OK, run, tool  # noqa: F401
 
 from acl_factory import agents, course_engine, free_routes, lesson_v2, model_routing, script_qa, section_repair, story
 
+pytestmark = pytest.mark.usefixtures("anygoal")
+
 SHOP = [["你好", "Hi."], ["我要苹果", "I want an apple."], ["多少 钱", "How much is it?"], ["二块", "Two yuan."]]
 TEA = [["茶多少钱", "How much is the tea?"], ["茶 二块", "The tea is two yuan."], ["我 要 茶", "I'll have the tea."], ["二块钱", "Two yuan, please."]]
 NONSENSE = [["李明要苹果", "Li Ming wants apples."], ["王芳多少钱", "Wang Fang, how much?"], ["二块钱钱", "Two yuan of money."], ["你好，李明", "Hello, Li Ming."]]

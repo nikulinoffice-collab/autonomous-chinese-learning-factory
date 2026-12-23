@@ -9,7 +9,7 @@ import pytest
 from acl_factory import agents, art, course_engine, free_routes, lesson_v2, script_qa, section_repair, starter, story
 from acl_factory.curriculum import Phrase
 
-pytestmark = pytest.mark.usefixtures("wordsfirst")
+pytestmark = pytest.mark.usefixtures("anygoal", "wordsfirst")
 
 OK = {"verdict": "PASS", "issues": []}
 FINE = {"early": False, "scenes": [{"happens": "Two people talk.", "bad": []}] * 2}
@@ -649,8 +649,8 @@ NAMED = [
     {"ideas": "names, health, jobs", "scene": "How to Say Your Name",
      "words": [[z, "x"] for z in ("你好", "你", "我", "叫", "什么", "名字", "不客气", "谢谢")]},
     {"dialogs": [["你好", "Hello!"], ["你叫什么名字", "What is your name?"], ["我叫李明", "My name is Li Ming."], ["你好李明", "Hello, Li Ming."]]},
-    {"dialogs": [["谢谢你安娜", "Thank you, Anna."], ["不客气李明", "You're welcome, Li Ming."],
-                 ["你叫什么", "What's your name?"], ["我叫汤姆", "I'm Tom."]]},
+    {"dialogs": [["你叫我什么", "What do you call me?"], ["我叫你安娜", "I call you Anna."],
+                 ["谢谢你李明", "Thank you, Li Ming."], ["不客气安娜", "You're welcome, Anna."]]},
     {"point": "叫", "broken": "我安娜叫", "grammar": "Put 叫 between the person and the name.", "homework": "Tell Li Ming your name",
      "examples": [["我叫安娜", "My name is Anna."], ["你叫王芳", "Your name is Wang Fang."]]},
 ]

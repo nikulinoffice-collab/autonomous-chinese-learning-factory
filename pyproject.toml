@@ -28,4 +28,4 @@ pythonpath = ["src"]
 testpaths = ["tests"]
 
 [tool.setuptools.package-data]
-acl_factory = ["mascot.b64", "voicepack/*.json", "voicepack/*.opus", "strokes.json", "neutral.json", "neutral.LICENSE.txt", "second.json", "second.LICENSE.txt", "standard.json", "ARPHICPL.TXT"]
+acl_factory = ["mascot.b64", "voicepack/*.json", "voicepack/*.opus", "strokes.json", "neutral.json", "neutral.LICENSE.txt", "second.json", "second.LICENSE.txt", "simplified.json", "simplified.LICENSE.txt", "standard.json", "ARPHICPL.TXT"]

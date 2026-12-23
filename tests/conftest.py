@@ -35,6 +35,13 @@ def anytopic(monkeypatch):
 
 
 @pytest.fixture
+def anygoal(monkeypatch):
+    """First lessons recorded before the rule "names, then how are you". tests/test_talk_goals.py covers that rule."""
+    monkeypatch.setattr("acl_factory.starter.off_goal", lambda p, known, part, lines: None)
+    monkeypatch.setattr("acl_factory.starter.goal_words", lambda part, have: [])
+
+
+@pytest.fixture
 def wordsfirst(monkeypatch):
     """The way after three useless drafts: the words are chosen first, then the talks are written."""
     monkeypatch.setattr("acl_factory.draft.TRIES", 0)

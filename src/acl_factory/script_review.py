@@ -2,7 +2,7 @@
 
 from . import grammar_lab, punctuation, starter
 from .repair import compact, decode
-from .story import ORDER, REVIEW, TALK
+from .story import FITS, ORDER, REVIEW, TALK
 
 CATEGORIES = [
     "safety",
@@ -38,6 +38,7 @@ def single(state, plan, digest, known=None):
     """Questions that are asked alone, and only once for the same text."""
     state.pop("review_step", None)
     state.pop("ordered", None)
+    state.pop("fitting", None)
     if not plan.get("closed"):
         return None
     done = state.setdefault("checked", {})
@@ -50,6 +51,10 @@ def single(state, plan, digest, known=None):
             return grammar_lab.question(state, digest)
         rows = punctuation.dressed(state["body"]["dialogs"], state.get("marks"))
         text = TALK + compact([rows[:4], rows[4:]])
+        # The code checks the first lesson, and an approved one is only made shorter or longer.
+        if known is not None and "starter" in plan and plan["starter"]["done"] and not state.get("unfit"):
+            state["fitting"] = True
+            text = text.replace('"bad":[]', '"fits":true,"bad":[]').replace("Talks: ", f"{FITS}Title: {state['body']['scene']}. Talks: ", 1)
         if known is None or not ordering(state, plan):
             return text
         state["ordered"] = True
@@ -60,8 +65,9 @@ def single(state, plan, digest, known=None):
     return None
 
 
-def scenes(obj):
+def scenes(obj, state=None):
     """Turn the short answer into the common verdict."""
+    state = state or {}
     found = obj.get("scenes")
     if not isinstance(found, list) or len(found) != 2:
         raise ValueError("scenes")
@@ -72,6 +78,10 @@ def scenes(obj):
             type(k) != int or not 1 <= k <= 4 for k in bad
         ):
             raise ValueError("scenes")
+        if state.get("fitting") and x.get("fits") is False:
+            state["unfit"] = True  # refused once in a lesson, a second time would only cost requests
+            issues += [["dialogs", 4 * i + k, "P1", "task"] for k in range(4)]
+            continue
         issues += [["dialogs", 4 * i + k - 1, "P1", "natural"] for k in sorted(set(bad))]
     return {"verdict": "FAIL" if issues else "PASS", "issues": issues}
 
@@ -143,7 +153,7 @@ def expand(raw, state=None, digest=None):
         early = obj.get("early") if state.get("ordered") else False
         if type(early) != bool:
             raise ValueError("early")
-        obj = scenes(obj)
+        obj = scenes(obj, state)
         if early:
             state["early"], obj = True, {"verdict": "PASS", "issues": []}
     elif step == "rule":

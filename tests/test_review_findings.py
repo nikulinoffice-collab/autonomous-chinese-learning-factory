@@ -18,6 +18,8 @@ from acl_factory import (
 )
 from acl_factory.curriculum import Phrase
 
+pytestmark = pytest.mark.usefixtures("anygoal")
+
 HERE = Path(__file__).parent
 
 

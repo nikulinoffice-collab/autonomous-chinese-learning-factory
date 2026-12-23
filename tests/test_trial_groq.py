@@ -6,6 +6,8 @@ from test_starter import FINE, OK, reply, tool  # noqa: F401
 
 from acl_factory import free_routes
 
+pytestmark = pytest.mark.usefixtures("anygoal")
+
 QWEN, LARGE = free_routes.REVIEWERS
 SMALL = free_routes.GROQ
 FREE = [f"test/{c}:free" for c in "abc"]

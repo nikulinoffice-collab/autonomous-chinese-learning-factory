@@ -9,6 +9,8 @@ from test_starter import BLIND, FINE, OK, THREE, run, tool  # noqa: F401
 
 from acl_factory import course_engine, draft, gateway, model_routing, script_review, section_repair, starter, story
 
+pytestmark = pytest.mark.usefixtures("anygoal")
+
 # Twenty-eight first drafts of three free models, measured on December 23. The sample was about tea and coffee.
 MEASURED = json.loads((Path(__file__).parent / "measured_drafts.json").read_text())
 DRINKS = [["你喝茶吗", "Do you drink tea?"], ["我不喝茶", "I don't drink tea."], ["你要水吗", "Do you want water?"], ["我要水", "I want water."]]

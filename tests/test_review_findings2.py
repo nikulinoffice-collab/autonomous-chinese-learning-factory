@@ -12,6 +12,8 @@ from test_starter import FINE, OK, run, tool  # noqa: F401
 
 from acl_factory import dialogue_generation, draft, free_routes, gateway, model_routing, punctuation, section_repair, staged, starter, story
 
+pytestmark = pytest.mark.usefixtures("anygoal")
+
 
 # 1. The real way of an error from Groq to the code, not a stand-in for it.
 def answer(monkeypatch, status, error):

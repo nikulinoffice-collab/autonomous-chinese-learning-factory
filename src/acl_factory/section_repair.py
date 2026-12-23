@@ -236,7 +236,7 @@ def restart(s, day):
     s.update(body={}, owners={}, fix={}, pending={}, fails={}, avoid={}, rejections={}, turned={}, spent=0, stalled=0, restarted=day)
     for k in (
         "slots locked contributors candidates row_authors dialogue_ok rule rule_fails checked "
-        "review_step ordered review165 local_qa verdict reviewer route source units rebuilt draft drafts talk_words regloss"
+        "review_step ordered review165 local_qa verdict reviewer route source units rebuilt draft drafts talk_words goals fitting regloss"
     ).split():
         s.pop(k, None)
 

@@ -8,6 +8,8 @@ from test_starter import ALONE, BLIND, FINE, OK, ONE, THREE, before, reply, run,
 
 from acl_factory import agents, course_engine, draft, memory, starter, story
 
+pytestmark = pytest.mark.usefixtures("anygoal")
+
 GRAMMAR = {"point": "叫", "broken": "我安娜叫", "grammar": "Put 叫 between the person and the name.", "homework": "Tell a new friend your name",
            "examples": [["我叫安娜", "My name is Anna."], ["你叫什么", "What is your name?"]]}
 ASK = lambda text: BLIND(text, ("我安娜叫",))  # noqa: E731
