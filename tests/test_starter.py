@@ -10,7 +10,7 @@ from acl_factory import agents, art, course_engine, free_routes, lesson_v2, scri
 from acl_factory.curriculum import Phrase
 
 OK = {"verdict": "PASS", "issues": []}
-FINE = {"scenes": [{"happens": "Two people talk.", "bad": []}] * 2}
+FINE = {"early": False, "scenes": [{"happens": "Two people talk.", "bad": []}] * 2}
 # Written for this test only. The factory writes its own lessons.
 ONE = [
     {"ideas": "greeting people, asking about health, saying goodbye", "scene": "How to Greet People",
@@ -130,7 +130,7 @@ def test_factory_invents_the_topic_within_the_level(tool):
     fix = {"scene": "How to Greet People", "words": [["谢谢", "thank you"]]}
     data, sent, passed = run(tool, [odd, fix, *ONE[1:], FINE, BLIND, OK], 1)
     assert passed and data["body"]["scene"] == "How to Greet People"
-    assert "three things this learner" in sent[0] and starter.TITLE_RULE in sent[0] and starter.TITLE_RULE in sent[1]
+    assert "three small next steps" in sent[0] and starter.TITLE_RULE in sent[0] and starter.TITLE_RULE in sent[1]
     assert data["body"]["words"][0] == ["你好", "hello"]  # the checked translation
 
 
@@ -260,7 +260,7 @@ def test_factory_continues_alone_after_the_word_list(tool):
     job, _, passed = tool.trial(12, send, [f"test/{c}:free" for c in "abcdefgh"], history=history)
     assert passed and job.state["work152"][0]["data"]["body"]["scene"] == "Planning a Weekend Trip"
     assert max(len(t.encode()) for t in sent[:4]) <= 3744 - 650  # leaves 650 tokens for the answer
-    assert "6 to 8 new words" in sent[0] and "three things this learner" in sent[0]
+    assert "6 to 8 new words" in sent[0] and "three small next steps" in sent[0]
     # Basic words stay visible to the writer however long the course is.
     assert {"你", "我", "吗", "北京", "谁", "有", "没有", "的", "朋友"} <= set(shown(sent[1]))
     assert "earlier_rules" in sent[3] and "Rule number" in sent[3]
@@ -405,7 +405,7 @@ OTHER = [
 ]
 
 
-def test_lesson_changes_words_when_every_rule_is_refused(tool):
+def test_lesson_changes_words_when_every_rule_is_refused(tool, anytopic):
     blind = lambda text: BLIND(text, ("他是不老师",))  # noqa: E731
     data, sent, passed = run(tool, [*ONE[:3], *BAD, MA, FINE, NO, HEN, NO, *OTHER, FINE, blind, OK], 1, calls=30)
     taught = [x for x in sent if "fact_to_teach" in x and "Return ONLY" in x]
@@ -699,7 +699,7 @@ def test_writer_is_never_asked_for_an_ending_it_may_not_use(tool):
     assert "ending" not in story.rules({"我"}) and "吧" in starter.GLOSS
 
 
-def test_writer_learns_why_a_whole_talk_was_refused(tool):
+def test_writer_learns_why_a_whole_talk_was_refused(tool, anytopic):
     single = {"dialogs": [["你好", "Hello!"], ["你好吗他好吗", "Are you well? Is he?"], ["他", "Him."], ["谢谢", "Thanks."]]}
     data, sent, passed = run(tool, [ONE[0], single, *ONE[1:], FINE, BLIND, OK], 1)
     assert passed and "REBUILD_CONTEXT need two turns longer" in sent[2]

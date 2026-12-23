@@ -347,7 +347,7 @@ def brief(p, history, candidate=None):
     if "starter" in p:
         return (
             f"Lesson {p['starter']['number']} of a course that began from zero, {LEVELS[p['level'] - 1]}. "
-            f"Avoid repeating titles: {context}. "
+            + (f"Avoid repeating titles: {context}. " if context else "")
         )
     rule = p.get("anchor") or p["form"]
     return (

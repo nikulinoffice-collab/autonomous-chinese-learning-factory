@@ -23,14 +23,14 @@ def test_a_draft_with_far_too_many_words_is_written_again(tool):  # noqa: F811
     assert "two short talks" in sent[1]
 
 
-def test_the_good_talk_stays_with_all_its_words(tool):  # noqa: F811
+def test_the_good_talk_stays_with_all_its_words(tool, anytopic):  # noqa: F811
     """钱 was thrown out for 谢谢 of the bad second talk, and there was no 你 to speak to anybody."""
     data, sent, passed = run(tool, [REAL["fruit"], {"dialogs": SHOP}, RULE | {"examples": [["你要苹果", "You want apples."], ["我要两块苹果", "I want two yuan of apples."]], "broken": "要我两块苹果"}, FINE, WRONG, OK], 1)
     assert [z for z, _ in data["body"]["words"]] == ["你", "你好", "我", "要", "苹果", "多少", "钱", "两块"]
     assert passed and len(sent) == 6 and "谢谢" in sent[1].split('"fix"')[1]
 
 
-def test_the_rest_of_a_draft_is_written_with_its_own_words(tool):  # noqa: F811
+def test_the_rest_of_a_draft_is_written_with_its_own_words(tool, anytopic):  # noqa: F811
     _, sent, _ = run(tool, [REAL["hello"], {"dialogs": WALK}], 1)
     vocab = json.JSONDecoder().raw_decode(sent[1].split('"vocab":')[1])[0]
     assert [z for z, _ in vocab] == ["你", "好", "吗", "我", "很", "再见", "去", "哪儿"]

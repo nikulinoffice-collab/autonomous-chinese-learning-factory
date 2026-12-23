@@ -18,7 +18,7 @@ RULE = {"point": "要", "grammar": "要 comes directly before the thing wanted."
 WRONG = lambda t: BLIND(t, ("要我两块苹果", "要我二块苹果"))  # noqa: E731
 
 
-def test_the_whole_lesson_passes_in_five_requests(tool):  # noqa: F811
+def test_the_whole_lesson_passes_in_five_requests(tool, anytopic):  # noqa: F811
     """Its words were heard three times. That was refused after the grammar, and both talks were written again."""
     data, sent, passed = run(tool, [whole(SHOP, TEA, LISTED, "How to Buy Fruit"), RULE, FINE, WRONG, OK], 1)
     assert passed and len(sent) == 5
@@ -39,7 +39,7 @@ def test_the_lesson_of_the_trial_has_enough_words_to_listen_for():
     script_qa.audit(1, lesson_v2.lesson_script(1, unit), unit)
 
 
-def test_the_strange_second_talk_is_refused_with_reasons(tool):  # noqa: F811
+def test_the_strange_second_talk_is_refused_with_reasons(tool, anytopic):  # noqa: F811
     data, sent, passed = run(tool, [whole(SHOP, NONSENSE, LISTED, "How to Buy Fruit"), {"dialogs": TEA}, RULE, FINE, WRONG, OK], 1)
     assert "钱钱 is no word" in sent[1] and "LATE_GREETING" in sent[1]
 
@@ -79,7 +79,7 @@ def test_what_no_native_says(z, e, bad):
     assert bool(story.unsaid(z, e)) == bad
 
 
-def test_an_example_is_checked_like_a_talk(tool):  # noqa: F811
+def test_an_example_is_checked_like_a_talk(tool, anytopic):  # noqa: F811
     bad = {**RULE, "examples": [["我要二块钱钱", "I want two yuan."], RULE["examples"][1]], "broken": "要我二块茶"}
     _, sent, _ = run(tool, [whole(SHOP, TEA, LISTED, "How to Buy Fruit"), bad, {"examples": [RULE["examples"][0]]}, FINE, WRONG, OK], 1)
     assert "钱钱 is no word" in sent[2]

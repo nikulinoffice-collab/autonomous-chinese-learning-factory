@@ -24,3 +24,11 @@ def markers():
         items[18:21],
         "X",
     )
+
+
+@pytest.fixture
+def anytopic(monkeypatch):
+    """Old recorded first lessons are about shopping. Their other slips still must not cost requests."""
+    from acl_factory import starter
+
+    monkeypatch.setattr(starter, "newcomer", lambda p, known: False)

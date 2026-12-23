@@ -18,12 +18,16 @@ RULES = (
 )
 
 
-def rules(known=None):
+def rules(known=None, first=False):
     """The rules without endings the learner has not met. Asking for 吧 and then refusing it wastes requests."""
     if known is None:
         return RULES
     left = " ".join(z for z in ENDINGS if z in known)
-    return RULES.replace(" and a natural ending (吗 吧 了 呢)", f" and a natural ending ({left})" if left else "")
+    text = RULES.replace(" and a natural ending (吗 吧 了 呢)", f" and a natural ending ({left})" if left else "")
+    if first:  # wanting a thing leads to drinks
+        text = text.replace("A wants or needs something", "A wants to know something about B").replace(" at home or in a shop", "")
+        text = text.replace("Bare verb+noun turns like 加牛奶 or 拿杯子 are wrong. ", "")
+    return text
 
 
 EXAMPLE = (
@@ -33,11 +37,20 @@ EXAMPLE = (
     ("用我的吧", "Here, use mine."),
 )
 # For lessons with very short turns. A sample longer than the lesson allows teaches the wrong length.
+# It shows how eight words carry two talks. Models copy a sample rather than a rule: one with ten words in a
+# single talk about tea brought twelve words and drinks in nearly every first lesson.
+FIRST_WORDS = ("你", "有", "猫", "吗", "我", "没有", "狗", "呢")
 FIRST_EXAMPLE = (
-    ("你要茶吗", "Do you want tea?"),
-    ("不要，谢谢", "No, thank you."),
-    ("咖啡呢", "How about coffee?"),
-    ("好，我要咖啡", "Okay, I'll have coffee."),
+    ("你有猫吗", "Do you have a cat?"),
+    ("我没有猫", "I don't have a cat."),
+    ("狗呢", "How about a dog?"),
+    ("我有狗", "I have a dog."),
+)
+FIRST_AGAIN = (
+    ("王芳有狗吗", "Does Wang Fang have a dog?"),
+    ("没有，王芳有猫", "No, Wang Fang has a cat."),
+    ("李明呢", "How about Li Ming?"),
+    ("李明有狗", "Li Ming has a dog."),
 )
 
 
@@ -76,6 +89,11 @@ TALK = (
     "or a native would not say it. 不是我的 and 不是，我的 differ, so a wrong ， is bad too, a missing one is fine. Short everyday turns are fine, greetings too. "
     'Return only JSON {"scenes":[{"happens":"one short sentence","bad":[]},{"happens":"one short sentence","bad":[]}]}. '
     "bad lists the wrong turn numbers 1-4 of that talk. Talks: "
+)
+# Asked with it once per lesson. The code cannot know what a beginner needs first.
+ORDER = (
+    "Also judge the order of the course: early is true only if this topic clearly needs simpler or more common everyday talk "
+    "that the learner has not had yet, else false. The learner began from zero. "
 )
 PLAN = "one sentence: who A and B are, where, what A wants, how it ends"
 STYLE = "Style sample on another topic, never copy it: "
@@ -192,7 +210,7 @@ def scene(rows, least=MIN_HANZI):
     copied = {z for z, _ in EXAMPLE}
     if any(z in copied for z, _ in rows):
         return {"scene": "COPIED_SAMPLE"}
-    simple = {re.sub("，", "", z) for z, _ in FIRST_EXAMPLE}
+    simple = {re.sub("，", "", z) for z, _ in FIRST_EXAMPLE + FIRST_AGAIN}
     if sum(z in simple for z, _ in rows) > 2:
         return {"scene": "COPIED_SAMPLE write about something else"}
     loose = [i for i, (z, _) in enumerate(rows) if not SPOKEN.search(z)]

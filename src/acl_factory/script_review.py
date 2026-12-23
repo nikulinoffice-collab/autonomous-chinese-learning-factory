@@ -1,8 +1,8 @@
 """Independent, bounded audits. Only complete coverage may unlock CP08."""
 
-from . import grammar_lab, punctuation
+from . import grammar_lab, punctuation, starter
 from .repair import compact, decode
-from .story import REVIEW, TALK
+from .story import ORDER, REVIEW, TALK
 
 CATEGORIES = [
     "safety",
@@ -22,6 +22,11 @@ CATEGORIES = [
 SIMPLE_BYTES = 2544
 
 
+def ordering(state, plan):
+    """Is this topic the next step? The first one is checked by the code, and a second refusal would only cost requests."""
+    return bool("starter" in plan and plan["starter"]["done"] and "too_early" not in state)
+
+
 def step_digest(state, step, digest):
     body, owners = state["body"], state["owners"]
     if step == "talk":
@@ -29,9 +34,10 @@ def step_digest(state, step, digest):
     return digest([body["grammar"], body["examples"], state["rule"], owners.get("grammar")])
 
 
-def single(state, plan, digest):
+def single(state, plan, digest, known=None):
     """Questions that are asked alone, and only once for the same text."""
     state.pop("review_step", None)
+    state.pop("ordered", None)
     if not plan.get("closed"):
         return None
     done = state.setdefault("checked", {})
@@ -43,7 +49,14 @@ def single(state, plan, digest):
         if step == "rule":
             return grammar_lab.question(state, digest)
         rows = punctuation.dressed(state["body"]["dialogs"], state.get("marks"))
-        return TALK + compact([rows[:4], rows[4:]])
+        text = TALK + compact([rows[:4], rows[4:]])
+        if known is None or not ordering(state, plan):
+            return text
+        state["ordered"] = True
+        # One question more in the same request.
+        return text.replace("Return only JSON {", ORDER + 'Return only JSON {"early":false,') + " Course " + compact(
+            {"earlier_topics": plan["starter"]["done"][-8:], "known": starter.recall(known, shown=400), "topic": state["body"]["scene"]}
+        )
     return None
 
 
@@ -127,7 +140,12 @@ def expand(raw, state=None, digest=None):
     obj = decode(raw)
     step = (state or {}).get("review_step")
     if step == "talk":
+        early = obj.get("early") if state.get("ordered") else False
+        if type(early) != bool:
+            raise ValueError("early")
         obj = scenes(obj)
+        if early:
+            state["early"], obj = True, {"verdict": "PASS", "issues": []}
     elif step == "rule":
         obj = grammar_lab.answer(obj, state, digest)
     if type(obj.get("issues")) != list or len(obj["issues"]) > 8:

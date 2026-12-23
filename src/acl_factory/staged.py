@@ -266,7 +266,9 @@ def instruction(role, s, api, review, u=None):
         if getattr(api, "smart", False):
             from . import script_review
 
-            return script_review.single(s, p, digest) or script_review.prompt(
+            return script_review.single(
+                s, p, digest, None if getattr(api, "correction", None) else api.history
+            ) or script_review.prompt(
                 s, head, u, review, digest
             )
         audit = head + (
@@ -630,6 +632,13 @@ def produce(n, api, review, pool):
         s.pop("retry_at", None)
     for _ in range(8):
         role = phase(s)
+        if s.pop("early", None):
+            # Another model says that a beginner needs something simpler first. Asked once per lesson.
+            title = s["body"]["scene"]
+            section_repair.restart(s, s.get("restarted"))
+            s["too_early"] = title
+            save("CP01")
+            role = phase(s)
         circles = smart and section_repair.stuck(s, api)
         if circles or (smart and section_repair.exhausted(s, role, api)):
             day = int(time.time()) // 86400

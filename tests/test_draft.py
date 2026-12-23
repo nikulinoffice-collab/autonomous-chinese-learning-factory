@@ -19,7 +19,7 @@ HOLE = [MEET[0], ["", ""], *MEET[2:]], [*AGAIN[:3], ["很好", "Very good."]]
 
 
 def whole(first, second, words=(), scene="How to Say Your Name"):
-    return {"ideas": "a, b, c", "scene": scene, "plan": "Two people meet.", "dialogs": [*first, *second], "words": [list(w) for w in words]}
+    return {"ideas": "a, b, c", "title": scene, "plan": "Two people meet.", "dialogs": [*first, *second], "words": [list(w) for w in words]}
 
 
 def test_a_lesson_takes_five_requests(tool):  # noqa: F811
@@ -43,7 +43,7 @@ def test_only_the_bad_talk_is_written_again(tool):  # noqa: F811
     assert [z for z, _ in data["body"]["dialogs"][:4]] == ["你好吗", "我很好", "你叫什么名字", "我叫王芳"]
 
 
-def test_a_talk_with_too_many_words_is_written_again_as_a_whole(tool):  # noqa: F811
+def test_a_talk_with_too_many_words_is_written_again_as_a_whole(tool, anytopic):  # noqa: F811
     """The kept lines would ask for the refused word again."""
     second = [["你喝咖啡吗", "Do you drink coffee?"], ["我不喝咖啡", "I don't drink coffee."], ["你要茶吗", "Do you want tea?"], ["谢谢", "Thank you."]]
     data, sent, passed = run(tool, [whole(MEET, second), {"dialogs": AGAIN}, GRAMMAR, FINE, ASK, OK], 1)

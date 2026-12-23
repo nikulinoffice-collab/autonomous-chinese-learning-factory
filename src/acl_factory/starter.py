@@ -79,6 +79,41 @@ FACTS = (
 TITLE = re.compile(r"(?:How to [A-Za-z]|[A-Z][a-z]+ing [A-Za-z])")
 TITLE_RULE = "start with How to, or with a word ending in ing"
 
+# Two strangers: hello, names, how they are, who they are. Drinks and prices are for people who can say hello.
+PERSON = "(?:[我你您他她们]|" + "|".join(NAMES) + ")"
+MEETING = re.compile(
+    f"[你您]好|再见|明天见|叫|名字|认识|谁|{PERSON}不?是|{PERSON}呢|是{PERSON}|(?:^|{PERSON})[也都很不]+(?:好|忙|累|高兴)|{PERSON}(?:好|忙|累|高兴)"
+)
+MEETING_TITLE = re.compile(r"(?i)\b(?:hello|hi|greet\w*|goodbye|meet\w*|names?|introduc\w*|yourself|friends?|people|someone|somebody|strangers?|how .* (?:are|is)|talk\w*|chat\w*|know)\b")
+FIRST_TOPIC = "this is the first lesson, people say 你好 and get to know each other, nothing else yet"
+
+
+def newcomer(p, known):
+    """Nobody has taught this learner a word."""
+    return "starter" in p and not known
+
+
+def off_topic(p, known, *talks):
+    """Why these talks are no first lesson, or None. Lines that are still missing are not judged."""
+    if not newcomer(p, known):
+        return None
+    for talk in talks:
+        # 你好 before 我要牛奶 makes no greeting of it.
+        said = [re.sub("^你好(?!吗)", "", z) for z in talk if z]
+        if 2 * sum(not z or z in NAMES or bool(MEETING.search(z)) for z in said) < len(said):
+            return FIRST_TOPIC
+    lines = [z for talk in talks for z in talk]
+    return FIRST_TOPIC if all(lines) and len(lines) == 8 and not any("你好" in z for z in lines) else None
+
+
+def untitled(p, scene, known):
+    """Why this is no title for the lesson, or None."""
+    if not TITLE.match(scene):
+        return TITLE_RULE
+    if newcomer(p, known) and not MEETING_TITLE.search(scene):
+        return FIRST_TOPIC
+    return None
+
 
 def words_open(known):
     """The next words of the start list, or nothing once the factory is on its own."""
@@ -198,8 +233,8 @@ def topic_defects(p, scene, rows, refused=(), known=(), spoken=None):
 
     spoken: words taken from finished talks. They stay as they are, only their gloss may change."""
     plan, errors = p["starter"], {}
-    if isinstance(scene, str) and not TITLE.match(scene):
-        errors["scene"] = TITLE_RULE
+    if isinstance(scene, str) and (why := untitled(p, scene, known)):
+        errors["scene"] = why
     chosen = [r[0] for r in rows if r]
     if spoken:
         return errors | {f"words[{i}]": "keep the word " + z for i, (z, r) in enumerate(zip(spoken, rows, strict=False)) if r and r[0] != z}
