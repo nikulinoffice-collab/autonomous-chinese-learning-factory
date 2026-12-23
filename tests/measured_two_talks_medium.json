@@ -1,0 +1,1077 @@
+[
+ {
+  "thinking": "medium",
+  "lesson": 1,
+  "talk": 1,
+  "status": 200,
+  "answer": {
+   "english": [
+    "Anna: What's your name?",
+    "Tom: I'm Tom, and you?",
+    "Anna: I'm Anna.",
+    "Tom: Nice to meet you, Anna."
+   ],
+   "dialogs": [
+    [
+     "你叫什么？",
+     "What's your name?"
+    ],
+    [
+     "我叫汤姆，你呢？",
+     "I'm Tom, and you?"
+    ],
+    [
+     "我叫安娜。",
+     "I'm Anna."
+    ],
+    [
+     "很高兴认识你，安娜。",
+     "Nice to meet you, Anna."
+    ]
+   ],
+   "words": [
+    [
+     "你",
+     "you"
+    ],
+    [
+     "叫",
+     "to be called"
+    ],
+    [
+     "什么",
+     "what"
+    ],
+    [
+     "我",
+     "I"
+    ],
+    [
+     "呢",
+     "question particle"
+    ],
+    [
+     "很",
+     "very"
+    ],
+    [
+     "高兴",
+     "glad"
+    ],
+    [
+     "认识",
+     "to meet"
+    ]
+   ],
+   "title": "How to introduce yourself"
+  }
+ },
+ {
+  "thinking": "medium",
+  "lesson": 1,
+  "talk": 2,
+  "status": 200,
+  "answer": {
+   "english": [
+    "Anna: How are you, Tom?",
+    "Tom: I'm good, Anna. And you?",
+    "Anna: I'm fine, thanks. And you?",
+    "Tom: I'm fine too."
+   ],
+   "dialogs": [
+    [
+     "汤姆，你好吗？",
+     "How are you, Tom?"
+    ],
+    [
+     "我好，安娜。你呢？",
+     "I'm good, Anna. And you?"
+    ],
+    [
+     "我好，谢谢。你呢？",
+     "I'm fine, thanks. And you?"
+    ],
+    [
+     "我也好。",
+     "I'm fine too."
+    ]
+   ],
+   "words": [
+    [
+     "好",
+     "good"
+    ],
+    [
+     "吗",
+     "question particle"
+    ],
+    [
+     "谢谢",
+     "thanks"
+    ],
+    [
+     "也",
+     "also"
+    ]
+   ]
+  }
+ },
+ {
+  "thinking": "medium",
+  "lesson": 2,
+  "talk": 1,
+  "status": 200,
+  "answer": {
+   "english": [
+    "Li Ming: I'm Li Ming, you?",
+    "Anna: I'm Anna, you?",
+    "Li Ming: I'm Li Ming.",
+    "Anna: Nice meeting."
+   ],
+   "dialogs": [
+    [
+     "我李明，你呢？",
+     "I'm Li Ming, you?"
+    ],
+    [
+     "我安娜，你？",
+     "I'm Anna, you?"
+    ],
+    [
+     "我李明。",
+     "I'm Li Ming."
+    ],
+    [
+     "好认识。",
+     "Nice meeting."
+    ]
+   ],
+   "words": [
+    [
+     "我",
+     "I"
+    ],
+    [
+     "你",
+     "you"
+    ],
+    [
+     "呢",
+     "and you"
+    ],
+    [
+     "好",
+     "nice"
+    ],
+    [
+     "认识",
+     "meet"
+    ]
+   ],
+   "title": "How to exchange names"
+  }
+ },
+ {
+  "thinking": "medium",
+  "lesson": 2,
+  "talk": 2,
+  "status": 400,
+  "answer": null
+ },
+ {
+  "thinking": "medium",
+  "lesson": 3,
+  "talk": 1,
+  "status": 200,
+  "answer": {
+   "english": [
+    "Tom: What's your name?",
+    "Wang Fang: I'm Wang Fang. What's yours?",
+    "Tom: I'm Tom.",
+    "Wang Fang: Nice to meet you, Tom."
+   ],
+   "dialogs": [
+    [
+     "你叫什么名字？",
+     "What's your name?"
+    ],
+    [
+     "我叫王芳，你呢？",
+     "I'm Wang Fang. What's yours?"
+    ],
+    [
+     "我叫汤姆。",
+     "I'm Tom."
+    ],
+    [
+     "很高兴认识你，汤姆。",
+     "Nice to meet you, Tom."
+    ]
+   ],
+   "words": [
+    [
+     "你",
+     "you"
+    ],
+    [
+     "叫",
+     "to be called"
+    ],
+    [
+     "什么",
+     "what"
+    ],
+    [
+     "名字",
+     "name"
+    ],
+    [
+     "我",
+     "I"
+    ],
+    [
+     "呢",
+     "question particle"
+    ],
+    [
+     "很",
+     "very"
+    ],
+    [
+     "高兴",
+     "happy"
+    ],
+    [
+     "认识",
+     "to meet"
+    ]
+   ],
+   "title": "How to introduce names"
+  }
+ },
+ {
+  "thinking": "medium",
+  "lesson": 3,
+  "talk": 2,
+  "status": 200,
+  "answer": {
+   "english": [
+    "Tom: How are you?",
+    "Wang Fang: Good, and you?",
+    "Tom: Fine, thanks.",
+    "Wang Fang: Great."
+   ],
+   "dialogs": [
+    [
+     "好，好？",
+     "How are you?"
+    ],
+    [
+     "好啊，好？",
+     "Good, and you?"
+    ],
+    [
+     "好，谢谢。",
+     "Fine, thanks."
+    ],
+    [
+     "好，好！",
+     "Great."
+    ]
+   ],
+   "words": [
+    [
+     "好",
+     "good"
+    ],
+    [
+     "啊",
+     "(particle)"
+    ],
+    [
+     "谢谢",
+     "thanks"
+    ]
+   ]
+  }
+ },
+ {
+  "thinking": "medium",
+  "lesson": 4,
+  "talk": 1,
+  "status": 200,
+  "answer": {
+   "english": [
+    "Wang Fang: What is your name?",
+    "Li Ming: I am Li Ming.",
+    "Wang Fang: Your name?",
+    "Li Ming: I'm Li Ming."
+   ],
+   "dialogs": [
+    [
+     "你叫什么？",
+     "What is your name?"
+    ],
+    [
+     "我叫李明。",
+     "I am Li Ming."
+    ],
+    [
+     "你的名字？",
+     "Your name?"
+    ],
+    [
+     "我叫李明呀。",
+     "I'm Li Ming."
+    ]
+   ],
+   "words": [
+    [
+     "你",
+     "you"
+    ],
+    [
+     "叫",
+     "called"
+    ],
+    [
+     "什么",
+     "what"
+    ],
+    [
+     "我",
+     "I"
+    ],
+    [
+     "的",
+     "possessive"
+    ],
+    [
+     "名字",
+     "name"
+    ],
+    [
+     "呀",
+     "(sentence particle)"
+    ]
+   ],
+   "title": "How to learn names"
+  }
+ },
+ {
+  "thinking": "medium",
+  "lesson": 4,
+  "talk": 2,
+  "status": 200,
+  "answer": {
+   "english": [
+    "Wang Fang: How are you?",
+    "Li Ming: I'm fine, thanks. And you?",
+    "Wang Fang: I'm fine too, thanks.",
+    "Li Ming: Great."
+   ],
+   "dialogs": [
+    [
+     "你好吗？",
+     "How are you?"
+    ],
+    [
+     "很好，谢谢。你呢？",
+     "I'm fine, thanks. And you?"
+    ],
+    [
+     "我也很好，谢谢。",
+     "I'm fine too, thanks."
+    ],
+    [
+     "好的。",
+     "Great."
+    ]
+   ],
+   "words": [
+    [
+     "好",
+     "good"
+    ],
+    [
+     "很",
+     "very"
+    ],
+    [
+     "谢谢",
+     "thanks"
+    ],
+    [
+     "呢",
+     "how about"
+    ],
+    [
+     "也",
+     "also"
+    ]
+   ]
+  }
+ },
+ {
+  "thinking": "medium",
+  "lesson": 5,
+  "talk": 1,
+  "status": 200,
+  "answer": {
+   "english": [
+    "Tom: Your name?",
+    "Li Ming: Li Ming. You?",
+    "Tom: Tom.",
+    "Li Ming: Okay."
+   ],
+   "dialogs": [
+    [
+     "你叫什么？",
+     "Your name?"
+    ],
+    [
+     "李明，你呢？",
+     "Li Ming. You?"
+    ],
+    [
+     "汤姆。",
+     "Tom."
+    ],
+    [
+     "好的。",
+     "Okay."
+    ]
+   ],
+   "words": [
+    [
+     "你的",
+     "your"
+    ],
+    [
+     "名字",
+     "name"
+    ],
+    [
+     "你",
+     "you"
+    ],
+    [
+     "好",
+     "okay"
+    ]
+   ],
+   "title": "How to Say Names"
+  }
+ },
+ {
+  "thinking": "medium",
+  "lesson": 5,
+  "talk": 2,
+  "status": 200,
+  "answer": {
+   "english": [
+    "Tom: How are you?",
+    "Li Ming: I'm fine, thank you.",
+    "Tom: How about you?",
+    "Li Ming: I'm good too."
+   ],
+   "dialogs": [
+    [
+     "你好吗，？",
+     "How are you?"
+    ],
+    [
+     "我很好，谢，",
+     "I'm fine, thank you."
+    ],
+    [
+     "你呢，？",
+     "How about you?"
+    ],
+    [
+     "我也好，",
+     "I'm good too."
+    ]
+   ],
+   "words": [
+    [
+     "吗",
+     "question particle"
+    ],
+    [
+     "我",
+     "I"
+    ],
+    [
+     "很",
+     "very"
+    ],
+    [
+     "谢",
+     "thanks"
+    ],
+    [
+     "也",
+     "also"
+    ]
+   ]
+  }
+ },
+ {
+  "thinking": "medium",
+  "lesson": 6,
+  "talk": 1,
+  "status": 200,
+  "answer": {
+   "english": [
+    "Anna: What's your name?",
+    "Tom: I'm Tom. What's yours?",
+    "Anna: I'm Anna.",
+    "Tom: Nice to meet you."
+   ],
+   "dialogs": [
+    [
+     "你叫什么？",
+     "What's your name?"
+    ],
+    [
+     "我叫汤姆，你呢？",
+     "I'm Tom. What's yours?"
+    ],
+    [
+     "我叫安娜。",
+     "I'm Anna."
+    ],
+    [
+     "很高兴认识你。",
+     "Nice to meet you."
+    ]
+   ],
+   "words": [
+    [
+     "你",
+     "you"
+    ],
+    [
+     "叫",
+     "to be called"
+    ],
+    [
+     "我",
+     "I"
+    ],
+    [
+     "呢",
+     "(question particle)"
+    ],
+    [
+     "很",
+     "very"
+    ],
+    [
+     "高兴",
+     "glad"
+    ],
+    [
+     "认识",
+     "to meet"
+    ]
+   ],
+   "title": "How to Greet"
+  }
+ },
+ {
+  "thinking": "medium",
+  "lesson": 6,
+  "talk": 2,
+  "status": 200,
+  "answer": {
+   "english": [
+    "Anna: How are you?",
+    "Tom: I'm good, you?",
+    "Anna: I'm fine, and you?",
+    "Tom: I'm good too."
+   ],
+   "dialogs": [
+    [
+     "你好吗？",
+     "How are you?"
+    ],
+    [
+     "我很好，你呢？",
+     "I'm good, you?"
+    ],
+    [
+     "我也很好，你呢？",
+     "I'm fine, and you?"
+    ],
+    [
+     "我也很好。",
+     "I'm good too."
+    ]
+   ],
+   "words": [
+    [
+     "好",
+     "good"
+    ],
+    [
+     "吗",
+     "question particle"
+    ],
+    [
+     "也",
+     "also"
+    ]
+   ]
+  }
+ },
+ {
+  "thinking": "medium",
+  "lesson": 7,
+  "talk": 1,
+  "status": 200,
+  "answer": {
+   "english": [
+    "Li Ming: What's your name?",
+    "Anna: I'm Anna. What's yours?",
+    "Li Ming: I'm Li Ming.",
+    "Anna: Nice to meet you."
+   ],
+   "dialogs": [
+    [
+     "你叫什么？",
+     "What's your name?"
+    ],
+    [
+     "我叫安娜，你呢？",
+     "I'm Anna, and you?"
+    ],
+    [
+     "我叫李明。",
+     "I'm Li Ming."
+    ],
+    [
+     "很高兴认识你。",
+     "Nice to meet you."
+    ]
+   ],
+   "words": [
+    [
+     "你",
+     "you"
+    ],
+    [
+     "叫",
+     "called"
+    ],
+    [
+     "什么",
+     "what"
+    ],
+    [
+     "我",
+     "I"
+    ],
+    [
+     "呢",
+     "you?"
+    ],
+    [
+     "很",
+     "very"
+    ],
+    [
+     "高兴",
+     "happy"
+    ],
+    [
+     "认识",
+     "meet"
+    ]
+   ],
+   "title": "How to Introduce Names"
+  }
+ },
+ {
+  "thinking": "medium",
+  "lesson": 7,
+  "talk": 2,
+  "status": 200,
+  "answer": {
+   "english": [
+    "Li Ming: How are you?",
+    "Anna: I'm fine, you?",
+    "Li Ming: I'm fine.",
+    "Anna: Goodbye."
+   ],
+   "dialogs": [
+    [
+     "你好吗？",
+     "How are you?"
+    ],
+    [
+     "很好，你呢？",
+     "I'm fine, you?"
+    ],
+    [
+     "我好。",
+     "I'm fine."
+    ],
+    [
+     "再见。",
+     "Goodbye."
+    ]
+   ],
+   "words": [
+    [
+     "好",
+     "good"
+    ],
+    [
+     "吗",
+     "question particle"
+    ],
+    [
+     "再见",
+     "goodbye"
+    ]
+   ]
+  }
+ },
+ {
+  "thinking": "medium",
+  "lesson": 8,
+  "talk": 1,
+  "status": 200,
+  "answer": {
+   "english": [
+    "Tom: What's your name?",
+    "Wang Fang: I'm Wang Fang, you?",
+    "Tom: I'm Tom.",
+    "Wang Fang: Nice to meet you."
+   ],
+   "dialogs": [
+    [
+     "你，叫什么？",
+     "What's your name?"
+    ],
+    [
+     "我叫王芳，你呢？",
+     "I'm Wang Fang, you?"
+    ],
+    [
+     "我叫汤姆。",
+     "I'm Tom."
+    ],
+    [
+     "很高兴认识你。",
+     "Nice to meet you."
+    ]
+   ],
+   "words": [
+    [
+     "叫",
+     "what's"
+    ],
+    [
+     "你",
+     "your"
+    ],
+    [
+     "名",
+     "name"
+    ],
+    [
+     "我",
+     "I'm"
+    ],
+    [
+     "你",
+     "you"
+    ],
+    [
+     "高兴",
+     "Nice"
+    ],
+    [
+     "认",
+     "to"
+    ],
+    [
+     "识",
+     "meet"
+    ]
+   ],
+   "title": "How to learn names"
+  }
+ },
+ {
+  "thinking": "medium",
+  "lesson": 8,
+  "talk": 2,
+  "status": 200,
+  "answer": {
+   "english": [
+    "Tom: How are you?",
+    "Wang Fang: I'm fine, you?",
+    "Tom: I'm fine too.",
+    "Wang Fang: Great."
+   ],
+   "dialogs": [
+    [
+     "你好吗？",
+     "How are you?"
+    ],
+    [
+     "我很好，你呢？",
+     "I'm fine, you?"
+    ],
+    [
+     "我也很好。",
+     "I'm fine too."
+    ],
+    [
+     "好的。",
+     "Great."
+    ]
+   ],
+   "words": [
+    [
+     "好",
+     "good/fine"
+    ],
+    [
+     "也",
+     "also"
+    ]
+   ]
+  }
+ },
+ {
+  "thinking": "medium",
+  "lesson": 9,
+  "talk": 1,
+  "status": 200,
+  "answer": {
+   "english": [
+    "Wang Fang: What is your name?",
+    "Li Ming: I am Li Ming. Your name?",
+    "Wang Fang: I am Wang Fang.",
+    "Li Ming: Nice!"
+   ],
+   "dialogs": [
+    [
+     "你叫什么名字？",
+     "What is your name?"
+    ],
+    [
+     "我叫李明。你呢？",
+     "I am Li Ming. Your name?"
+    ],
+    [
+     "我叫王芳。",
+     "I am Wang Fang."
+    ],
+    [
+     "好啊！",
+     "Nice!"
+    ]
+   ],
+   "words": [
+    [
+     "你",
+     "you"
+    ],
+    [
+     "叫",
+     "to be called"
+    ],
+    [
+     "什么",
+     "what"
+    ],
+    [
+     "名字",
+     "name"
+    ],
+    [
+     "我",
+     "I"
+    ],
+    [
+     "呢",
+     "(question particle)"
+    ],
+    [
+     "好",
+     "good"
+    ],
+    [
+     "啊",
+     "(softening particle)"
+    ]
+   ],
+   "title": "How to Exchange Names"
+  }
+ },
+ {
+  "thinking": "medium",
+  "lesson": 9,
+  "talk": 2,
+  "status": 200,
+  "answer": {
+   "english": [
+    "Wang Fang: How are you?",
+    "Li Ming: I'm good, you?",
+    "Wang Fang: I'm good too.",
+    "Li Ming: Great."
+   ],
+   "dialogs": [
+    [
+     "你怎么样？",
+     "How are you?"
+    ],
+    [
+     "我很好，你呢？",
+     "I'm good, you?"
+    ],
+    [
+     "我也很好。",
+     "I'm good too."
+    ],
+    [
+     "好。",
+     "Great."
+    ]
+   ],
+   "words": [
+    [
+     "怎么样",
+     "how"
+    ],
+    [
+     "很",
+     "very"
+    ],
+    [
+     "也",
+     "also"
+    ]
+   ]
+  }
+ },
+ {
+  "thinking": "medium",
+  "lesson": 10,
+  "talk": 1,
+  "status": 200,
+  "answer": {
+   "english": [
+    "Tom: What is your name?",
+    "Li Ming: I am Li Ming, you?",
+    "Tom: I am Tom.",
+    "Li Ming: Nice to meet you."
+   ],
+   "dialogs": [
+    [
+     "你，叫什么？",
+     "What is your name?"
+    ],
+    [
+     "我，叫李明，你呢？",
+     "I am Li Ming, you?"
+    ],
+    [
+     "我，叫汤姆。",
+     "I am Tom."
+    ],
+    [
+     "很，高兴见到你。",
+     "Nice to meet you."
+    ]
+   ],
+   "words": [
+    [
+     "你",
+     "you"
+    ],
+    [
+     "叫",
+     "called"
+    ],
+    [
+     "我",
+     "I"
+    ],
+    [
+     "呢",
+     "question"
+    ],
+    [
+     "很",
+     "very"
+    ],
+    [
+     "高兴",
+     "happy"
+    ],
+    [
+     "见",
+     "see"
+    ],
+    [
+     "到",
+     "arrive"
+    ]
+   ],
+   "title": "How to introduce"
+  }
+ },
+ {
+  "thinking": "medium",
+  "lesson": 10,
+  "talk": 2,
+  "status": 200,
+  "answer": {
+   "english": [
+    "Tom: How are you?",
+    "Li Ming: I'm good, and you?",
+    "Tom: I'm also good.",
+    "Li Ming: Good."
+   ],
+   "dialogs": [
+    [
+     "你好吗？",
+     "How are you?"
+    ],
+    [
+     "我很好，你呢？",
+     "I'm good, and you?"
+    ],
+    [
+     "我也好。",
+     "I'm also good."
+    ],
+    [
+     "好。",
+     "Good."
+    ]
+   ],
+   "words": [
+    [
+     "好",
+     "good"
+    ],
+    [
+     "吗",
+     "question particle"
+    ],
+    [
+     "也",
+     "also"
+    ]
+   ]
+  }
+ }
+]
