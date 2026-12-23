@@ -216,6 +216,8 @@ def accept(data, s, api, review, apply, author, partial=False):
         if other is None
         else s["pending"]["dialogs"]["dialogs"][4 * other : 4 * other + 4]
     )
+    s.setdefault("candidates", {})[key] = c  # its lines count as said from now on
+    base = c.setdefault("words", s["body"]["words"])
     forbidden = {z for z, _ in prior}
     used = {row[0] for row in c["rows"] if row}
     errors, refused = {}, []
@@ -230,6 +232,7 @@ def accept(data, s, api, review, apply, author, partial=False):
                 "English field": f"ENGLISH only letters and ,.!?'-, at most {story.ENGLISH_WORDS} words",
             }.get(str(exc), f"HANZI_OR_LENGTH only simplified Hanzi, 2-{most} of them")
             continue
+        words = s["body"]["words"]
         draft.admit(row[0], s, api)
         why = starter.defect(row[0], api.course_plan, vocabulary(s, api)) or (
             starter.misnamed(*row) if api.course_plan.get("closed") else None
@@ -237,10 +240,12 @@ def accept(data, s, api, review, apply, author, partial=False):
         if why:
             errors[str(i + 1)] = why
             refused.append(row[0])
+            draft.restore(s, api, words)
             continue
         unclear = api.course_plan.get("closed") and readings.unclear(row[0], vocabulary(s, api))
         if unclear:
             errors[str(i + 1)] = readings.UNCLEAR % unclear
+            draft.restore(s, api, words)
             continue
         if row[0] in forbidden or row[0] in used:
             errors[str(i + 1)] = (
@@ -255,7 +260,6 @@ def accept(data, s, api, review, apply, author, partial=False):
         c["by"][i] = author
     c["errors"] = errors
     c["refused"] = refused
-    s.setdefault("candidates", {})[key] = c
     api.measurements.update(
         received_rows=len(rows),
         valid_rows=len(rows) - len(errors),
@@ -271,6 +275,7 @@ def accept(data, s, api, review, apply, author, partial=False):
         ]
         if repairing and len(errors) == len(rows):
             rebuild(s, key, c, errors, bool(set(before) & set(refused)))
+        draft.restore(s, api, base, s["candidates"][key]["rows"])
         return False
     plan_ = api.course_plan
     brief = plan_.get("closed") and plan_["turn_max"] <= story.SHORT_TURNS
@@ -296,8 +301,8 @@ def accept(data, s, api, review, apply, author, partial=False):
         s["fix"]["dialogs"] = [("row" + i, e.split()[0]) for i, e in defects.items()]
         if repairing and "scene" not in defects:
             rebuild(s, key, c, defects)
+        draft.restore(s, api, base, s["candidates"][key]["rows"])
         return False
-    words = s["body"]["words"]
     if prior:
         draft.trim(s, api, [*prior, *c["rows"]])
     try:
@@ -306,13 +311,12 @@ def accept(data, s, api, review, apply, author, partial=False):
     except ValueError as exc:
         ok, why = False, str(exc)
     if not ok:
-        if s.get("talk_words"):
-            draft.change(s, words)
         if not fixing:
             s["rebuilt"] = s.get("rebuilt", 0) + 1
         # Whole-scene rules cannot safely be attributed to one row.
         s["candidates"][key] = empty()
         s["candidates"][key]["errors"] = {"scene": ("REBUILD_CONTEXT " + why).strip()}
+        draft.restore(s, api, base)
         api.measurements["error_codes"] = ["CONTEXT"]
         s["fix"]["dialogs"] = [["context"]]
         return False
@@ -323,26 +327,30 @@ def accept(data, s, api, review, apply, author, partial=False):
 
 
 def reopen(s, actions):
+    """The refused lines are written again, the others stay. The writer is told why a whole talk goes."""
     s.pop("candidates", None)
-    if "dialogue_ok" not in s:
-        return
-    key = script_state.task("dialogs", s)
-    start = 4 if key == "dialog2" else 0
-    rows = s["pending"]["dialogs"]["dialogs"][start : start + 4]
-    by = s.get("row_authors", {}).get(key)
-    if not by:
-        return
-    c = empty()
-    if sum(x[3] == "task" for x in actions) == 4:
-        c["errors"] = {"scene": "REBUILD_CONTEXT write another talk, this one does not fit the title"}
-        s.setdefault("candidates", {})[key] = c
-        return
-    for i, row in enumerate(rows):
-        if any(x[1] == start + i for x in actions):
-            c["errors"][str(i + 1)] = "REVIEW_REWRITE"
+    if "dialogue_ok" in s:
+        keys, rows = [script_state.task("dialogs", s)], s["pending"]["dialogs"]["dialogs"]
+    else:
+        keys, rows = ["dialog1", "dialog2"], s["body"].get("dialogs") or []
+    for key in keys:
+        start = 4 if key == "dialog2" else 0
+        by = s.get("row_authors", {}).get(key)
+        if not by or len(rows) != 8:
+            continue
+        mine = [x for x in actions if x[1] is None or x[1] // 4 == start // 4]
+        c = empty()
+        if sum(x[3] == "task" for x in mine) == 4:
+            c["errors"] = {"scene": "REBUILD_CONTEXT write another talk, this one does not fit the title"}
+        elif whole := [str(x[3]) for x in mine if x[1] is None]:
+            c["errors"] = {"scene": "REBUILD_CONTEXT write another talk, the reviewer refused this one: " + " ".join(whole)}
         else:
-            c["rows"][i], c["by"][i] = row, by[i]
-    s["candidates"] = {key: c}
+            for i, row in enumerate(rows[start : start + 4]):
+                if any(x[1] == start + i for x in mine):
+                    c["errors"][str(i + 1)] = "REVIEW_REWRITE the reviewer refused this line, say something else that fits here"
+                else:
+                    c["rows"][i], c["by"][i] = row, by[i]
+        s.setdefault("candidates", {})[key] = c
 
 
 def progress(s):

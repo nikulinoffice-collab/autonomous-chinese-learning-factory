@@ -99,18 +99,27 @@ def revise(job, issue, stuck=False):
         job.stage = "timing_hold"
 
 
+def spoken(line):
+    """Seconds of a clip: Yunxi on 120 real phrases, English on the 670 recordings of voicepack."""
+    if not line.phrase:
+        return 0.36 + 0.058 * len(line.text)
+    return (0.47 + 0.153 * len(line.text)) / (0.82 if line.style == "slow" else 1)
+
+
+def least(block, i):
+    """The shortest this chapter can be, with the pauses that timing.plan allows."""
+    from .timing import limits
+
+    return sum(spoken(x) + limits(x, i, j == len(block) - 1)[0] / 10 for j, x in enumerate(block))
+
+
 def estimate(blocks):
     # Reject impossible schedules before reserving TTS. Exact PCM durations govern fit.
     from .timing import TARGET, MARGIN, TOTAL
 
     required = []
     for i, block in enumerate(blocks):
-        floor = sum(
-            (max(0.35, len(x.text) * 0.20) if x.phrase else len(x.text.split()) / 4.0)
-            + (4 if x.gap >= 4 else 0.5)
-            for x in block
-            if not x.optional
-        )
+        floor = least([x for x in block if not x.optional], i)
         if floor * 10 > TARGET[i] + MARGIN[i]:
             raise TimingEstimate(i, TARGET[i] + MARGIN[i] - floor * 10)
         required.append(max(TARGET[i] - MARGIN[i], floor * 10))

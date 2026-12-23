@@ -92,7 +92,8 @@ def has_pinyin(text):
     from .starter import NAMES
 
     names = "|".join(NAMES.values()).lower()
-    said = re.sub(rf"\b(?:{names}|ni hao|tai chi|kung fu|feng shui|ping ?pong)\b", " ", re.sub("['’-]", "", text.lower()))
+    # The s is left of Li Ming's.
+    said = re.sub(rf"\b(?:(?:{names})s?|ni hao|tai chi|kung fu|feng shui|ping ?pong)\b", " ", re.sub("['’-]", "", text.lower()))
     return any(w in spellings() for w in re.findall("[a-z]+", said))
 
 
@@ -254,7 +255,8 @@ def parse(raw, review, plan=None, marks=None):
     if plan and plan.get("policy") == 152:
         from .staged import validate_complete
 
-        validate_complete(obj, plan, review, {})
+        # Readings were checked with the words of earlier lessons, which this function does not know.
+        validate_complete(obj, plan, review, {}, read=True)
     elif len({p.hanzi for p in u.approved}) != len(u.approved):
         raise ValueError("duplicate or repeated review item")
     if not all(any(w.hanzi in p.hanzi for p in u.sentences) for w in words):

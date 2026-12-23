@@ -300,3 +300,10 @@ def test_a_new_start_forgets_the_goals():
     s = {"body": {"scene": "x"}, "goals": GOALS, "fitting": True, "fix": {}, "owners": {}, "pending": {}, "done": [], "checkpoints": []}
     section_repair.restart(s, 1)
     assert "goals" not in s and "fitting" not in s
+
+
+def talk_goals_plan():
+    """A plan of a later beginner lesson."""
+    from acl_factory import course_engine
+
+    return course_engine.prepare([], {})[0] | {"policy": 152}

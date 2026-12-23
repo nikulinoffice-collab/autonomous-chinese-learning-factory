@@ -424,6 +424,18 @@ def change(s, words):
     s["talk_words"] = [z for z, _ in words]
 
 
+def restore(s, api, words, rows=()):
+    """A refused line leaves no trace: back to these words, then what the lines that stay bring along."""
+    if movable(s, api) and s["body"]["words"] != words:
+        now = s["body"]["words"]
+        change(s, words)
+        for row in rows:
+            if row:
+                admit(row[0], s, api)
+        if any(row and starter.unknown(row[0], {*dict(s["body"]["words"]), *api.history}) for row in rows):
+            change(s, now)
+
+
 def trim(s, api, rows):
     """Both talks are ready. A word nobody said is no word of this lesson."""
     if movable(s, api):

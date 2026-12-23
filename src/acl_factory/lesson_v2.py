@@ -108,7 +108,8 @@ def word_then_sentence(u, say):
             gloss = p.gloss[0].upper() + p.gloss[1:].rstrip(".!?") + "."
             out += [Line(gloss, "answer", speaker="luna"), say(p, 4, slow=True)]
         out += [
-            Line(sentence.gloss, "story", speaker="luna"),
+            # The translation stays on the screen. Ten words in ten sentences leave no time to say them all.
+            Line(sentence.gloss, "story", speaker="luna", optional=True),
             replace(say(sentence), style="context"),
         ]
     return out

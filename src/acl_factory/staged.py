@@ -43,7 +43,7 @@ def clean(x):
     return re.sub(r"\s+", " ", x.strip()).replace("’", "'") if isinstance(x, str) else x
 
 
-def normalize(body, p, review, known, history=()):
+def normalize(body, p, review, known, history=(), read=False):
     """Return canonical valid fields plus all locally actionable defects."""
     valid = {}
     errors = {}
@@ -101,7 +101,7 @@ def normalize(body, p, review, known, history=()):
                     if not p["focus"] and z in known:
                         raise ValueError("already taught")
                 a.reading(z)
-                if p.get("closed") and not (key == "words" and p["focus"]):
+                if p.get("closed") and not read and not (key == "words" and p["focus"]):
                     taught = [] if key == "words" else [r[0] for r in valid.get("words", []) if r]
                     unclear = readings.unclear(z, (*taught, *known))
                     if unclear:
@@ -162,8 +162,8 @@ def normalize(body, p, review, known, history=()):
     return valid, errors
 
 
-def validate_complete(body, p, review, known, history=()):
-    valid, errors = normalize(body, p, review, known, history)
+def validate_complete(body, p, review, known, history=(), read=False):
+    valid, errors = normalize(body, p, review, known, history, read)
     if errors or set(valid) != set(ROLE):
         raise ValueError("course fields")
     return valid
@@ -704,7 +704,10 @@ def produce(n, api, review, pool):
                 if api.v161 and part == "dialogs":
                     # Without the reason the writer can only guess what to change.
                     fresh = dialogue_generation.empty()
-                    fresh["errors"] = {"scene": "REBUILD_CONTEXT " + " ".join(map(str, s["fix"][part]))}
+                    why = " ".join(map(str, s["fix"][part]))
+                    if msg.startswith("timing estimate"):
+                        why = "write another talk, this lesson takes too long to say, use shorter lines"
+                    fresh["errors"] = {"scene": "REBUILD_CONTEXT " + why}
                     s["candidates"] = {"dialog1": fresh}
                 s["fails"][part] = s["fails"].get(part, 0) + 1
                 s["avoid"][part] = s["owners"].get(part, [])
