@@ -2,6 +2,7 @@
 
 python scripts/talk_trial.py            shows both requests, sends nothing
 python scripts/talk_trial.py go 20 OUT  sends 20 requests at most (ask the owner first), answers go to the new file OUT
+... OUT medium 4400                       thinks longer, with that much room for the answer (more than the factory allows)
 """
 import importlib.util,json,os,sys,time,re
 sys.path[:0]=["src"]
@@ -57,7 +58,7 @@ def load():
 if __name__=="__main__":
     if sys.argv[1:2]!=["go"]:
         g=starter.FIRST_GOALS; print(ask(PAIRS[0],g[0]),ask(PAIRS[0],g[1],[["Anna","你好"]],["你好"]),sep="\n\n"); sys.exit()
-    LIMIT,OUT=int(sys.argv[2]),sys.argv[3]; assert not os.path.exists(OUT)
+    LIMIT,OUT=int(sys.argv[2]),sys.argv[3]; THINK=(sys.argv[4:5] or ['low'])[0]; ROOM=int((sys.argv[5:6] or [0])[0]); assert not os.path.exists(OUT)
     KEY=os.environ["GROQ_API_KEY"]; os.environ.pop("OPENROUTER_API_KEY",None); t=load(); assert M in t.groq_models(KEY)
     sent=0; wait=0; stop=False
     def secs(v): return sum(float(a)*{"h":3600,"m":60,"s":1,"ms":.001}[u] for a,u in re.findall(r"([\d.]+)(ms|h|m|s)",v or ""))
@@ -65,11 +66,11 @@ if __name__=="__main__":
         global sent,wait,stop
         if sent>=LIMIT or stop: return None
         time.sleep(wait); sent+=1; t0=time.time()
-        body={"model":M,"messages":[{"role":"user","content":text}],"max_tokens":3744-len(text.encode()),"reasoning_effort":"low","response_format":{"type":"json_object"}}
+        body={"model":M,"messages":[{"role":"user","content":text}],"max_tokens":ROOM or 3744-len(text.encode()),"reasoning_effort":THINK,"response_format":{"type":"json_object"}}
         try: st,d,h=t.fetch("/openai/v1/chat/completions",KEY,body)
         except Exception as e: st,d,h=0,{"error":type(e).__name__},{}
         h={k.lower():v for k,v in h.items()}; left=int(h.get("x-ratelimit-remaining-tokens",0) or 0)
-        wait=0 if left>3200 else min(60,max(2,secs(h.get("x-ratelimit-reset-tokens"))*0.45+1))
+        wait=max(0,((ROOM or 2100)+1100-left)/130)+1  # Groq gives back 8000 tokens a minute
         if st!=200: wait=61
         open(OUT,"a").write(json.dumps([i,part,st,d,{k:v for k,v in h.items() if "ratelimit" in k},text],ensure_ascii=False)+"\n")
         print(sent,"lesson",i,"talk",part,st,h.get("x-ratelimit-remaining-requests"),left,h.get("x-ratelimit-reset-tokens"),flush=True)
