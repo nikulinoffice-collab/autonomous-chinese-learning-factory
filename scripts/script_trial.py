@@ -3,8 +3,10 @@
 Uses the production writer, checks and reviewer. Nothing is stored, voiced or
 published, and the database is never contacted. Only OpenRouter routes with a zero
 price are used. They share the factory's daily free allowance, so --calls caps it.
+Every request counts, also a refused one. With --state an unfinished lesson is kept
+in a file and the next trial goes on from there.
 
-    OPENROUTER_API_KEY=... python scripts/script_trial.py --calls 12
+    OPENROUTER_API_KEY=... python scripts/script_trial.py --calls 12 --state lesson.json
 """
 
 import argparse
@@ -21,10 +23,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from acl_factory import agents, art, course_engine, free_routes, gateway, memory, model_routing, staged
 
 HOST = "https://openrouter.ai"
+BUSY = 4  # models in a row that did not answer. Later they may be free again.
+IDLE = 4  # answers in a row that brought nothing new. One repair cycle takes three.
 
 
 class Job:
     n = 1
+    file = None
 
     def __init__(self):
         self.state = {"work152": [], "performance": [], "step16": True, "gate": {"policy": 161}}
@@ -37,7 +42,41 @@ class Job:
         if event:
             self.state["performance"].append(event)
             print("  ", event.get("role"), event.get("model"), event.get("code"), event.get("error_codes") or "", flush=True)
+        if self.file:
+            self.keep()
         return {"saved": True}
+
+    def keep(self):
+        """After every step, so that a broken trial loses nothing."""
+        part = self.file.with_name(self.file.name + ".part")
+        kept = {"trial": self.n, "course": self.course, **{k: self.state[k] for k in ("work152", "performance")}}
+        part.write_text(json.dumps(kept, ensure_ascii=False))
+        part.replace(self.file)
+
+    def resume(self, file, history):
+        """Go on with the lesson in this file. It must belong to the same course."""
+        self.file, self.course = Path(file), staged.digest(history)
+        if not self.file.exists():
+            return
+        try:
+            kept = json.loads(self.file.read_text())
+            same = (kept["trial"], kept["course"]) == (self.n, self.course)
+            self.state.update(work152=kept["work152"], performance=kept["performance"])
+        except (ValueError, KeyError, TypeError):
+            raise SystemExit(f"{file} is not an unfinished trial lesson") from None
+        if not same:
+            raise SystemExit(f"{file} holds a lesson of another course")
+        self.awake()
+        print("  going on with the lesson in", file, flush=True)
+
+    def data(self):
+        return self.state["work152"][0]["data"] if self.state["work152"] else {}
+
+    def awake(self):
+        """Production waits for a later time. The trial was started by a person."""
+        if self.state["work152"]:
+            self.data().pop("retry_at", None)
+            self.state["work152"][0]["hash"] = staged.digest(self.data())
 
 
 def fetch(path, token=None, body=None):
@@ -73,24 +112,43 @@ def usable(models, busy):
     left = model_routing.Catalogue(m for m in models if m not in busy)
     left.params = getattr(models, "params", {})
     left.thinking = getattr(models, "thinking", {})
-    left.review_only = getattr(models, "review_only", set())
+    # Their thinking uses up a short answer. In the factory they are the last resort as writers.
+    left.review_only = {*getattr(models, "review_only", ()), *left.thinking}
     return left
 
 
-def trial(calls, send, free_ids, log=None, history=()):
-    job, used, busy = Job(), 0, set()
+def trial(calls, send, free_ids, log=None, history=(), state=None, thrifty=False):
+    job, used, busy, silent = Job(), 0, set(), 0
     history = list(history)
     job.n = len(history) + 1
     known = memory.index(history)
+    if state:
+        job.resume(state, history)
+    idle = job.data().get("stalled", 0)
+
+    def pointless():
+        """Why the next request would probably be wasted, or None."""
+        nonlocal idle
+        now = job.data().get("stalled", 0)
+        idle = min(idle, now)  # what an earlier trial left does not count
+        if silent >= BUSY:
+            return f"{silent} models in a row did not answer"
+        if now - idle >= IDLE:
+            return f"{now - idle} answers in a row brought nothing new"
+        return None
 
     def transport(host, path, token, body):
-        nonlocal used
+        nonlocal used, silent
         if host != "openrouter.ai" or body["provider"]["max_price"] != {"prompt": 0, "completion": 0}:
             raise ValueError("free routes only")
         if used >= calls:
             raise gateway.Denied("run_budget")
+        if thrifty and pointless():
+            raise gateway.Denied("run_budget")
         used += 1
+        silent += 1  # also when the connection breaks
         answer = send(path, token, body)
+        silent = 0 if answer[0] == 200 else silent
         if answer[0] == 429:
             busy.add(body["model"])  # production waits minutes, the trial moves on
         if log:
@@ -117,17 +175,17 @@ def trial(calls, send, free_ids, log=None, history=()):
             return job, used, True
         except (ValueError, gateway.Denied) as exc:
             print("  pause:", type(exc).__name__, exc, flush=True)
-            if job.state["work152"]:
-                job.state["work152"][0]["data"].pop("retry_at", None)
-                data = job.state["work152"][0]["data"]
-                job.state["work152"][0]["hash"] = staged.digest(data)
+            job.awake()
+        if thrifty and pointless():
+            print("  stopped early:", pointless(), flush=True)
+            break
         if used == before:
             break
     return job, used, False
 
 
 def show(job, used, passed):
-    data = job.state["work152"][0]["data"] if job.state["work152"] else {}
+    data = job.data()
     body = data.get("body", {})
     marks = data.get("marks", {})
     print("\nREVIEWER PASSED" if passed else "\nNOT FINISHED", "calls", used)
@@ -150,6 +208,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--calls", type=int, default=12, choices=range(5, 21), metavar="5-20")
     parser.add_argument("--course", help="JSON file with passed trial lessons, the next one is added to it")
+    parser.add_argument("--state", help="JSON file that keeps an unfinished lesson, the next trial goes on with it")
     parser.add_argument("--log", help="append requests and raw answers to this file")
     args = parser.parse_args()
     if not os.getenv("OPENROUTER_API_KEY"):
@@ -160,11 +219,13 @@ def main():
         raise SystemExit(f"model list {status}")
     course = Path(args.course) if args.course else None
     history = json.loads(course.read_text()) if course and course.exists() else []
-    job, used, passed = trial(args.calls, fetch, free, args.log, history)
+    job, used, passed = trial(args.calls, fetch, free, args.log, history, args.state, True)
     show(job, used, passed)
     if passed and course:
         history.append(record(job.state["work152"][0]["data"]["body"], history))
         course.write_text(json.dumps(history, ensure_ascii=False))
+    if passed and args.state:
+        Path(args.state).unlink()  # finished, the next trial writes a new lesson
 
 
 if __name__ == "__main__":
