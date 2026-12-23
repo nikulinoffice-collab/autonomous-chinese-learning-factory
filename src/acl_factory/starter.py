@@ -157,6 +157,40 @@ def uses(word, sentence, known):
     return word in sentence
 
 
+def questions(words):
+    """How many questions the first words can ask: 你好吗 and 他好吗 are two."""
+    w = set(words)
+    who = [z for z in ("你", "他", "她") if z in w]
+    count = len({"很", "不"} & w and [z for z in ("好", "忙", "累", "高兴") if z in w]) if "吗" in w else 0
+    count += "吗" in w and "是" in w
+    count += "吗" in w and "认识" in w
+    if {"叫", "什么"} <= w:
+        count += 1 + ("名字" in w)  # 你叫什么, 你叫什么名字
+    return count * len(who) + ({"你", "呢"} <= w)
+
+
+def starved(plan, chosen, known):
+    """Why these words cannot carry two different talks, or None."""
+    have = {*chosen, *known}
+    lost = [z for z in ("你", "我") if z in plan["open"] and z not in have]
+    if lost:
+        return "two people talk to each other, include " + ",".join(lost)
+    # Later lessons can always use the questions of the earlier ones.
+    if plan["open"] and not known and questions(chosen) < 2:
+        return "only one question can be asked with these words, two different talks need two"
+    return None
+
+
+def complete(plan, rows, known):
+    """Add the one basic word that is missing. Without 你 nobody can ask 你叫什么名字."""
+    chosen = [r[0] for r in rows if isinstance(r, list) and r]
+    if len(chosen) == len(rows) < 8 and starved(plan, chosen, known):
+        for z in ("你", "我", *plan["open"]):
+            if z in plan["open"] and z not in chosen and not starved(plan, [*chosen, z], known):
+                return [*rows, [z, GLOSS[z]]]
+    return rows
+
+
 def topic_defects(p, scene, rows, refused=(), known=()):
     """Check the invented topic and its words against the level, not against taste."""
     plan, errors = p["starter"], {}
@@ -175,6 +209,8 @@ def topic_defects(p, scene, rows, refused=(), known=()):
         errors["words"] = "nobody can ask a question, include one of " + ",".join(
             [z for z in ASKING if z in plan["open"]] or ASKING
         )
+    elif all(rows) and starved(plan, chosen, known):
+        errors["words"] = starved(plan, chosen, known)
     return errors
 
 

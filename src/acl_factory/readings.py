@@ -5,8 +5,10 @@
    hǎo xué sheng, a good student.
 2. Rules read the few characters whose sound depends on their neighbours.
 3. doubts() names every character where a dictionary disagrees (pypinyin or CC-CEDICT, see
-   second) or where a character on its own has several common readings. Another model then chooses the reading without
-   seeing ours (see script_review.voice). A sentence they disagree about is rewritten.
+   second) or where a character on its own has several common readings.
+4. unclear() drops the doubts about words the learner knows: they are read as they were taught.
+   A line with any other doubt is written in another way. No model is asked: in a trial the best
+   one chose 5 of 8 readings correctly and repeated the usual mistakes of the dictionary.
 """
 
 import json
@@ -227,6 +229,21 @@ def doubts(z):
                     if w[k] not in "一不" and (apart(other, mine) or other.translate(PLAIN) != mine.translate(PLAIN)):
                         found.setdefault(start + k, set()).add(other)
     return tuple((i, tuple(sorted({*r, ours[i]}))) for i, r in sorted(found.items()))
+
+
+UNCLEAR = "UNCLEAR_PRONUNCIATION %s can be read in two ways, use other words"
+
+
+def unclear(z, known=()):
+    """The characters whose reading nobody can vouch for, as one string.
+
+    说中文 is 说 and 中文. The dictionary word 说中 inside it is no reason to doubt."""
+    ours, sure, at = read(z), set(), 0
+    for w in cut(z):
+        if w in course() or w in known:
+            sure.update(at + k for k, own in enumerate(read(w)) if own == ours[at + k])
+        at += len(w)
+    return "".join(z[i] for i, _ in doubts(z) if i not in sure)
 
 
 def one(z, i, following):

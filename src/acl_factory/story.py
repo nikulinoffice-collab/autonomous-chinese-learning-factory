@@ -6,6 +6,8 @@ here, because a free model can return a correct table that nobody would ever say
 
 import re
 
+from .starter import NAMES
+
 ENDINGS = "吗吧了呢"
 RULES = (
     "Write what two real people would say, not a list of commands. "
@@ -127,6 +129,17 @@ def polish(z, english):
     return text.rstrip(",'- ") + ("?" if asks(z) else ".")
 
 
+BOTH_SIDES = re.compile("谢.*(?:不客气|不用谢)|(?:不客气|不用谢).*谢谢")
+HELLO = re.compile(r"(?i)(?:hello|hi|hey|good (?:morning|afternoon|evening))\b")
+MET = re.compile("叫|认识|" + "|".join(NAMES))
+
+
+def late_greeting(rows):
+    """Hello after a whole talk. It is fine as an answer to a greeting or to a name just told."""
+    hello = [bool(HELLO.match(e)) and "好" in z for z, e in rows]
+    return hello[3] and not hello[2] and not any(MET.search(z) for z, _ in rows[:3])
+
+
 def scene(rows, least=MIN_HANZI):
     """Return defects of one four-turn scene. Key "scene" means rebuild all of it."""
     if len(rows) != 4 or not all(rows):
@@ -151,6 +164,10 @@ def scene(rows, least=MIN_HANZI):
     for i, (z, e) in enumerate(rows):
         if DOUBLE_ASK.search(z) and (WHICH.match(e) or not SOMETHING.search(z)):
             errors[str(i + 1)] = "DOUBLE_QUESTION drop 吗 after a question word"
+        if BOTH_SIDES.search(z):
+            errors[str(i + 1)] = "TWO_SPEAKERS one person thanks, the other one answers"
         if BARE.search(e):
             errors[str(i + 1)] = "ENGLISH_ARTICLE use the, a or my"
+    if late_greeting(rows):
+        errors["4"] = "LATE_GREETING people say hello first, end the talk in another way"
     return errors

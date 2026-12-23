@@ -124,6 +124,7 @@ def prepared(s, role, api):
 
 REFUSALS = 6  # of one section, by the reviewer
 SPENT = 36  # useful answers for one lesson. A normal lesson needs about ten.
+REBUILT = 3  # talks written anew after their repairs failed. Then the words are to blame.
 STALLED = 10  # answers in a row that brought nothing new. In simulated lessons that passed, never more than 7.
 
 
@@ -135,6 +136,7 @@ def stuck(s, api):
             max(s.get("turned", {}).values(), default=0) >= REFUSALS
             or s.get("spent", 0) >= SPENT
             or s.get("stalled", 0) >= STALLED
+            or s.get("rebuilt", 0) >= REBUILT
         )
     )
 
@@ -164,7 +166,7 @@ def restart(s, day):
     s.update(body={}, owners={}, fix={}, pending={}, fails={}, avoid={}, rejections={}, turned={}, spent=0, stalled=0, restarted=day)
     for k in (
         "slots locked contributors candidates row_authors dialogue_ok rule rule_fails checked "
-        "review_step review165 local_qa verdict reviewer route source units"
+        "review_step review165 local_qa verdict reviewer route source units rebuilt"
     ).split():
         s.pop(k, None)
 
@@ -219,7 +221,7 @@ def prompt(s, role, api, base):
         )
         requirements["words"] = (
             f"{len(shape.get('words', []))} words copied from open that this talk needs, "
-            "enough to ask a question and answer it, with US gloss. At least one from grammar"
+            "enough for two different questions and their answers, with US gloss. At least one from grammar"
             + ("" if set(starter.ASKING) & set(api.history) else ", and one that asks, like 吗")
             if p["starter"]["open"]
             else f"{len(shape.get('words', []))} new everyday words this talk needs, the most common ones people say, "
@@ -281,8 +283,6 @@ def prompt(s, role, api, base):
     ]
     if defects:
         context["defects"] = defects[:10]
-    if s.get("unsure"):
-        context["unclear_pronunciation_never_use"] = s["unsure"][-8:]
     for action in s["fix"].get(role, []):
         if len(action) == 5 and action[4] in ("SHORTEN", "EXPAND"):
             field, idx = action[:2]
@@ -363,6 +363,8 @@ def accept(raw, role, s, api, review, model, apply, normalize):
             if isinstance(row, list) and row and isinstance(row[0], str):
                 z = row[0].strip()
                 rows[i] = [z, starter.GLOSS.get(z, row[-1])]
+        rows = merged[field] = starter.complete(api.course_plan["starter"], rows, api.history)
+        n = len(rows)
     up = (
         {k: s["body"][k] for k in ("scene", "words", "dialogs")}
         if role == "grammar"
@@ -383,9 +385,6 @@ def accept(raw, role, s, api, review, model, apply, normalize):
         text = merged.get(k)
         if k in errors and isinstance(text, str) and not agents.HANZI.search(text) and agents.has_pinyin(text):
             errors[k] = "no pinyin, name the word in English"
-    for i, row in enumerate(merged[field]):
-        if isinstance(row, list) and row and row[0] in s.get("unsure", ()):
-            errors.setdefault(f"{field}[{i}]", "pronunciation is unclear, use another one")
     if beginner:
         found = starter.topic_defects(
             api.course_plan,

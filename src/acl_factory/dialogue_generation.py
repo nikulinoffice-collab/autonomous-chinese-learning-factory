@@ -4,9 +4,10 @@ import json
 import re
 import time
 
-from . import agents, repair, script_state, starter, story
+from . import agents, readings, repair, script_state, starter, story
 
 VERSION = "161.1"
+REPAIRS = 2  # that brought nothing. Then the talk itself is wrong, not one line of it.
 
 
 def init(s):
@@ -66,8 +67,6 @@ def prompt(s, p, learned=()):
         context["forbidden_lines"] = [z for z, _ in prior]
         if needed:
             context["uncovered"] = needed
-    if s.get("unsure"):
-        context["unclear_pronunciation_never_use"] = s["unsure"][-8:]
     if len(missing) < 4:
         context["fixed_turns"] = {str(i + 1): r for i, r in enumerate(c["rows"]) if r}
     if c["errors"]:
@@ -160,6 +159,18 @@ def row_value(row, p):
     return [z, story.polish(z, agents.english(row[1], story.ENGLISH_WORDS))]
 
 
+def rebuild(s, key, c, errors):
+    """After two useless repairs the lines that stayed are dropped too."""
+    c["failed"] = c.get("failed", 0) + 1
+    if c["failed"] < REPAIRS:
+        return
+    why = "; ".join(list(dict.fromkeys(errors.values()))[:2])
+    fresh = s["candidates"][key] = empty()
+    fresh["errors"] = {"scene": "REBUILD_CONTEXT write another talk, these lines failed: " + why}
+    s["rebuilt"] = s.get("rebuilt", 0) + 1
+    s["fix"]["dialogs"] = [["context"]]
+
+
 def accept(data, s, api, review, apply, author, partial=False):
     key, c, missing = plan(s)
     data = {k: v for k, v in data.items() if k != "plan"}
@@ -194,8 +205,9 @@ def accept(data, s, api, review, apply, author, partial=False):
         if why:
             errors[str(i + 1)] = why
             continue
-        if row[0] in s.get("unsure", ()):
-            errors[str(i + 1)] = "UNCLEAR_PRONUNCIATION use other words"
+        unclear = api.course_plan.get("closed") and readings.unclear(row[0], vocabulary(s, api))
+        if unclear:
+            errors[str(i + 1)] = readings.UNCLEAR % unclear
             continue
         if row[0] in forbidden or row[0] in used:
             errors[str(i + 1)] = (
@@ -213,16 +225,20 @@ def accept(data, s, api, review, apply, author, partial=False):
         invalid_rows=len(errors),
         error_codes=sorted({e.split()[0] for e in errors.values()}),
     )
+    # Timing edits touch one line of an already approved scene.
+    fixing = getattr(api, "correction", None)
+    repairing = len(missing) < 4 and not partial and not fixing
     if None in c["rows"]:
         s["fix"]["dialogs"] = [("row" + i, e) for i, e in errors.items()] or [
             ["incomplete"]
         ]
+        if repairing and len(errors) == len(rows):
+            rebuild(s, key, c, errors)
         return False
-    # Timing edits touch one line of an already approved scene.
     plan_ = api.course_plan
     brief = plan_.get("closed") and plan_["turn_max"] <= story.SHORT_TURNS
     least = story.MIN_FIRST if brief else story.MIN_HANZI
-    defects = {} if getattr(api, "correction", None) else story.scene(c["rows"], least)
+    defects = {} if fixing else story.scene(c["rows"], least)
     if defects:
         if "scene" in defects:
             c = s["candidates"][key] = empty()
@@ -234,6 +250,8 @@ def accept(data, s, api, review, apply, author, partial=False):
             {x.split()[0] for x in defects.values()}
         )
         s["fix"]["dialogs"] = [("row" + i, e.split()[0]) for i, e in defects.items()]
+        if repairing and "scene" not in defects:
+            rebuild(s, key, c, defects)
         return False
     try:
         ok = script_state.accept({"dialogs": c["rows"]}, s, api, review, apply)

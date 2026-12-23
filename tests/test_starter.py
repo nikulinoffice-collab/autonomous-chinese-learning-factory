@@ -110,6 +110,7 @@ def test_level_grows_and_never_runs_out_of_grammar_or_words():
             break
         assert 12 <= len(plan["open"]) <= starter.OPEN and not set(seen) & set(plan["open"])
         fresh = (plan["grammar"][:1] + [z for z in plan["open"] if z not in plan["grammar"][:1]])[:7]
+        fresh = [z for z, _ in starter.complete(plan, [[z, ""] for z in fresh], seen)]
         assert not starter.topic_defects(p, "How to Talk", [[z, ""] for z in fresh], known=seen)
         seen += fresh
         history.append({"record": {"topic": "T", "introduced": [[z] for z in fresh], "course": {"kind": "learn", "closed": True}}})
@@ -449,42 +450,42 @@ def test_writer_learns_why_homework_with_pinyin_failed(tool):
     assert passed and data["body"]["homework"] == ONE[3]["homework"] and len(sent) == 8
 
 
-SURE = [
-    {"dialogs": [["你是好学生吗", "Are you a good student?"], *TWO[1]["dialogs"][1:]]},
-    lambda text: {"read": ["hǎo"]},
-    lambda text: {"read": ["hào"]},
-]
-
-
 TWO_RULE = {**TWO[3], "point": "不", "broken": "他学生不是", "grammar": "Put 不 before the verb to make it negative.",
             "examples": [["他不是学生", "He is not a student."], ["你不是老师", "You are not a teacher."]]}
 ODD = lambda text: BLIND(text, ("他学生不是",))  # noqa: E731
-SAME = {"dialogs": [SURE[0]["dialogs"][0]]}
 
 
-def test_second_model_confirms_an_uncertain_reading(tool):
-    data, sent, passed = run(tool, [TWO[0], SURE[0], TWO[2], TWO_RULE, FINE, ODD, SURE[1], OK], 2)
-    ask = next(x for x in sent if "pronunciation teacher" in x)
-    assert '"你是[好]学生吗"' in ask and '["hào","hǎo"]' in ask and "ours" not in ask
-    assert passed and data["heard"] == {"你是好学生吗/2": "hǎo"} and "unsure" not in data
+def test_a_line_nobody_can_read_for_sure_is_replaced_at_once():
+    """No model is asked: in a trial the best one repeated the mistakes of the dictionary."""
+    from acl_factory import dialogue_generation, readings, staged
+
+    # A new word: 长 is cháng or zhǎng. In a course without the beginner plan nothing changes.
+    words = {"words": [["长", "long"], *([z, "x"] for z in ("银行", "蓝色", "地铁", "冬天", "春天"))]}
+    p = {"limit": 8, "focus": [], "closed": True}
+    assert staged.normalize(words, p, (), {})[1] == {"words[0]": readings.UNCLEAR % "长"}
+    assert staged.normalize(words, {**p, "closed": False}, (), {})[1] == {}
+    # Words that are repeated were accepted long ago.
+    again = {**p, "focus": [z for z, _ in words["words"]], "meanings": dict(words["words"])}
+    assert staged.normalize(words, again, (), {})[1] == {}
+    # A turn: 谁家 may be shuí jiā or shéi jiā.
+    s, api = scene_state()
+    s["body"]["words"] += [["谁", "who"], ["家", "home"]]
+    rows = [["你好", "Hello."], ["谁家", "Whose home?"], ["我叫李明", "I'm Li Ming."], ["你叫什么", "What's your name?"]]
+    dialogue_generation.accept({"dialogs": rows}, s, api, (), None, "m")
+    assert s["candidates"]["dialog1"]["errors"] == {"2": readings.UNCLEAR % "谁"}
 
 
-def test_sentence_with_a_disputed_reading_is_replaced(tool):
-    """Nobody decides who was right. The factory says it in another way."""
-    new = {"dialogs": [TWO[1]["dialogs"][0]]}
-    data, sent, passed = run(tool, [TWO[0], SURE[0], TWO[2], TWO_RULE, FINE, ODD, SURE[2], SAME, new, FINE, OK], 2, calls=16)
-    assert passed and data["unsure"] == ["你是好学生吗"] and data["body"]["dialogs"][0] == TWO[1]["dialogs"][0]
-    assert "unclear_pronunciation_never_use" in sent[7] and "UNCLEAR_PRONUNCIATION" in sent[8]
+def test_words_the_learner_knows_are_read_as_taught():
+    from acl_factory import readings
 
-
-def test_odd_answer_about_readings_is_not_an_approval():
-    from acl_factory import script_review
-
-    state = {"body": {"words": [], "dialogs": [["他是好学生", "He is a good student."]], "examples": []}}
-    for said in (["hāo"], [], ["hǎo", "hǎo"], "hǎo"):
-        with pytest.raises(ValueError, match="readings"):
-            script_review.heard({"read": said}, state)
-    assert "heard" not in state
+    pool = [z for z, _ in starter.POOL]
+    # The dictionary word 说中 inside 说中文 made this everyday line doubtful.
+    for z in ("你会说中文吗", "你是好学生吗", "我在学校都很忙", *pool):
+        assert not readings.unclear(z)
+    # A word of a later lesson counts too. The sentence around it does not change its sound.
+    assert readings.unclear("我还没吃") and not readings.unclear("银行", ("银行",))
+    for z in ("他飞快地跑", "他高兴得跳", "请把音量调小", "头发很长", "老师得工作"):
+        assert readings.unclear(z, ("飞快", "跑", "跳", "音量", "头发"))
 
 
 def refuse_homework(text):
@@ -514,6 +515,7 @@ def test_circle_limits():
 
     api = SimpleNamespace(course_plan={"closed": True})
     assert not r.stuck({}, api) and not r.stuck({"turned": {"dialogs": 5}, "spent": 35}, api)
+    assert r.stuck({"rebuilt": 3}, api) and not r.stuck({"rebuilt": 2}, api)
     assert r.stuck({"turned": {"dialogs": 6}}, api) and r.stuck({"spent": 36}, api)
     api.correction = {"attempt": 1}
     assert r.stuck({"spent": 99}, api)
@@ -525,10 +527,10 @@ def test_new_start_drops_every_old_line():
     from acl_factory import section_repair as r
 
     s = {"body": {"scene": "x"}, "slots": 1, "candidates": 1, "row_authors": 1, "contributors": 1, "checked": 1, "rule": 1,
-         "dialogue_ok": 0, "review165": 1, "turned": {"dialogs": 6}, "spent": 40, "unsure": ["好学生"], "trace": []}
+         "dialogue_ok": 0, "review165": 1, "turned": {"dialogs": 6}, "spent": 40, "rebuilt": 3, "trace": []}
     r.restart(s, 9)
-    assert not {"slots", "candidates", "row_authors", "contributors", "checked", "rule", "dialogue_ok", "review165"} & set(s)
-    assert s["turned"] == {} and s["spent"] == 0 and s["unsure"] == ["好学生"]
+    assert not {"slots", "candidates", "row_authors", "contributors", "checked", "rule", "dialogue_ok", "review165", "rebuilt"} & set(s)
+    assert s["turned"] == {} and s["spent"] == 0
 
 
 def test_review_lesson_has_a_limit_too(tool):
@@ -632,59 +634,12 @@ def test_useful_answers_are_counted(tool):
     assert passed and data["spent"] == len(sent) - 1 == 6  # the final approval ends the lesson
 
 
-def test_disputed_sentence_never_comes_back_in_examples(tool):
-    odd = dict(TWO_RULE, examples=[["他不是好学生", "He is not a good student."], TWO_RULE["examples"][1]], broken="他好学生不是")
-    blind = lambda text: BLIND(text, ("他好学生不是",))  # noqa: E731
-    data, sent, passed = run(tool, [*TWO[:3], odd, FINE, blind, {"read": ["hào"]}, {"examples": [odd["examples"][0]]},
-                                    {"examples": [TWO_RULE["examples"][0]]}, blind, OK], 2, calls=16)
-    assert passed and data["unsure"] == ["他不是好学生"] and "pronunciation is unclear" not in str(data["body"])
-    assert data["body"]["examples"] == TWO_RULE["examples"]
-
-
-def test_at_most_eight_questions_at_once():
-    from acl_factory import script_review
-
-    rows = [[f"他是好学生{x}", "He is a good student."] for x in "吗呢了的很你我都是要"]
-    state = {"body": {"words": [], "dialogs": rows, "examples": []}}
-    assert len(script_review.unsure(state)) == 8
-    for _ in range(4):
-        left = script_review.unsure(state)
-        if left:
-            script_review.heard({"read": [readings_of(r) for r in left]}, state)
-    assert not script_review.unsure(state) and "unsure" not in state
-
-
-def readings_of(row):
-    from acl_factory import readings
-
-    return readings.read(row[2])[row[4]]
-
-
 def test_pinyin_in_a_title_and_english_names():
     with pytest.raises(ValueError, match="pinyin"):
         agents.scalar("scene", "How to Use Hen", 5)
     for field, text in (("scene", "How to Say Ni Hao"), ("homework", "Count ten yuan"), ("homework", "Invite a friend to tai chi"),
                         ("homework", "Play ping pong with a friend")):
         assert agents.scalar(field, text, 9) == text
-
-
-def test_eight_known_readings_take_one_request(tool):
-    sent = []
-
-    def send(path, token, body):
-        sent.append(body)
-        assert body["provider"]["max_price"] == {"prompt": 0, "completion": 0}
-        said = [k[3] for k in tool.KNOWN[:7]] + ["kàn"]
-        return 200, {"choices": [{"message": {"content": json.dumps({"read": said}, ensure_ascii=False)}}]}
-
-    right, rows = tool.readings_check(send, "test/a:free")
-    text = sent[0]["messages"][0]["content"]
-    assert right == 7 and len(sent) == 1 and len(rows) == 8
-    from acl_factory import readings
-    for (z, _, i, answer), row in zip(tool.KNOWN, json.loads(text.split("Rows ")[1])):
-        assert z[i] == row[0].split("[")[1][0] and answer in row[2] and len(row[2]) > 1 and row[2] == sorted(row[2])
-        assert readings.doubts(z) or z == "他在家看孩子"
-    assert tool.readings_check(lambda *a: (429, {"category": "rate"}), "x") == (None, {"category": "rate"})
 
 
 NAMED = [
@@ -749,7 +704,7 @@ def test_writer_learns_why_a_whole_talk_was_refused(tool):
     assert passed and "REBUILD_CONTEXT need two turns longer" in sent[2]
     # Together the talks must use nearly all new words: here 我, 他, 很 and 谢谢 are missing.
     first = {"dialogs": [["你好你好", "Hello, hello!"], ["你好吗", "How are you?"], ["你好好", "You are good."], ["好你好", "Good. Hello."]]}
-    left = {"dialogs": [["好你好你好", "Good. Hello, hello."], ["好吗好吗", "Is it good?"], ["好好好", "Good, good."], ["你好你", "Hello, you."]]}
+    left = {"dialogs": [["好你好你好", "Good. Hello, hello."], ["好吗好吗", "Is it good?"], ["好好好", "Good, good."], ["你好你", "Good, and you."]]}
     data, sent, passed = run(tool, [ONE[0], first, left, *ONE[2:], FINE, BLIND, OK], 1)
     assert passed and "REBUILD_CONTEXT cover targets" in sent[3] and "谢谢" in sent[3].split("REBUILD_CONTEXT")[1][:60]
 
@@ -776,12 +731,15 @@ def test_every_word_has_its_own_translation():
 
 def test_a_lesson_needs_a_word_to_ask_with(tool):
     mute = {**ONE[0], "words": [[z, "x"] for z in ("你好", "你", "我", "他", "很", "好", "谢谢")]}
-    data, sent, passed = run(tool, [mute, {"words": [["吗", "?"]]}, *ONE[1:], FINE, BLIND, OK], 1)
-    assert passed and "one that asks, like 吗" in sent[0] and "nobody can ask a question, include one of 吗" in sent[1]
+    data, sent, passed = run(tool, [mute, *ONE[1:], FINE, BLIND, OK], 1)
+    assert passed and "one that asks, like 吗" in sent[0] and data["body"]["words"][-1] == ["吗", starter.GLOSS["吗"]]
+    full = {**mute, "words": [*mute["words"], ["再见", "x"]]}
+    _, sent, _ = run(tool, [full, {"words": [["吗", "?"]]}, *[{}] * 6], 1, calls=8)
+    assert "nobody can ask a question, include one of 吗" in sent[1]
     plan = starter.extend({"kind": "learn", "limit": 8}, [])
     rows = [[z, ""] for z in ("很", "好")]
     assert "words" in starter.topic_defects(plan, "How to Talk", rows)
-    assert not starter.topic_defects(plan, "How to Talk", rows, known=["吗"])
+    assert not starter.topic_defects(plan, "How to Talk", rows, known=["吗", "你", "我"])
     assert set(starter.ASKING) <= set(starter.GLOSS)
 
 
@@ -824,8 +782,9 @@ def test_stubborn_writer_stops_early(tool):
 
     job, used, passed = tool.trial(60, send, [f"test/{i}:free" for i in range(60)])
     data = job.state["work152"][0]["data"]
-    assert not passed and data["wait_reason"] == "circles" and data["stalled"] == 10
-    assert used <= 24 and sum("One coherent" in t for t in sent) == 22
+    assert not passed and data["wait_reason"] == "circles" and data["rebuilt"] == section_repair.REBUILT
+    # Three talks with two repairs each, then the same once more with other words.
+    assert used <= 20 and sum("One coherent" in t for t in sent) == 18
     s = {"body": {}, "stalled": 10}
     section_repair.restart(s, 5)
     assert s["stalled"] == 0
@@ -843,3 +802,79 @@ def test_review_lesson_hears_which_topics_were_dropped():
     api = type("Api", (), {"course_plan": {"focus": ["茶"], "meanings": {"茶": "tea"}, "limit": 8, "form": "x"},
                            "history": {}, "verified": [], "correction": None})()
     assert "How to Order Tea" in section_repair.prompt(s, "words", api, "")
+
+
+# Written by a free model in the trial of December 23.
+HELLO = {"ideas": "How are you, thank you, goodbye", "scene": "How to Say Hello",
+         "words": [[z, "x"] for z in ("你", "好", "吗", "我", "很", "谢谢", "不客气")]}
+NAME = {"ideas": "How are you, What is your name, Nice to meet you", "scene": "How to say your name",
+        "words": [[z, "x"] for z in ("你好", "我", "叫", "什么", "名字", "是", "吗")]}
+
+
+@pytest.mark.parametrize("first,added", [(HELLO, "是"), (NAME, "你")])
+def test_the_missing_basic_word_is_added_without_a_request(tool, first, added):
+    data, sent, _ = run(tool, [first, *[{}] * 7], 1, calls=8)
+    words = [z for z, _ in data["body"]["words"]]
+    assert words == [z for z, _ in first["words"]] + [added] and "One coherent" in sent[1]
+    assert data["body"]["words"][-1] == [added, starter.GLOSS[added]]
+    assert starter.questions(words) >= 2
+
+
+def test_a_full_list_without_a_basic_word_is_asked_again(tool):
+    full = {**NAME, "words": [*NAME["words"], ["再见", "x"]]}
+    data, sent, _ = run(tool, [full, {"words": [["你", "you"]]}, *[{}] * 6], 1, calls=8)
+    assert "include 你" in sent[1] and "你" in [z for z, _ in data["body"]["words"]]
+
+
+def test_word_lists_that_can_carry_two_talks():
+    plan = {"open": starter.words_open(()), "grammar": []}
+    for words in ("你好 你 我 他 很 好 吗 谢谢", "你好 你 我 叫 什么 名字 不客气 谢谢", "你 我 是 老师 学生 吗 呢"):
+        assert not starter.starved(plan, words.split(), ())
+    assert "only one question" in starter.starved(plan, "你 好 吗 我 很 谢谢 不客气".split(), ())
+    # Later lessons keep the questions of the earlier ones.
+    assert not starter.starved({"open": ["茶", "喝"]}, ["茶", "喝"], ("你", "我", "好", "吗", "很"))
+
+
+def scene_state(plan=None):
+    s = {"split": True, "body": {"scene": "T", "words": [[z, "x"] for z in "你好 你 我 叫 什么 名字 是 吗".split()]},
+         "pending": {}, "fix": {}, "owners": {}}
+    api = type("Api", (), {"course_plan": {"limit": 8, "closed": True, "turn_max": 6}, "history": {}, "verified": [], "measurements": {}})()
+    return s, api
+
+
+def test_two_useless_repairs_start_the_talk_again():
+    from acl_factory import dialogue_generation as d
+
+    s, api = scene_state()
+    put = lambda *rows, **k: d.accept({"dialogs": [list(r) for r in rows]}, s, api, (), None, "m", **k)  # noqa: E731
+    first = [("你好我叫李明", "Hello, I'm Li Ming."), ("我很好", "I'm fine."), ("他好吗", "How is he?"), ("我叫汤姆", "I'm Tom.")]
+    assert not put(*first) and s["candidates"]["dialog1"]["rows"][0]
+    bad = [("我很好", "I'm fine."), ("他好吗", "How is he?")]
+    # A cut answer is not the writer's mistake.
+    assert not put(bad[0], partial=True) and "failed" not in s["candidates"]["dialog1"]
+    assert not put(*bad) and s["candidates"]["dialog1"]["rows"][3] and "rebuilt" not in s
+    assert not put(*bad)
+    talk = s["candidates"]["dialog1"]
+    assert talk["rows"] == [None] * 4 and s["rebuilt"] == 1
+    assert "write another talk" in talk["errors"]["scene"] and "很" in talk["errors"]["scene"]
+
+
+def test_a_repair_that_helps_does_not_count():
+    from acl_factory import dialogue_generation as d
+
+    s, api = scene_state()
+    put = lambda *rows: d.accept({"dialogs": [list(r) for r in rows]}, s, api, (), None, "m")  # noqa: E731
+    put(("你好我叫李明", "Hello, I'm Li Ming."), ("我很好", "I'm fine."), ("他好吗", "How is he?"), ("我叫汤姆", "I'm Tom."))
+    put(("你叫什么名字", "What's your name?"), ("他好吗", "How is he?"))
+    assert "failed" not in s["candidates"]["dialog1"] and s["candidates"]["dialog1"]["rows"].count(None) == 1
+
+
+def test_a_timing_edit_never_drops_the_approved_talk():
+    from acl_factory import dialogue_generation as d
+
+    s, api = scene_state()
+    api.correction = {"attempt": 0}
+    s["candidates"] = {"dialog1": {"rows": [["你好", "Hello."], None, ["我是李明", "I'm Li Ming."], ["你好李明", "Hello, Li Ming."]], "by": ["a"] * 4, "errors": {}}}
+    for _ in range(4):
+        d.accept({"dialogs": [["我很好", "I'm fine."]]}, s, api, (), None, "m")
+    assert s["candidates"]["dialog1"]["rows"].count(None) == 1 and "rebuilt" not in s

@@ -9,7 +9,7 @@ from copy import deepcopy
 from . import agents as a
 from . import course_engine as course
 from . import model_routing as routes
-from . import script_state, dialogue_generation, punctuation, section_repair, story
+from . import script_state, dialogue_generation, punctuation, readings, section_repair, story
 from .gateway import Denied
 from .repair import bounds, compact, decode
 
@@ -101,6 +101,11 @@ def normalize(body, p, review, known, history=()):
                     if not p["focus"] and z in known:
                         raise ValueError("already taught")
                 a.reading(z)
+                if p.get("closed") and not (key == "words" and p["focus"]):
+                    taught = [] if key == "words" else [r[0] for r in valid.get("words", []) if r]
+                    unclear = readings.unclear(z, (*taught, *known))
+                    if unclear:
+                        raise ValueError(readings.UNCLEAR % unclear)
                 g = a.english(
                     clean(row[1]),
                     {"words": 5, "dialogs": story.ENGLISH_WORDS}.get(key, 8),
@@ -630,7 +635,7 @@ def produce(n, api, review, pool):
             day = int(time.time()) // 86400
             if circles and api.correction:
                 # The approved lesson is the base of a length edit. Keep it and try again tomorrow.
-                s.update(turned={}, spent=0, stalled=0, wait_reason="circles", retry_at=(day + 1) * 86400)
+                s.update(turned={}, spent=0, stalled=0, rebuilt=0, wait_reason="circles", retry_at=(day + 1) * 86400)
                 defer()
             if s.get("restarted") == day:
                 # One new start a day. The rest of the free requests stay for tomorrow.

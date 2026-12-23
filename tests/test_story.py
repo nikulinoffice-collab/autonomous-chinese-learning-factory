@@ -227,3 +227,25 @@ def test_commands_and_unrelated_lines_are_no_answer(talk):
 @pytest.mark.parametrize("talk", ["我很累|走吧|好我们回家|好的走吧", "老师好|请坐|谢谢老师|不客气", "我很忙|我来帮你|好谢谢你|不客气", "你好|给你|谢谢你|不客气老师"])
 def test_short_offers_count(talk):
     assert story.scene([[z, "Something."] for z in talk.split("|")], story.MIN_FIRST) == {}
+
+
+def test_hello_does_not_end_a_talk():
+    """From a real trial: thanks, you're welcome, and only then hello."""
+    rows = [["你好吗", "How are you?"], ["我很好谢谢", "I am very good, thank you."], ["不客气", "You're welcome."], ["你好安娜", "Hello, Anna."]]
+    assert "LATE_GREETING" in story.scene(rows, story.MIN_FIRST)["4"]
+
+
+@pytest.mark.parametrize("talk", [
+    "你好=Hello!|你叫什么名字=What is your name?|我叫李明=My name is Li Ming.|你好李明=Hello, Li Ming.",
+    "你是安娜吗=Are you Anna?|我是安娜=Yes, I am Anna.|你好我叫李明=Hello, I'm Li Ming.|你好李明=Hello, Li Ming.",
+    "你忙吗=Are you busy?|我不忙=No, I'm not busy.|老师好=Hello, teacher.|你好=Hello.",
+    "你好吗=How are you?|我很好谢谢=I'm very well, thank you.|你忙吗=Are you busy?|我很忙再见=I'm busy. Goodbye.",
+])
+def test_a_greeting_that_fits_is_kept(talk):
+    assert story.scene([x.split("=") for x in talk.split("|")], story.MIN_FIRST) == {}
+
+
+@pytest.mark.parametrize("line,wrong", [("谢谢不客气", True), ("不客气谢谢你", True), ("不谢谢", False), ("谢谢你安娜", False), ("不客气李明", False)])
+def test_one_person_does_not_thank_and_answer(line, wrong):
+    rows = [["你要喝茶吗", "Would you like some tea?"], [line, "Thank you."], ["茶好喝吗", "Is the tea good?"], ["很好喝", "It is very good."]]
+    assert ("TWO_SPEAKERS" in story.scene(rows, story.MIN_FIRST).get("2", "")) == wrong
