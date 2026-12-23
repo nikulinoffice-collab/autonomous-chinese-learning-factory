@@ -1,6 +1,7 @@
 """The conversation comes first. One request brings the title and both talks, the words of the lesson are taken from them.
 
 The other way round, a word list first, a natural 你叫什么名字 was refused whenever 什么 was not on the list.
+In the answer the words stand before the talks: free models that wrote the talks first used up to seventeen new words.
 """
 
 import re
@@ -13,6 +14,7 @@ UNSAID = 2  # words that no line has yet. The lesson check allows as many.
 TRIES = 3  # whole conversations that brought nothing. Then the words are chosen first, the old way.
 ANSWER = 800  # tokens for the whole conversation
 PARTS = ("dialog1", "dialog2")
+HALVES = (range(4), range(4, 8))
 # A "word" with one of these inside is a phrase: 我很好, 喝茶吗.
 PHRASE = re.compile("[我你您他她它吗呢很也是叫不]")
 # 你好 is hello at the start of a turn, but 你好吗 and 你好漂亮 are 你 and 好.
@@ -39,8 +41,8 @@ def prompt(s, api, base):
         "ideas": "English",
         "scene": "English",
         "plan": "English",
+        "words": [["ZH", "EN"]] * (MOST - 1),
         "dialogs": [[f"ZH{i}", f"EN{i}"] for i in range(1, 9)],
-        "words": [["ZH", "EN"]] * LEAST,
     }
     if not learn:
         shape = {k: v for k, v in shape.items() if k not in ("ideas", "words")}
@@ -51,9 +53,11 @@ def prompt(s, api, base):
         if s.get("refused_facts"):
             context["use_one_of"] = starter.fresh_grammar(p["starter"], s["refused_facts"])[:8]
         level = (
-            f"The learner knows only known. Both talks together use {LEAST} to {MOST} new words and not one more, "
-            "the most common everyday words. Say them again in other turns. "
-            "words: every new word you used, 1-4 Hanzi, never a phrase, US gloss 1-5 words. "
+            f"The learner knows only known. First fill words: {LEAST} to {MOST} new words, the most common everyday ones, "
+            "1-4 Hanzi, never a phrase, US gloss 1-5 words. "
+            + ("They must be enough to ask and to answer, so take 你, 我 and a question word. " if missing((), api.history) else "")
+            + "Then build both talks from words, known and names only, "
+            "saying the same words again in other turns. Any other word is refused. "
         )
     else:
         context["required"] = p["meanings"]
@@ -68,8 +72,9 @@ def prompt(s, api, base):
         + story.rules({"吗", "呢", *api.history})
         + "Turns 1-4: first meeting. Turns 5-8: the same people later that day, a small change, a new outcome, no copied lines. "
         + level
-        + "If somebody needs a name, take it from names. Very simple is right: 你好吗 or 我很好 is a full turn, but hello and goodbye alone are no talk: "
-        "in each talk one person learns something new about the other. Speak to the other person with 你. "
+        + "If somebody needs a name, take it from names. "
+        + ("Very simple is right: 你好吗 or 我很好 is a full turn. " if story.sample(p) is story.FIRST_EXAMPLE else "")
+        + "Hello and goodbye alone are no talk: in each talk one person learns something new about the other. Speak to the other person with 你. "
         + f"Turns have 2-{p.get('turn_max', p['limit'])} simplified Hanzi, with ， or ？ only where a speaker pauses inside a turn, US English 1-8 words. "
         + ("ideas: three things this learner wants to say next. " if learn else "")
         + "scene: "
@@ -127,21 +132,30 @@ def listed_words(rows, api):
     return out
 
 
-def choose(needs):
-    """The rows to keep, so that together they bring at most eight new words. A whole talk is worth most."""
+def choose(needs, good=(True, True)):
+    """The rows to keep, so that together they bring at most eight new words. A whole good talk is worth most."""
     usable = [i for i, need in enumerate(needs) if need is not None]
     best = (0, 0, 0), ()
     for mask in range(1, 1 << len(usable)):
         rows = [i for k, i in enumerate(usable) if mask >> k & 1]
         words = set().union(*(needs[i] for i in rows))
         if len(words) <= MOST:
-            whole = sum(set(part) <= set(rows) for part in (range(4), range(4, 8)))
-            best = max(best, ((whole, len(rows), min(LEAST, len(words))), tuple(rows)))
+            best = max(best, ((complete(rows, good), len(rows), min(LEAST, len(words))), tuple(rows)))
     return best[1]
 
 
-def words_of(lines, own, known):
-    """New words of the lesson in the order they are heard."""
+def complete(rows, good=(True, True)):
+    return sum(ok and set(part) <= set(rows) for ok, part in zip(good, HALVES, strict=True))
+
+
+def missing(words, known):
+    """Without these nobody can ask or answer."""
+    have = {*words, *known}
+    return [z for z in ("你", "我") if z not in have] + ([] if have & {*starter.ASKING} else ["吗"])
+
+
+def survey(lines, own, known, good=(True, True)):
+    """The new words of the lesson in the order they are heard, and why these talks cannot be used, if so."""
     table = {**starter.GLOSS, **own}
     found = []
     # 你好 costs a place of its own. When there are too many words, 你 and 好 explain it.
@@ -149,19 +163,56 @@ def words_of(lines, own, known):
         have = {z: g for z, g in table.items() if z not in skip}
         heard = [pieces(z, have, own, known) if z else None for z in lines]
         needs = [None if row is None else {z for z in row if z not in known and z not in starter.NAMES} for row in heard]
-        kept = choose(needs)
-        whole = sum(set(part) <= set(kept) for part in (range(4), range(4, 8)))
-        found.append(((whole, len(kept)), heard, needs, kept))
-    _, heard, needs, kept = max(found, key=lambda x: x[0])
+        kept = choose(needs, good)
+        whole = complete(kept, good)
+        cut = {i for i, need in enumerate(needs) if need is not None} - set(kept)
+        for part in HALVES if whole else ():
+            if cut & set(part):
+                # Its neighbours would ask for the refused word again, so this talk is written anew and needs no words yet.
+                kept = tuple(i for i in kept if i not in part)
+        size = len(set().union(*(needs[i] for i in kept)))
+        found.append(((whole, len(kept), -size if cut else 0), heard, needs, kept, cut))
+    (whole, *_), heard, needs, kept, cut = max(found, key=lambda x: x[0])
+    said = list(dict.fromkeys(z for row, need in zip(heard, needs, strict=True) for z in row or () if z in need))
     chosen = list(dict.fromkeys(z for i in kept for z in heard[i] if z in needs[i]))
     # A refused line is written again. It needs words of its own, first those it had, then the listed ones nobody said.
     spare = [z for i, need in enumerate(needs) if need and i not in kept for z in heard[i] if z in need]
-    room = min(MOST, max(LEAST, len(chosen) + UNSAID)) if len(kept) < len(lines) else LEAST
-    for z in dict.fromkeys([*spare, *(own if len(kept) < len(lines) else ())]):
+    anew = len(lines) == 8 and any(len(set(part) & set(kept)) < 3 for part in HALVES)
+    basic = [z for z in missing(chosen, known) if z in table] if anew else []
+    room = min(MOST, max(LEAST, len(chosen) + max(UNSAID, len(basic)))) if len(kept) < len(lines) else LEAST
+    for z in dict.fromkeys([*basic, *spare, *(own if len(kept) < len(lines) else ())]):
         if z not in chosen and len(chosen) < room:
             chosen.append(z)
-    order = [z for row in heard for z in row or ()]
-    return [[z, table[z]] for z in dict.fromkeys([*order, *own]) if z in chosen]
+    why = None
+    if cut and not whole:
+        # Eight words cut out of many carry no talk: 我 了 喝 吃饭 吗 那 水 吧 had no 你 and no 好.
+        why = f"you used {len(said)} new words: {' '.join(said[:24])}. Only {MOST} fit. Keep {MOST} of them that can ask and answer, with 你 and 我, and write both talks again from these alone"
+    elif anew and (lost := missing(chosen, known)):
+        why = f"no room is left for {' '.join(lost)}, use fewer other words and write both talks again"
+    order = [*basic, *(z for row in heard for z in row or ())]
+    return [[z, table[z]] for z in dict.fromkeys([*order, *own]) if z in chosen], why
+
+
+def words_of(lines, own, known):
+    return survey(lines, own, known)[0]
+
+
+def title(data, works):
+    """The writer's title, or the one of its ideas that names the same thing. A new request for a title is a waste."""
+    scene = section_repair.clean(data.get("scene"), "scene")
+    ideas = data.get("ideas")
+    if works(scene) or not isinstance(ideas, (str, list)):
+        return scene
+    if isinstance(ideas, str):
+        ideas = re.split(r"[,;.\n]|\d\)", ideas)
+    about = {w[:4] for w in re.findall(r"[a-z]{4,}", f"{scene} {data.get('plan')}".lower())}
+    fits = []
+    for idea in ideas:
+        text = section_repair.clean(idea, "scene") if isinstance(idea, str) else ""
+        same = len(about & {w[:4] for w in re.findall(r"[a-z]{4,}", text.lower())})
+        if same and works(text):
+            fits.append((same, text))
+    return max(fits, key=lambda x: x[0])[1] if fits else scene
 
 
 def take(data, s, api, review, model, apply, normalize):
@@ -169,19 +220,26 @@ def take(data, s, api, review, model, apply, normalize):
     p = api.course_plan
     cleaned = section_repair.project({"dialogs": data["dialogs"]}, ("dialogs",), {})
     rows = [*cleaned["dialogs"], *[None] * 8][:8]
-    lines = []
+    lines, pairs = [], []
     for row in rows:
         try:
-            z = dialogue_generation.row_value(row, p)[0]
-            lines.append(None if z in lines else z)
+            pair = dialogue_generation.row_value(row, p)
+            lines.append(None if pair[0] in lines else pair[0])
         except (TypeError, ValueError, KeyError, IndexError):
+            pair = None
             lines.append(None)
+        pairs.append(pair if lines[-1] else None)
     why = None
     if "starter" in p:
-        words = words_of(lines, listed_words(data.get("words"), api), api.history)
+        least = story.MIN_FIRST if p["turn_max"] <= story.SHORT_TURNS else story.MIN_HANZI
+        # A talk that breaks as a whole is written again, its words must not push out those of the good one.
+        good = [None in (part := pairs[k : k + 4]) or "scene" not in story.scene(part, least) for k in (0, 4)]
+        words, why = survey(lines, listed_words(data.get("words"), api), api.history, good)
         refused = s.get("refused_facts", ())
         if not any(lines):
             why = "no usable turns, write real Chinese in every turn"
+        elif why:
+            pass
         elif len(words) < LEAST:
             why = f"only {len(words)} new words with a translation, use {LEAST} to {MOST} and list them in words"
         elif starter.fact(p, words, api.history, (), refused) in (None, *refused):
@@ -198,7 +256,21 @@ def take(data, s, api, review, model, apply, normalize):
     s["draft"] = {"by": model, "dialog1": rows[:4], "dialog2": rows[4:]}
     if "starter" in p:
         s["talk_words"] = [z for z, _ in words]
-    return section_repair.accept({"scene": data.get("scene"), "words": words}, "words", s, api, review, model, apply, normalize)
+
+    def works(text):
+        if not isinstance(text, str) or ("starter" in p and not starter.TITLE.match(text)):
+            return False
+        return "scene" not in normalize({"scene": text, "words": words}, p, review, api.history, api.verified)[1]
+
+    return section_repair.accept({"scene": title(data, works), "words": words}, "words", s, api, review, model, apply, normalize)
+
+
+def free_places(s):
+    """How many words outside the list a new talk may bring. Words nobody said give way."""
+    if not movable(s, None):
+        return 0
+    lines = spoken(s)
+    return MOST - sum(any(w in line for line in lines) for w, _ in s["body"]["words"])
 
 
 def movable(s, api):

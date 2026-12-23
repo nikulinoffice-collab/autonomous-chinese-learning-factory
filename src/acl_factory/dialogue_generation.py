@@ -49,6 +49,8 @@ def vocabulary(s, api):
 
 
 def prompt(s, p, learned=()):
+    from . import draft
+
     key, c, missing = plan(s)
     other = s.get("dialogue_ok")
     prior = (
@@ -82,6 +84,7 @@ def prompt(s, p, learned=()):
             if needed
             else " Coverage complete. Reuse only what fits."
         )
+    free = draft.free_places(s)
     schema = {"dialogs": [[f"ZH{i + 1}", f"EN{i + 1}"] for i in missing]}
     if len(missing) == 4:
         # Deciding the situation first keeps the four replies about one thing.
@@ -101,8 +104,13 @@ def prompt(s, p, learned=()):
             else ""
         )
         + (
-            " The learner knows ONLY vocab and known. Build every turn from exactly these words, no others. "
-            "If somebody needs a name, take it from names. "
+            " The learner knows ONLY vocab and known. "
+            + (
+                f"Build every turn from these words. Only if a turn needs it, at most {free} other everyday words may join. "
+                if len(missing) == 4 and free > 0
+                else "Build every turn from exactly these words, no others. "
+            )
+            +             "If somebody needs a name, take it from names. "
             "Very simple is right: 你好吗 or 我很好 is a full turn. "
             if p.get("closed")
             else " "
@@ -218,8 +226,11 @@ def accept(data, s, api, review, apply, author, partial=False):
             continue
         if row[0] in forbidden or row[0] in used:
             errors[str(i + 1)] = (
-                "DUPLICATE_PREVIOUS" if row[0] in forbidden else "DUPLICATE_LOCAL"
+                f"DUPLICATE_PREVIOUS {row[0]} was said in the other talk, write a different line"
+                if row[0] in forbidden
+                else f"DUPLICATE_LOCAL {row[0]} is already in this talk, write a different line"
             )
+            refused.append(row[0])
             continue
         used.add(row[0])
         c["rows"][i] = row
