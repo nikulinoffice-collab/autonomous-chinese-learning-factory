@@ -159,9 +159,9 @@ def row_value(row, p):
     return [z, story.polish(z, agents.english(row[1], story.ENGLISH_WORDS))]
 
 
-def rebuild(s, key, c, errors):
-    """After two useless repairs the lines that stayed are dropped too."""
-    c["failed"] = c.get("failed", 0) + 1
+def rebuild(s, key, c, errors, again=False):
+    """After two useless repairs, or the same refused line once more, the lines that stayed are dropped too."""
+    c["failed"] = REPAIRS if again else c.get("failed", 0) + 1
     if c["failed"] < REPAIRS:
         return
     why = "; ".join(list(dict.fromkeys(errors.values()))[:2])
@@ -172,6 +172,8 @@ def rebuild(s, key, c, errors):
 
 
 def accept(data, s, api, review, apply, author, partial=False):
+    from . import draft
+
     key, c, missing = plan(s)
     data = {k: v for k, v in data.items() if k != "plan"}
     rows = data.get("dialogs")
@@ -190,7 +192,8 @@ def accept(data, s, api, review, apply, author, partial=False):
     )
     forbidden = {z for z, _ in prior}
     used = {row[0] for row in c["rows"] if row}
-    errors = {}
+    errors, refused = {}, []
+    before = c.get("refused", [])
     for i, raw in zip(missing, rows, strict=False):
         try:
             row = row_value(raw, api.course_plan)
@@ -199,11 +202,13 @@ def accept(data, s, api, review, apply, author, partial=False):
                 str(exc), "HANZI_OR_LENGTH"
             )
             continue
+        draft.admit(row[0], s, api)
         why = starter.defect(row[0], api.course_plan, vocabulary(s, api)) or (
             starter.misnamed(*row) if api.course_plan.get("closed") else None
         )
         if why:
             errors[str(i + 1)] = why
+            refused.append(row[0])
             continue
         unclear = api.course_plan.get("closed") and readings.unclear(row[0], vocabulary(s, api))
         if unclear:
@@ -218,6 +223,7 @@ def accept(data, s, api, review, apply, author, partial=False):
         c["rows"][i] = row
         c["by"][i] = author
     c["errors"] = errors
+    c["refused"] = refused
     s.setdefault("candidates", {})[key] = c
     api.measurements.update(
         received_rows=len(rows),
@@ -233,7 +239,7 @@ def accept(data, s, api, review, apply, author, partial=False):
             ["incomplete"]
         ]
         if repairing and len(errors) == len(rows):
-            rebuild(s, key, c, errors)
+            rebuild(s, key, c, errors, bool(set(before) & set(refused)))
         return False
     plan_ = api.course_plan
     brief = plan_.get("closed") and plan_["turn_max"] <= story.SHORT_TURNS
@@ -253,12 +259,19 @@ def accept(data, s, api, review, apply, author, partial=False):
         if repairing and "scene" not in defects:
             rebuild(s, key, c, defects)
         return False
+    words = s["body"]["words"]
+    if prior:
+        draft.trim(s, api, [*prior, *c["rows"]])
     try:
         ok = script_state.accept({"dialogs": c["rows"]}, s, api, review, apply)
         why = "" if ok else "; ".join(dict.fromkeys(str(x[1]) for x in s["fix"].get("dialogs", []) if len(x) == 2))
     except ValueError as exc:
         ok, why = False, str(exc)
     if not ok:
+        if s.get("talk_words"):
+            draft.change(s, words)
+        if not fixing:
+            s["rebuilt"] = s.get("rebuilt", 0) + 1
         # Whole-scene rules cannot safely be attributed to one row.
         s["candidates"][key] = empty()
         s["candidates"][key]["errors"] = {"scene": ("REBUILD_CONTEXT " + why).strip()}

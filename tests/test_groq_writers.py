@@ -126,6 +126,8 @@ def lesson(tool, monkeypatch, refuse=()):  # noqa: F811
             kind, out = "review", OK
         elif "One coherent" in text:
             kind, out = "write", ONE[2 if "Later the same day" in text else 1]
+        elif "two short talks" in text:
+            kind, out = "write", {**ONE[0], "dialogs": ONE[1]["dialogs"] + ONE[2]["dialogs"]}
         else:
             shape = json.JSONDecoder().raw_decode(text.split("Replace placeholders: ")[1])[0]
             kind, out = "write", {k: v for k, v in {**ONE[0], **ONE[3]}.items() if k in shape}
@@ -150,7 +152,7 @@ def lesson(tool, monkeypatch, refuse=()):  # noqa: F811
 
 def test_groq_alone_finishes_a_lesson(tool, monkeypatch):  # noqa: F811
     data, sent = lesson(tool, monkeypatch)
-    assert data["verdict"] == "PASS" and len(sent) == 7
+    assert data["verdict"] == "PASS" and len(sent) == 5
     assert {m for m, kind in sent if kind == "write"} == {QWEN}
     assert {m for m, kind in sent if kind == "review"} == {LARGE}
     assert data["reviewer"] == "gptoss120b" and data["body"]["scene"] == "How to Greet People"

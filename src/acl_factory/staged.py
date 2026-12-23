@@ -9,7 +9,7 @@ from copy import deepcopy
 from . import agents as a
 from . import course_engine as course
 from . import model_routing as routes
-from . import script_state, dialogue_generation, punctuation, readings, section_repair, story
+from . import dialogue_generation, draft, punctuation, readings, script_state, section_repair, story
 from .gateway import Denied
 from .repair import bounds, compact, decode
 
@@ -937,7 +937,9 @@ def produce(n, api, review, pool):
                             previous | {model}
                         )
                 else:
-                    if smart:
+                    if smart and role == "words" and draft.wanted(s, api) and isinstance(data.get("dialogs"), list):
+                        ok = draft.take(data, s, api, review, model, apply_section, normalize)
+                    elif smart:
                         ok = section_repair.accept(
                             data, role, s, api, review, model, apply_section, normalize
                         )
@@ -967,7 +969,9 @@ def produce(n, api, review, pool):
                         invalidate(s, "dialogs")
                         s.pop("candidates", None)
                         s.pop("row_authors", None)
+                        draft.settle(s, api, review, apply_section)
                     elif role == "dialogs":
+                        draft.settle(s, api, review, apply_section)
                         if not api.split:
                             invalidate(s, "grammar")
                         elif "dialogs" in s["body"] and "examples" in s["body"]:

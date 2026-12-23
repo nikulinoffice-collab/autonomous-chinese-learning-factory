@@ -89,11 +89,13 @@ def words_open(known):
 SHOWN = 1150  # bytes of known words in a request. More would cut the room for the answer.
 
 
-def recall(known, new=()):
-    """The known words for the writer: the whole start list, then the latest that fit, as one line."""
+def recall(known, new=(), shown=SHOWN):
+    """The known words for the writer: the start list, then the latest that fit, as one line."""
     known = [z for z in known if z not in new]
     basics = [z for z in GLOSS if z in known]
-    room = SHOWN - len(" ".join(basics).encode())
+    while basics and len(" ".join(basics).encode()) > shown:
+        basics.pop()
+    room = shown - len(" ".join(basics).encode())
     latest = []
     for z in reversed([z for z in known if z not in GLOSS]):
         room -= len(z.encode()) + 1
@@ -191,12 +193,16 @@ def complete(plan, rows, known):
     return rows
 
 
-def topic_defects(p, scene, rows, refused=(), known=()):
-    """Check the invented topic and its words against the level, not against taste."""
+def topic_defects(p, scene, rows, refused=(), known=(), spoken=None):
+    """Check the invented topic and its words against the level, not against taste.
+
+    spoken: words taken from finished talks. They stay as they are, only their gloss may change."""
     plan, errors = p["starter"], {}
     if isinstance(scene, str) and not TITLE.match(scene):
         errors["scene"] = TITLE_RULE
     chosen = [r[0] for r in rows if r]
+    if spoken:
+        return errors | {f"words[{i}]": "keep the word " + z for i, (z, r) in enumerate(zip(spoken, rows, strict=False)) if r and r[0] != z}
     for i, row in enumerate(rows):
         if plan["open"] and row and row[0] not in plan["open"]:
             errors[f"words[{i}]"] = row[0] + " is not in open"

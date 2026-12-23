@@ -250,6 +250,9 @@ OUTPUT_STEPS = {
 }
 
 
+INPUT = 4000 - 256  # bytes of a request and tokens of its answer together
+
+
 def output_limit(role, profile, text):
     steps = OUTPUT_STEPS[role]
     if role == "review":
@@ -263,7 +266,7 @@ def output_limit(role, profile, text):
             profile.get("repair_count"), steps
         )
     level = min(len(steps) - 1, max(0, profile.get("level", 0)))
-    available = 4000 - 256 - len(text.encode())
+    available = INPUT - len(text.encode())
     if available < 1:
         raise Denied("prompt_budget")
     return min(steps[level], available)

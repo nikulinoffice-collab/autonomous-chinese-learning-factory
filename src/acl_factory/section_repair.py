@@ -166,7 +166,7 @@ def restart(s, day):
     s.update(body={}, owners={}, fix={}, pending={}, fails={}, avoid={}, rejections={}, turned={}, spent=0, stalled=0, restarted=day)
     for k in (
         "slots locked contributors candidates row_authors dialogue_ok rule rule_fails checked "
-        "review_step review165 local_qa verdict reviewer route source units rebuilt"
+        "review_step review165 local_qa verdict reviewer route source units rebuilt draft drafts talk_words"
     ).split():
         s.pop(k, None)
 
@@ -203,6 +203,10 @@ def request(s, role, api):
 
 
 def prompt(s, role, api, base):
+    from . import draft
+
+    if role == "words" and draft.wanted(s, api):
+        return draft.prompt(s, api, base)
     shape, fixed = request(s, role, api)
     p = api.course_plan
     requirements = {
@@ -227,6 +231,10 @@ def prompt(s, role, api, base):
             else f"{len(shape.get('words', []))} new everyday words this talk needs, the most common ones people say, "
             "only one step harder than known, 1-4 simplified Hanzi, US gloss 1-5 words, none from known"
         )
+        spoken = s.get("talk_words")
+        if spoken:
+            requirements["scene"] = f"a lesson title people would search for that fits talk, 2-5 words <=36 chars, {starter.TITLE_RULE}"
+            requirements["words"] = "the words of replace, unchanged and in this order, each with a better US gloss 1-5 words"
     context = {"fixed": fixed}
     if role == "grammar":
         b = s["body"]
@@ -267,12 +275,17 @@ def prompt(s, role, api, base):
             context["earlier_topics"] = s["dropped"]
     elif "starter" in p:
         plan = p["starter"]
-        context.update(
-            open=plan["open"],
-            grammar=starter.fresh_grammar(plan, s.get("refused_facts", ())),
-            known=starter.recall(api.history),
-            earlier_topics=plan["done"] + s.get("dropped", []),
-        )
+        context["earlier_topics"] = plan["done"] + s.get("dropped", [])
+        if s.get("talk_words"):
+            talk = s["body"].get("dialogs") or [*s.get("draft", {}).get("dialog1", []), *s.get("draft", {}).get("dialog2", [])]
+            context["talk"] = [r[0] for r in talk if isinstance(r, list) and r and isinstance(r[0], str)]
+            context["replace"] = [z for z, r in zip(s["talk_words"], fixed.get("words", ()), strict=False) if not r]
+        else:
+            context.update(
+                open=plan["open"],
+                grammar=starter.fresh_grammar(plan, s.get("refused_facts", ())),
+                known=starter.recall(api.history),
+            )
     else:
         context["avoid"] = list(api.history)[-40:]
     # Never relay reviewer free text as commands.
@@ -363,7 +376,8 @@ def accept(raw, role, s, api, review, model, apply, normalize):
             if isinstance(row, list) and row and isinstance(row[0], str):
                 z = row[0].strip()
                 rows[i] = [z, starter.GLOSS.get(z, row[-1])]
-        rows = merged[field] = starter.complete(api.course_plan["starter"], rows, api.history)
+        if not s.get("talk_words"):
+            rows = merged[field] = starter.complete(api.course_plan["starter"], rows, api.history)
         n = len(rows)
     up = (
         {k: s["body"][k] for k in ("scene", "words", "dialogs")}
@@ -392,6 +406,7 @@ def accept(raw, role, s, api, review, model, apply, normalize):
             [r if isinstance(r, list) and r else None for r in rows],
             s.get("refused_facts", ()),
             api.history,
+            s.get("talk_words"),
         )
         for k, why in found.items():
             errors.setdefault(k, why)

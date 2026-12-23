@@ -121,6 +121,10 @@ def polish(z, english):
     text = english.strip()
     if not text:
         return english
+    if "你好吗" in z:
+        # A set phrase. "Are you okay?" is asked after an accident.
+        text = re.sub(r"(?i)\bare you (?:okay|ok|well|good|fine|alright|all right)\b", "how are you", text)
+        text = re.sub(r"([.!?] )(\w)", lambda m: m[1] + m[2].upper(), text)
     text = text[0].upper() + text[1:]
     if asks(z) and z.endswith("吗"):
         return text.rstrip(".!?") + "?"
