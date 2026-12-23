@@ -1073,6 +1073,17 @@ def produce(n, api, review, pool):
                 smart
                 and route == "openai/gpt-oss-20b"
                 and str(exc) == "http_400"
+                and api.failure == "output"
+            ):
+                # One answer in ten, from the good writer too. It may try again at once, but not forever.
+                code = "400_output"
+                api.profile["garbled"] = api.profile.get("garbled", 0) + 1
+                if api.profile["garbled"] % 3 == 0:
+                    holds[key] = now + 900
+            elif (
+                smart
+                and route == "openai/gpt-oss-20b"
+                and str(exc) == "http_400"
             ):
                 holds[key] = now + 3600
                 code = "400_review" if role == "review" else "400_bad_request"

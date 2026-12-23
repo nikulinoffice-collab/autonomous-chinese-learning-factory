@@ -12,7 +12,7 @@ from .repair import compact
 MOST, LEAST = 8, 6  # new words of one lesson
 UNSAID = 2  # words that no line has yet. The lesson check allows as many.
 TRIES = 3  # whole conversations that brought nothing. Then the words are chosen first, the old way.
-ANSWER = 800  # tokens for the whole conversation
+ANSWER = 1000  # tokens for the whole conversation. GPT-OSS 120B needed up to 856 with its thinking
 METHOD = 40  # known words, from then on the sample is short
 PARTS = ("dialog1", "dialog2")
 HALVES = (range(4), range(4, 8))

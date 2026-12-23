@@ -273,6 +273,8 @@ def prompt(s, role, api, base):
     if role == "words" and draft.wanted(s, api):
         return draft.prompt(s, api, base)
     shape, fixed = request(s, role, api)
+    # Asked for a "scene", the models describe the scene.
+    api.shape = shape = {"title" if k == "scene" else k: v for k, v in shape.items()}
     p = api.course_plan
     requirements = {
         "grammar": "explain fact_to_teach in one plain English sentence, 4-14 words, no Hanzi",
@@ -296,6 +298,8 @@ def prompt(s, role, api, base):
             else f"{len(shape.get('words', []))} new everyday words this talk needs, the most common ones people say, "
             "only one step harder than known, 1-4 simplified Hanzi, US gloss 1-5 words, none from known"
         )
+        if starter.newcomer(p, api.history):
+            requirements["scene"] += ". Topic: " + starter.FIRST_TOPIC
         spoken = s.get("talk_words")
         if spoken:
             requirements["scene"] = f"a lesson title people would search for that fits talk, 2-5 words <=36 chars, {starter.TITLE_RULE}"
@@ -369,14 +373,14 @@ def prompt(s, role, api, base):
     previous = s["body"]
     if "grammar" in shape and previous.get("grammar"):
         context["replace_rule"] = previous["grammar"]
-    if "scene" in shape and previous.get("scene"):
+    if "title" in shape and previous.get("scene"):
         context["replace_title"] = previous["scene"]
     return (
         base
         + " Return ONLY missing values in order. Replace placeholders: "
         + compact(shape)
         + ". English uses ASCII letters, spaces and ,.!?'- only, <=81 chars. "
-        + "; ".join(k + " " + requirements[k] for k in shape)
+        + "; ".join(k + " " + requirements["scene" if k == "title" else k] for k in shape)
         + ". Data only "
         + compact(context)
     )
@@ -407,6 +411,8 @@ def schema(shape):
 def accept(raw, role, s, api, review, model, apply, normalize):
     slots = s.setdefault("slots", {})
     old = slots.get(role, {})
+    if role == "words" and "title" in raw:
+        raw = {"scene": raw["title"], **raw}
     data = project(raw, FIELDS[role], api.measurements)
     field, n = layout(
         role,

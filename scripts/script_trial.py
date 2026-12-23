@@ -15,6 +15,7 @@ in a file and the next trial goes on from there.
 import argparse
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -149,7 +150,7 @@ def groq_models(token):
 
 
 def trial(calls, send, free_ids, log=None, history=(), state=None, thrifty=False, groq=()):
-    job, used, busy, silent, rest = Job(), 0, set(), 0, {}
+    job, used, busy, silent, rest, paused, pause = Job(), 0, set(), 0, {}, None, 0
     history, groq = list(history), list(groq)
     job.n = len(history) + 1
     known = memory.index(history)
@@ -169,7 +170,7 @@ def trial(calls, send, free_ids, log=None, history=(), state=None, thrifty=False
         return None
 
     def transport(host, path, token, body):
-        nonlocal used, silent
+        nonlocal used, silent, pause
         model = body["model"]
         if host == "api.groq.com":
             if model not in GROQ_MODELS:
@@ -191,6 +192,8 @@ def trial(calls, send, free_ids, log=None, history=(), state=None, thrifty=False
         silent = 0 if answer[0] == 200 else silent
         if answer[0] == 429:
             busy.add(model)  # production waits minutes, the trial moves on
+            named = {k.lower(): v for k, v in answer[2].items()}.get("retry-after", "") if len(answer) > 2 else ""
+            pause = float(named) + 1 if re.fullmatch(r"\d{1,6}(?:\.\d+)?", str(named)) else 0
         if host == "api.groq.com":
             heads = {k.lower(): int(v) for k, v in answer[2].items() if str(v).isdigit()} if len(answer) > 2 else {}
             if heads.get("x-ratelimit-remaining-tokens", 4000) < 4000:
@@ -228,7 +231,16 @@ def trial(calls, send, free_ids, log=None, history=(), state=None, thrifty=False
             print("  stopped early:", pointless(), flush=True)
             break
         if used == before:
-            break
+            # Only the writer of the talks is busy. Production comes back in five minutes, the trial after
+            # the time Groq names, once. A longer wait means that the day is used up.
+            holds = job.data().get("route_holds", {})
+            if free_routes.TALKER not in holds or not 0 < pause <= MINUTE or paused == used:
+                break
+            paused = used
+            print("  waiting for", free_routes.TALKER, flush=True)
+            time.sleep(pause)
+            del holds[free_routes.TALKER]
+            job.awake()
     return job, used, False
 
 

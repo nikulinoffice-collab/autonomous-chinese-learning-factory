@@ -13,6 +13,7 @@ CF_MODEL = "@cf/google/gemma-4-26b-a4b-it"
 OR = "openrouter/free"
 GROQ = "openai/gpt-oss-20b"
 REVIEWERS = ("qwen/qwen3.8-27b", "openai/gpt-oss-120b")
+TALKER = REVIEWERS[1]  # the only one of them that writes talks
 
 
 def groq_targets(api):

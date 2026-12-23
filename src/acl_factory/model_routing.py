@@ -96,8 +96,11 @@ def remaining(api, route):
     return max(0, r.get("cap", 7) - r.get("used", 0) - api.calls.get(name, 0))
 
 
+TALKS = ("words", "dialog1", "dialog2")
+
+
 def choose(api, pool, role, authors, events, avoid):
-    from .free_routes import GROQ, groq_targets, last_reviewer
+    from .free_routes import GROQ, TALKER, groq_targets, last_reviewer
 
     review = role == "review"
     smart = getattr(api, "smart", False)
@@ -132,6 +135,10 @@ def choose(api, pool, role, authors, events, avoid):
             if smart and route == GROQ
             else [ROUTES[route][-1]]
         )
+        if role in TALKS and TALKER in targets and not last_reviewer(api, authors, identity(TALKER)):
+            # Of nine drafts it wrote seven real talks, the other two models of Groq one in nineteen.
+            # Waiting for it is free, their drafts cost requests that lead nowhere.
+            targets = [TALKER]
         if route == OR and (review or avoid or events or getattr(api, "smart", False)):
             if not hasattr(api, "free_ids"):
                 api.free_ids = fetch_free()
@@ -176,8 +183,7 @@ def choose(api, pool, role, authors, events, avoid):
                 if provider == "groq" and review:
                     rank += 24 if key.startswith("qwen/") else 4 if key == GROQ else 14
                 if provider == "groq" and not review:
-                    # In the trial of December 23 Qwen wrote broken Chinese and broken JSON.
-                    # The larger model writes first and Qwen reviews. Results decide later.
+                    # The larger model writes first and Qwen reviews.
                     if key != GROQ:
                         rank += 10 if key.startswith("qwen/") else 12
                     else:

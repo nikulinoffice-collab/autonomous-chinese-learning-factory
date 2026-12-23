@@ -345,10 +345,8 @@ def brief(p, history, candidate=None):
     if prev:
         task += " Build on " + prev[-1]["topic"] + "."
     if "starter" in p:
-        return (
-            f"Lesson {p['starter']['number']} of a course that began from zero, {LEVELS[p['level'] - 1]}. "
-            + (f"Avoid repeating titles: {context}. " if context else "")
-        )
+        # The writer gets the earlier titles as earlier_topics, the other steps do not need them.
+        return f"Lesson {p['starter']['number']} of a course that began from zero, {LEVELS[p['level'] - 1]}. "
     rule = p.get("anchor") or p["form"]
     return (
         f"Stage {p['level']}: {LEVELS[p['level'] - 1]}. {p['kind']} {skill}, "

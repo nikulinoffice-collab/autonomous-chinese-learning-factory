@@ -85,6 +85,13 @@ def rejection(data):
     return "bad_request"
 
 
+def garbled(data):
+    """Groq answers 400 when the model wrote broken JSON. The request itself was right."""
+    err = data.get("error") if isinstance(data, dict) else None
+    text = f"{err.get('code')} {err.get('message')}".lower() if isinstance(err, dict) else ""
+    return "json_validate_failed" in text or bool(re.search("failed to (?:generate|validate) json", text))
+
+
 def scope429(data):
     error = data.get("error") if isinstance(data, dict) else None
     meta = error.get("metadata") if isinstance(error, dict) else None
@@ -295,6 +302,8 @@ class Budget:
             status, data, headers = 0, {}, []
             try:
                 status, data, *headers = self.transport(host, path, token, body)
+                if name == "groq" and status == 400 and garbled(data):
+                    self.failure = "output"
                 if name == "openrouter" and isinstance(data, dict):
                     if status == 200 and isinstance(data.get("error"), dict):
                         embedded = data["error"].get("code")

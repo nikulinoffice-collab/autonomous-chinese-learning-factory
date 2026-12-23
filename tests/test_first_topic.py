@@ -7,7 +7,7 @@ import pytest
 from test_draft import AGAIN, ASK, GRAMMAR, MEET, whole
 from test_starter import BLIND, FINE, OK, THREE, run, tool  # noqa: F401
 
-from acl_factory import course_engine, draft, model_routing, script_review, section_repair, starter, story
+from acl_factory import course_engine, draft, gateway, model_routing, script_review, section_repair, starter, story
 
 # Twenty-eight first drafts of three free models, measured on December 23. The sample was about tea and coffee.
 MEASURED = json.loads((Path(__file__).parent / "measured_drafts.json").read_text())
@@ -161,3 +161,69 @@ def test_the_order_is_expected_only_where_it_was_asked():
     state = {"ordered": True, "too_early": "x", "body": {"dialogs": MEET + AGAIN, "scene": "x", "words": []}, "owners": {}}
     script_review.single(state, {"closed": True, "starter": {"done": ["y"]}}, str, ("你",))
     assert script_review.expand(json.dumps({"scenes": FINE["scenes"]}), state)
+
+
+def test_the_words_first_path_knows_the_first_topic(tool):  # noqa: F811
+    """After three useless drafts the words are chosen first. That request forgot the greeting and asked for a scene."""
+    _, sent, _ = run(tool, [whole(DRINKS, DRINKS)] * 3 + [{}], 1)
+    assert '"open"' in sent[3] and "Topic: this is the first lesson" in sent[3] and '"title":"English"' in sent[3] and '"scene"' not in sent[3]
+    _, sent, _ = run(tool, [whole(DRINKS, [["", ""]] * 4)] * 3 + [{}], 3)
+    assert "first lesson" not in sent[-1]
+
+
+def test_earlier_titles_are_sent_once(tool):  # noqa: F811
+    _, sent, _ = run(tool, [{}], 3)
+    assert sent[0].count("How to Say Your Job") == 1
+
+
+@pytest.mark.parametrize("error,out", [
+    ({"message": "Failed to generate JSON. Please adjust your prompt."}, True), ({"code": "json_validate_failed", "message": "x"}, True), ({"message": "Failed to validate JSON."}, True),
+    ({"message": "model not found"}, False), ("text", False), (None, False)])
+def test_broken_json_is_told_from_a_bad_request(error, out):
+    assert gateway.garbled({"error": error}) is out and not gateway.garbled([])
+
+
+def groq_lesson(tool, monkeypatch, replies, waits):  # noqa: F811
+    """A lesson with Groq alone: replies are answers of the models or errors."""
+    asked = []
+    monkeypatch.setenv("GROQ_API_KEY", "stub")
+    monkeypatch.setattr(tool.time, "sleep", waits.append)
+
+    def send(path, token, body):
+        asked.append(body["model"])
+        answer = replies.pop(0)
+        if isinstance(answer, tuple):
+            return answer if len(answer) == 3 else (*answer, {})
+        text = answer(body["messages"][0]["content"]) if callable(answer) else answer
+        return 200, {"model": body["model"], "usage": {"total_tokens": 9}, "choices": [
+            {"finish_reason": "stop", "message": {"content": json.dumps(text, ensure_ascii=False)}}]}, {}
+
+    models = ("qwen/qwen3.8-27b", "openai/gpt-oss-120b", "openai/gpt-oss-20b")
+    _, _, passed = tool.trial(12, send, [], groq=models)
+    return asked, passed
+
+
+BROKEN = 400, {"error": {"message": "Failed to generate JSON. Please adjust your prompt."}}
+LARGE = "openai/gpt-oss-120b"
+
+
+def test_broken_json_does_not_send_the_writer_away(tool, monkeypatch):  # noqa: F811
+    """Two of thirty measured answers were broken. That kept the only good writer out for an hour."""
+    asked, passed = groq_lesson(tool, monkeypatch, [BROKEN, whole(DRINKS, DRINKS), BROKEN, whole(MEET, AGAIN), GRAMMAR, FINE, ASK, OK], [])
+    assert passed and asked[:5] == [LARGE] * 5
+
+
+def test_a_writer_that_only_breaks_json_rests(tool, monkeypatch):  # noqa: F811
+    asked, passed = groq_lesson(tool, monkeypatch, [BROKEN] * 12, [])
+    assert not passed and asked == [LARGE] * 3
+
+
+def test_a_busy_writer_is_waited_for(tool, monkeypatch):  # noqa: F811
+    busy = lambda s: (429, {"error": {"message": "rate"}}, {"Retry-After": s})  # noqa: E731
+    waits = []
+    asked, passed = groq_lesson(tool, monkeypatch, [busy("12.5"), whole(MEET, AGAIN), GRAMMAR, FINE, ASK, OK], waits)
+    assert passed and asked[:3] == [LARGE] * 3 and waits == [13.5]
+    for named in ("3600", "soon", "0x1"):  # the day is used up, or nobody knows
+        waits = []
+        asked, passed = groq_lesson(tool, monkeypatch, [busy(named)], waits)
+        assert not passed and asked == [LARGE] and not waits
