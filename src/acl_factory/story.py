@@ -148,7 +148,7 @@ def polish(z, english):
 
 BOTH_SIDES = re.compile("谢.*(?:不客气|不用谢)|(?:不客气|不用谢).*谢谢")
 HELLO = re.compile(r"(?i)(?:hello|hi|hey|good (?:morning|afternoon|evening))\b")
-MET = re.compile("叫|认识|(?:是|^)(?:" + "|".join(NAMES) + ")$")
+MET = re.compile("叫|认识|(?:是.*|^)(?:" + "|".join(NAMES) + ")$")
 
 
 def late_greeting(rows):
@@ -171,8 +171,8 @@ def wrong_person(ask, reply):
     return not any(z in reply[0] for z in (name, "他", "她"))
 
 
-# 妈妈, 看看 and 慢慢 are words, 钱钱 is not.
-DOUBLED = re.compile(r"([钱水茶饭菜书店车块元肉米杯瓶桌椅门票])\1")
+# 妈妈, 看看 and 慢慢 are words, 钱钱 is not. Lines come without commas, so 我要茶，茶很好 must pass.
+DOUBLED = re.compile(r"([钱水茶饭菜书店车块元肉米杯瓶桌椅门票])\1(?=$|[吗吧了])")
 PRICED = re.compile("(?:" + "|".join(NAMES) + ")(?:多少钱|几块|怎么卖)")
 
 

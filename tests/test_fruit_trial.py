@@ -61,7 +61,7 @@ def test_other_example_faults_are_explained(why, text):
 
 @pytest.mark.parametrize("raw,out", [
     ("我 要 苹果", "我要苹果"), ("你好， 我要茶", "你好，我要茶"), ("二块", "两块"), ("我要二个苹果", "我要两个苹果"), ("二点半", "两点半"),
-    ("第二个", "第二个"), ("十二块", "十二块"), ("二十块", "二十块"), ("二点五", "二点五"), ("二月", "二月"), ("星期二", "星期二"), ("一百二", "一百二")])
+    ("第二个", "第二个"), ("十二块", "十二块"), ("二十块", "二十块"), ("二点五", "二点五"), ("二点二十", "两点二十"), ("二月", "二月"), ("星期二", "星期二"), ("一百二", "一百二")])
 def test_small_slips_are_mended(raw, out):
     assert section_repair.tidy({"dialogs": [[raw, "x y"]]}) == {"dialogs": [[out, "x y"]]}
 
@@ -74,7 +74,7 @@ def test_mending_touches_nothing_else():
 
 @pytest.mark.parametrize("z,e,bad", [
     ("两块钱钱", "Two yuan.", True), ("王芳多少钱", "How much is Wang Fang?", True), ("王芳多少钱", "Wang Fang, how much is it?", False),
-    ("谢谢妈妈", "Thanks, Mom.", False), ("我看看", "Let me see.", False), ("奶奶喝茶", "Grandma drinks tea.", False), ("苹果多少钱", "How much are the apples?", False)])
+    ("谢谢妈妈", "Thanks, Mom.", False), ("我要茶茶很好", "I want tea, tea is good.", False), ("你要茶茶吗", "Do you want tea?", True), ("我看看", "Let me see.", False), ("奶奶喝茶", "Grandma drinks tea.", False), ("苹果多少钱", "How much are the apples?", False)])
 def test_what_no_native_says(z, e, bad):
     assert bool(story.unsaid(z, e)) == bad
 
@@ -87,7 +87,8 @@ def test_an_example_is_checked_like_a_talk(tool):  # noqa: F811
 
 @pytest.mark.parametrize("rows,late", [
     ((["李明要茶", "Li Ming wants tea."], ["茶多少钱", "How much is the tea?"], ["两块", "Two yuan."], ["你好李明", "Hello, Li Ming."]), True),
-    ((["你是谁", "Who are you?"], ["你好吗", "How are you?"], ["我是李明", "I'm Li Ming."], ["你好李明", "Hello, Li Ming."]), False)])
+    ((["你是谁", "Who are you?"], ["你好吗", "How are you?"], ["我是李明", "I'm Li Ming."], ["你好李明", "Hello, Li Ming."]), False),
+    ((["你好", "Hi."], ["你好吗", "How are you?"], ["这是我朋友李明", "This is my friend Li Ming."], ["你好李明", "Hello, Li Ming."]), False)])
 def test_hello_at_the_end_needs_a_name_just_told(rows, late):
     assert story.late_greeting(rows) == late
 
