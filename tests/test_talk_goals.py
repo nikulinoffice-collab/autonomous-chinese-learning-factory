@@ -103,7 +103,10 @@ def test_nobody_asks_again_for_a_name(second, bad):
 def test_a_name_that_was_not_told_may_be_asked_later():
     first = [["你叫什么"], ["我叫安娜"], ["你好安娜"], ["你好"]]
     later = lambda name: [["你叫什么名字", "x"], ["我叫" + name, "x"], ["你好吗", "x"], ["我很好", "x"]]  # noqa: E731
-    assert not story.repeated(first, later("汤姆")) and set(story.repeated(first, later("安娜"))) == {"1", "2"}
+    assert set(story.repeated(first, later("安娜"))) == {"1", "2"}
+    assert set(story.repeated(first, later("汤姆"))) == {"1", "2"}  # the same face on screen was Anna
+    other = [["你好吗", "x"], ["我很好，你叫什么", "x"], ["我叫汤姆", "x"], ["你好", "x"]]
+    assert not story.repeated(first, other)
 
 
 # 3. Every talk has a goal of its own.

@@ -223,8 +223,16 @@ def repeated(prior, rows, questions=True):
         if ASKS_NAME.search(z) and (len(told) > 1 or (answer and answer[1] in told)):
             for k in (i, i + 1):
                 errors[str(k + 1)] = "ASKED_BEFORE the names were told in the other talk, ask and answer something else"
+    # On screen turns 1 and 3 belong to one person in both talks, turns 2 and 4 to the other.
+    for i, (z, _) in enumerate(rows):
+        now = SELF.search(z)
+        before = [m for r in prior[i % 2 :: 2] for m in SELF.finditer(r[0])]
+        if now and before and now[1] not in {m[1] for m in before}:
+            errors[str(i + 1)] = f"TWO_NAMES in the other talk this person said {before[0][0]}"
+            if i and asks(rows[i - 1][0]):
+                errors[str(i)] = "ASKED_BEFORE the names were told in the other talk, ask and answer something else"
     if len(errors) > 2:
-        return {"scene": errors["1"]}
+        return {"scene": next(iter(errors.values()))}
     ours, before = ({q for r in x if (q := question(r[0]))} for x in (rows, prior))
     if questions and ours and ours <= before:
         return {"scene": f"SAME_QUESTION the other talk already asks {' '.join(sorted(ours))}, ask something else"}

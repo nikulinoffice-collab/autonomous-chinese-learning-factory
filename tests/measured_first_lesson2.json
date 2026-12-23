@@ -1,0 +1,678 @@
+[
+ {
+  "ideas": "English",
+  "title": "How to Introduce Names",
+  "words": [
+   [
+    "你",
+    "you"
+   ],
+   [
+    "我",
+    "I/me"
+   ],
+   [
+    "叫",
+    "called"
+   ],
+   [
+    "呢",
+    "question particle"
+   ],
+   [
+    "好",
+    "good"
+   ],
+   [
+    "吗",
+    "question particle"
+   ],
+   [
+    "也",
+    "also"
+   ]
+  ],
+  "dialogs": [
+   [
+    "你叫？",
+    "What's your name?"
+   ],
+   [
+    "我叫安娜。",
+    "My name is Anna."
+   ],
+   [
+    "你呢？",
+    "And you?"
+   ],
+   [
+    "我叫汤姆。",
+    "My name is Tom."
+   ],
+   [
+    "你好吗？",
+    "How are you?"
+   ],
+   [
+    "我很好。",
+    "I'm good."
+   ],
+   [
+    "你呢？",
+    "And you?"
+   ],
+   [
+    "我也很好。",
+    "I'm good too."
+   ]
+  ]
+ },
+ {
+  "ideas": "English",
+  "title": "How to Meet in Mandarin",
+  "words": [
+   [
+    "你",
+    "you"
+   ],
+   [
+    "我",
+    "I"
+   ],
+   [
+    "叫",
+    "be called"
+   ],
+   [
+    "吗",
+    "question particle"
+   ],
+   [
+    "好",
+    "good"
+   ],
+   [
+    "很",
+    "very"
+   ]
+  ],
+  "dialogs": [
+   [
+    "你叫安娜吗？",
+    "Are you Anna?"
+   ],
+   [
+    "我叫汤姆。",
+    "I am Tom."
+   ],
+   [
+    "你好吗？",
+    "How are you?"
+   ],
+   [
+    "我很好。",
+    "I am fine."
+   ],
+   [
+    "你叫汤姆吗？",
+    "Are you Tom?"
+   ],
+   [
+    "我叫安娜。",
+    "I am Anna."
+   ],
+   [
+    "你怎么样？",
+    "How are you?"
+   ],
+   [
+    "我很好。",
+    "I am fine."
+   ]
+  ]
+ },
+ {
+  "ideas": "English",
+  "title": "How to Meet Friends",
+  "words": [
+   [
+    "你",
+    "you"
+   ],
+   [
+    "我",
+    "I"
+   ],
+   [
+    "叫",
+    "am called"
+   ],
+   [
+    "好",
+    "good"
+   ],
+   [
+    "吗",
+    "?"
+   ],
+   [
+    "呢",
+    "?"
+   ],
+   [
+    "也",
+    "also"
+   ],
+   [
+    "再见",
+    "goodbye"
+   ]
+  ],
+  "dialogs": [
+   [
+    "你叫？",
+    "What's your name?"
+   ],
+   [
+    "我叫安娜。",
+    "My name is Anna."
+   ],
+   [
+    "你好吗？",
+    "How are you?"
+   ],
+   [
+    "我很好。",
+    "I am good."
+   ],
+   [
+    "你也好？",
+    "Are you also good?"
+   ],
+   [
+    "我也好。",
+    "I am also good."
+   ],
+   [
+    "再见。",
+    "Goodbye."
+   ],
+   [
+    "再见。",
+    "Goodbye."
+   ]
+  ]
+ },
+ {
+  "ideas": "English",
+  "title": "How to Meet and Greet",
+  "words": [
+   [
+    "你好",
+    "hello"
+   ],
+   [
+    "叫",
+    "be called"
+   ],
+   [
+    "吗",
+    "question particle"
+   ],
+   [
+    "好",
+    "good"
+   ],
+   [
+    "很",
+    "very"
+   ],
+   [
+    "今天",
+    "today"
+   ]
+  ],
+  "dialogs": [
+   [
+    "你好，我叫安娜",
+    "Hello, I'm Anna."
+   ],
+   [
+    "你好，我叫汤姆",
+    "Hello, I'm Tom."
+   ],
+   [
+    "你叫什么？",
+    "What's your name?"
+   ],
+   [
+    "我叫汤姆",
+    "My name is Tom."
+   ],
+   [
+    "你好吗？",
+    "How are you?"
+   ],
+   [
+    "我很好",
+    "I'm good."
+   ],
+   [
+    "你今天怎么样？",
+    "How's today?"
+   ],
+   [
+    "我很好",
+    "I'm good."
+   ]
+  ]
+ },
+ {
+  "ideas": "English",
+  "title": "How to Meet Friends",
+  "words": [
+   [
+    "你",
+    "you"
+   ],
+   [
+    "我",
+    "I"
+   ],
+   [
+    "叫",
+    "called"
+   ],
+   [
+    "好",
+    "good"
+   ],
+   [
+    "吗",
+    "?"
+   ],
+   [
+    "是",
+    "is"
+   ],
+   [
+    "啊",
+    "(particle)"
+   ]
+  ],
+  "dialogs": [
+   [
+    "你叫什么？",
+    "What’s your name?"
+   ],
+   [
+    "我叫安娜。",
+    "I’m Anna."
+   ],
+   [
+    "你好吗？",
+    "How are you?"
+   ],
+   [
+    "我很好。",
+    "I’m good."
+   ],
+   [
+    "你叫安娜吗？",
+    "Are you Anna?"
+   ],
+   [
+    "是的，我叫安娜。",
+    "Yes, I’m Anna."
+   ],
+   [
+    "你今天好吗？",
+    "Are you well today?"
+   ],
+   [
+    "我很好。",
+    "I’m fine."
+   ]
+  ]
+ },
+ {
+  "ideas": "English",
+  "title": "How to Meet Friends",
+  "words": [
+   [
+    "你",
+    "you"
+   ],
+   [
+    "我",
+    "I/me"
+   ],
+   [
+    "叫",
+    "to be called"
+   ],
+   [
+    "好",
+    "good/fine"
+   ],
+   [
+    "嗎",
+    "question particle"
+   ],
+   [
+    "呢",
+    "particle for continuation"
+   ],
+   [
+    "什麼",
+    "what"
+   ],
+   [
+    "很",
+    "very"
+   ]
+  ],
+  "dialogs": [
+   [
+    "你叫什麼？",
+    "What is your name?"
+   ],
+   [
+    "我叫安娜。",
+    "I am Anna."
+   ],
+   [
+    "你好嗎？",
+    "How are you?"
+   ],
+   [
+    "我很好。",
+    "I am fine."
+   ],
+   [
+    "你好嗎？",
+    "How are you?"
+   ],
+   [
+    "我很好。",
+    "I am fine."
+   ],
+   [
+    "你叫什麼？",
+    "What is your name?"
+   ],
+   [
+    "我叫安娜。",
+    "I am Anna."
+   ]
+  ]
+ },
+ {
+  "ideas": "English",
+  "title": "How to Meet Friends",
+  "words": [
+   [
+    "你",
+    "you"
+   ],
+   [
+    "我",
+    "I"
+   ],
+   [
+    "叫",
+    "called"
+   ],
+   [
+    "名字",
+    "name"
+   ],
+   [
+    "好",
+    "good"
+   ],
+   [
+    "吗",
+    "?"
+   ],
+   [
+    "呢",
+    "(particle)"
+   ]
+  ],
+  "dialogs": [
+   [
+    "你叫什么名字？",
+    "What is your name?"
+   ],
+   [
+    "我叫安娜。",
+    "My name is Anna."
+   ],
+   [
+    "你呢？",
+    "And you?"
+   ],
+   [
+    "我叫汤姆。",
+    "My name is Tom."
+   ],
+   [
+    "你好吗？",
+    "How are you?"
+   ],
+   [
+    "我很好。",
+    "I am good."
+   ],
+   [
+    "你呢？",
+    "And you?"
+   ],
+   [
+    "我也很好。",
+    "I am good too."
+   ]
+  ]
+ },
+ {
+  "ideas": "English",
+  "title": "How to Introduce Names",
+  "words": [
+   [
+    "你",
+    "you"
+   ],
+   [
+    "我",
+    "I"
+   ],
+   [
+    "叫",
+    "called"
+   ],
+   [
+    "是",
+    "is"
+   ],
+   [
+    "吗",
+    "?"
+   ],
+   [
+    "好",
+    "good"
+   ]
+  ],
+  "dialogs": [
+   [
+    "你好",
+    "Hello."
+   ],
+   [
+    "你好",
+    "Hello."
+   ],
+   [
+    "你叫吗？",
+    "What's your name?"
+   ],
+   [
+    "我叫汤姆",
+    "I am Tom."
+   ],
+   [
+    "你好吗？",
+    "How are you?"
+   ],
+   [
+    "我很好",
+    "I'm good."
+   ],
+   [
+    "你好吗？",
+    "How are you?"
+   ],
+   [
+    "我很好",
+    "I'm good."
+   ]
+  ]
+ },
+ {
+  "ideas": "English",
+  "title": "How to Meet Friends",
+  "words": [
+   [
+    "你",
+    "you"
+   ],
+   [
+    "我",
+    "I"
+   ],
+   [
+    "叫",
+    "am called"
+   ],
+   [
+    "好",
+    "good"
+   ],
+   [
+    "吗",
+    "?"
+   ],
+   [
+    "呢",
+    "?"
+   ],
+   [
+    "安娜",
+    "Anna"
+   ],
+   [
+    "汤姆",
+    "Tom"
+   ]
+  ],
+  "dialogs": [
+   [
+    "你好，我叫安娜。",
+    "Hi, I'm Anna."
+   ],
+   [
+    "你好，汤姆。你叫什么？",
+    "Hi Tom, what's your name?"
+   ],
+   [
+    "我叫汤姆。你好吗？",
+    "I'm Tom. How are you?"
+   ],
+   [
+    "我很好，谢谢。",
+    "I'm good, thanks."
+   ],
+   [
+    "汤姆，你今天怎么样？",
+    "Tom, how are you today?"
+   ],
+   [
+    "我很好，安娜。",
+    "I'm good, Anna."
+   ],
+   [
+    "安娜，你想喝茶吗？",
+    "Anna, would you like tea?"
+   ],
+   [
+    "谢谢，我想喝茶。",
+    "Thanks, I'd like tea."
+   ]
+  ]
+ },
+ {
+  "ideas": "basic greetings",
+  "title": "How to Introduce Names",
+  "words": [
+   [
+    "你",
+    "you"
+   ],
+   [
+    "我",
+    "I/me"
+   ],
+   [
+    "叫",
+    "to be called"
+   ],
+   [
+    "吗",
+    "question particle"
+   ],
+   [
+    "好",
+    "good/fine"
+   ],
+   [
+    "呢",
+    "..."
+   ]
+  ],
+  "dialogs": [
+   [
+    "你好，我叫安娜",
+    "Hi, I'm Anna."
+   ],
+   [
+    "你好，我叫汤姆",
+    "Hi, I'm Tom."
+   ],
+   [
+    "你叫什么",
+    "What's your name?"
+   ],
+   [
+    "我叫汤姆",
+    "My name is Tom."
+   ],
+   [
+    "你好吗",
+    "How are you?"
+   ],
+   [
+    "我好",
+    "I'm good."
+   ],
+   [
+    "你呢",
+    "And you?"
+   ],
+   [
+    "我好",
+    "I'm good."
+   ]
+  ]
+ }
+]
