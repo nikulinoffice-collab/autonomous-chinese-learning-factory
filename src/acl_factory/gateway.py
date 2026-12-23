@@ -276,6 +276,9 @@ class Budget:
                 reserve += extra
                 structured = True
                 body["response_format"] = spec
+            elif name == "groq":
+                # The schema has no room beside a long draft, the plain JSON mode costs nothing.
+                body["response_format"] = {"type": "json_object"}
         self.failure = None
         if name == "openrouter" and getattr(self, "sync_router", False):
             free.check_router(self)

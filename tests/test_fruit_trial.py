@@ -117,3 +117,17 @@ def test_the_thinking_writer_gets_room_for_a_draft(monkeypatch, role, size, limi
     api = budget(tx, monkeypatch, LARGE, free_routes.REVIEWERS[0])
     model_routing.invoke(api, free_routes.GROQ, LARGE, "J" * size, role)
     assert seen == [limit]
+
+
+@pytest.mark.parametrize("size,kind", [(1500, "json_schema"), (2300, "json_object")])
+def test_a_long_draft_is_still_asked_as_json(monkeypatch, size, kind):
+    seen = []
+
+    def tx(host, path, key, body):
+        seen.append(body["response_format"]["type"])
+        return 200, {"model": LARGE, "choices": [{"finish_reason": "stop", "message": {"content": "{}"}}]}
+
+    api = budget(tx, monkeypatch, LARGE, free_routes.REVIEWERS[0])
+    api.shape = {"scene": "English", "dialogs": [["ZH", "EN"]] * 8, "words": [["ZH", "EN"]] * 6}
+    model_routing.invoke(api, free_routes.GROQ, LARGE, "J" * size, "words")
+    assert seen == [kind]
