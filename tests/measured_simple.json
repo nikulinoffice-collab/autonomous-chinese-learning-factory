@@ -1,0 +1,377 @@
+[
+ {
+  "model": "z-ai/glm-5.3:free",
+  "lesson": 1,
+  "step": 1,
+  "status": 429,
+  "answer": null
+ },
+ {
+  "model": "qwen/qwen3.8-27b",
+  "lesson": 1,
+  "step": 1,
+  "status": 200,
+  "answer": {
+   "chat1": [
+    "Anna: Hi, I'm Anna.",
+    "Tom: Hello, Tom here.",
+    "Anna: Nice to meet you.",
+    "Tom: You too, Anna."
+   ],
+   "chat2": [
+    "Anna: Hey Tom, running into you again!",
+    "Tom: How are you doing?",
+    "Anna: Pretty good, thanks.",
+    "Tom: Glad to hear it."
+   ]
+  }
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "lesson": 1,
+  "step": 1,
+  "status": 200,
+  "answer": {
+   "chat1": [
+    "Anna: Hi, I'm Anna.",
+    "Tom: Nice to meet you.",
+    "Anna: I'm from Chicago.",
+    "Tom: Great, I'm Tom."
+   ],
+   "chat2": [
+    "Anna: How are you today?",
+    "Tom: I'm good, thanks.",
+    "Anna: How's your work?",
+    "Tom: Going well, you?"
+   ]
+  }
+ },
+ {
+  "model": "openai/gpt-oss-20b",
+  "lesson": 1,
+  "step": 1,
+  "status": 200,
+  "answer": {
+   "chat1": [
+    "Anna: Hi, I'm Anna.",
+    "Tom: Hello, I'm Tom.",
+    "Anna: Nice to meet you.",
+    "Tom: Nice to meet you too."
+   ],
+   "chat2": [
+    "Anna: How are you?",
+    "Tom: I'm good, thanks.",
+    "Anna: You okay?",
+    "Tom: Yep, fine."
+   ]
+  }
+ },
+ {
+  "model": "qwen/qwen3.8-27b",
+  "lesson": 1,
+  "step": 2,
+  "status": 200,
+  "answer": {
+   "chat1": [
+    "嗨 我是安娜",
+    "你好 我是汤姆",
+    "很高兴认识你",
+    "你也是 安娜"
+   ],
+   "chat2": [
+    "嘿 又见面了",
+    "你好吗",
+    "我挺好的",
+    "很高兴听到"
+   ]
+  }
+ },
+ {
+  "model": "qwen/qwen3.8-27b",
+  "lesson": 2,
+  "step": 1,
+  "status": 200,
+  "answer": {
+   "chat1": [
+    "Li Ming: Hi, I'm Li Ming.",
+    "Wang Fang: Hi, I'm Wang Fang.",
+    "Li Ming: Nice to meet you.",
+    "Wang Fang: You too, Li Ming."
+   ],
+   "chat2": [
+    "Li Ming: Hey, how are you?",
+    "Wang Fang: I'm good, thanks.",
+    "Li Ming: That's great to hear.",
+    "Wang Fang: See you later."
+   ]
+  }
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "lesson": 1,
+  "step": 2,
+  "status": 200,
+  "answer": {
+   "chat1": [
+    "嗨我是安娜",
+    "很高兴见到你",
+    "我来自芝加哥",
+    "我叫汤姆"
+   ],
+   "chat2": [
+    "今天你怎么样？",
+    "我很好，谢谢。",
+    "你工作怎样？",
+    "我很好，你呢？"
+   ]
+  }
+ },
+ {
+  "model": "qwen/qwen3.8-27b",
+  "lesson": 2,
+  "step": 2,
+  "status": 400,
+  "answer": null
+ },
+ {
+  "model": "openai/gpt-oss-20b",
+  "lesson": 1,
+  "step": 2,
+  "status": 200,
+  "answer": {
+   "chat1": [
+    "你好我是安娜",
+    "你好我是汤姆",
+    "很高兴见你",
+    "我也很高兴"
+   ],
+   "chat2": [
+    "你好吗",
+    "我很好谢谢",
+    "你好吗",
+    "我挺好"
+   ]
+  }
+ },
+ {
+  "model": "z-ai/glm-5.3:free",
+  "lesson": 2,
+  "step": 1,
+  "status": 429,
+  "answer": null
+ },
+ {
+  "model": "qwen/qwen3.8-27b",
+  "lesson": 3,
+  "step": 1,
+  "status": 200,
+  "answer": {
+   "chat1": [
+    "Tom: Hi, I am Tom.",
+    "Li Ming: Hi, my name is Li Ming.",
+    "Tom: Nice to meet you.",
+    "Li Ming: Nice to meet you too."
+   ],
+   "chat2": [
+    "Tom: Hey, how are you doing?",
+    "Li Ming: I am doing great.",
+    "Tom: How about you today?",
+    "Li Ming: Pretty good, thanks."
+   ]
+  }
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "lesson": 2,
+  "step": 1,
+  "status": 200,
+  "answer": {
+   "chat1": [
+    "Li Ming: Hi, I'm Li Ming.",
+    "Wang Fang: Nice to meet you.",
+    "Li Ming: I'm Li Ming.",
+    "Wang Fang: I'm Wang Fang."
+   ],
+   "chat2": [
+    "Li Ming: How are you today?",
+    "Wang Fang: I'm good, thanks.",
+    "Li Ming: You feeling okay?",
+    "Wang Fang: Yes, feeling fine."
+   ]
+  }
+ },
+ {
+  "model": "openai/gpt-oss-20b",
+  "lesson": 2,
+  "step": 1,
+  "status": 200,
+  "answer": {
+   "chat1": [
+    "Li Ming: Hi, I'm Li Ming.",
+    "Wang Fang: Hi, I'm Wang Fang.",
+    "Li Ming: Nice to meet you.",
+    "Wang Fang: Nice to meet you."
+   ],
+   "chat2": [
+    "Li Ming: Hey, how are you?",
+    "Wang Fang: I'm fine, thanks.",
+    "Li Ming: Great, thank you.",
+    "Wang Fang: You okay?"
+   ]
+  }
+ },
+ {
+  "model": "qwen/qwen3.8-27b",
+  "lesson": 3,
+  "step": 2,
+  "status": 200,
+  "answer": {
+   "chat1": [
+    "你好，我是汤姆。",
+    "你好，我叫李明。",
+    "很高兴认识你。",
+    "我也很高兴。"
+   ],
+   "chat2": [
+    "嘿，你好吗？",
+    "我很好。",
+    "你今天怎么样？",
+    "挺好的，谢谢。"
+   ]
+  }
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "lesson": 2,
+  "step": 2,
+  "status": 200,
+  "answer": {
+   "chat1": [
+    "李明: 你好，我叫李明。",
+    "王芳: 很高兴见到你。",
+    "李明: 我是李明。",
+    "王芳: 我是王芳。"
+   ],
+   "chat2": [
+    "李明: 今天怎么样？",
+    "王芳: 我很好，谢谢。",
+    "李明: 你还好吧？",
+    "王芳: 好的，挺好。"
+   ]
+  }
+ },
+ {
+  "model": "z-ai/glm-5.3:free",
+  "lesson": 3,
+  "step": 1,
+  "status": 429,
+  "answer": null
+ },
+ {
+  "model": "openai/gpt-oss-20b",
+  "lesson": 2,
+  "step": 2,
+  "status": 200,
+  "answer": {
+   "chat1": [
+    "李明：你好",
+    "王芳：你好",
+    "李明：很高兴",
+    "王芳：我也"
+   ],
+   "chat2": [
+    "李明：你好吗",
+    "王芳：我很好",
+    "李明：谢谢",
+    "王芳：你还好"
+   ]
+  }
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "lesson": 3,
+  "step": 1,
+  "status": 200,
+  "answer": {
+   "chat1": [
+    "Tom: Hi, I'm Tom",
+    "Li Ming: Hello, I'm Li Ming",
+    "Tom: Nice to meet you",
+    "Li Ming: Same here"
+   ],
+   "chat2": [
+    "Tom: How are you today?",
+    "Li Ming: I'm good, thanks",
+    "Tom: Glad to hear that",
+    "Li Ming: You too?"
+   ]
+  }
+ },
+ {
+  "model": "openai/gpt-oss-20b",
+  "lesson": 3,
+  "step": 1,
+  "status": 200,
+  "answer": {
+   "chat1": [
+    "Tom: Hi, I'm Tom.",
+    "Li Ming: Hello, Tom. I'm Li Ming.",
+    "Tom: Nice to meet you.",
+    "Li Ming: Nice to meet you too."
+   ],
+   "chat2": [
+    "Tom: How are you today?",
+    "Li Ming: I'm good, thanks. How about you?",
+    "Tom: I'm fine, thanks.",
+    "Li Ming: Great, see you later."
+   ]
+  }
+ },
+ {
+  "model": "openai/gpt-oss-120b",
+  "lesson": 3,
+  "step": 2,
+  "status": 200,
+  "answer": {
+   "chat1": [
+    "汤姆: 嗨，我汤姆",
+    "李明: 嗨，我李明",
+    "汤姆: 见到你",
+    "李明: 我也是"
+   ],
+   "chat2": [
+    "汤姆: 今天好吗",
+    "李明: 我好，谢谢",
+    "汤姆: 好啊",
+    "李明: 你呢"
+   ]
+  }
+ },
+ {
+  "model": "openai/gpt-oss-20b",
+  "lesson": 3,
+  "step": 2,
+  "status": 200,
+  "answer": {
+   "chat1": [
+    "嗨我是汤姆",
+    "你好我是李",
+    "很高兴见到你",
+    "我也很高兴"
+   ],
+   "chat2": [
+    "今天好吗",
+    "我很好，你呢",
+    "我很好",
+    "好的，下次见"
+   ]
+  }
+ },
+ {
+  "model": "z-ai/glm-5.3:free",
+  "lesson": 1,
+  "step": 1,
+  "status": 429,
+  "answer": null
+ }
+]
