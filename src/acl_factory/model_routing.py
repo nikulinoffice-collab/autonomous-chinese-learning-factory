@@ -18,7 +18,7 @@ class Catalogue(list):
 
 
 def catalogue(rows):
-    ids = {}
+    ids, thinking = {}, {}
     for r in rows:
         try:
             key = r["id"]
@@ -41,10 +41,15 @@ def catalogue(rows):
             ):
                 continue
             ids[key] = frozenset(params)
+            about = r.get("reasoning")
+            if isinstance(about, dict) and about.get("mandatory") is True:
+                thinking[key] = "low" in (about.get("supported_efforts") or ())
         except (ValueError, KeyError, TypeError, AttributeError, InvalidOperation):
             continue
     result = Catalogue(sorted(ids))
     result.params = ids
+    # These refuse a request to answer without thinking. True when they can think briefly.
+    result.thinking = thinking
     result.review_only = {
         key for key, params in ids.items() if "response_format" not in params
     }
@@ -160,7 +165,8 @@ def choose(api, pool, role, authors, events, avoid):
                 if rank is None:
                     continue
                 if key in params and "reasoning" in params[key]:
-                    rank -= 14
+                    # Thinking that cannot be switched off uses up our short answers.
+                    rank -= 28 if key in getattr(api.free_ids, "thinking", ()) else 14
                 if route == OR and not review:
                     rank -= 3
                 if route != OR and review:
@@ -296,6 +302,8 @@ def invoke(api, route, key, text, role):
         and not profile.get("omit_reasoning")
         and not getattr(api, "skip_reasoning_toggle", False)
     )
+    # None: this model may be asked not to think at all.
+    api.brief_thinking = getattr(getattr(api, "free_ids", None), "thinking", {}).get(key)
     api.plain_json = bool(profile.get("plain_json")) or bool(
         params and "response_format" not in params
     )

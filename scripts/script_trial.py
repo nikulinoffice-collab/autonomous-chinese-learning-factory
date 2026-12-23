@@ -72,6 +72,7 @@ def record(body, history):
 def usable(models, busy):
     left = model_routing.Catalogue(m for m in models if m not in busy)
     left.params = getattr(models, "params", {})
+    left.thinking = getattr(models, "thinking", {})
     left.review_only = getattr(models, "review_only", set())
     return left
 

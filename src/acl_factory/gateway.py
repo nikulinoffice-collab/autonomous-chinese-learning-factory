@@ -242,7 +242,11 @@ class Budget:
                 if getattr(self, "structured_review", False):
                     body["response_format"] = {"type": "json_object"}
                 if getattr(self, "reasoning_supported", False):
-                    body["reasoning"] = {"enabled": False}
+                    brief = getattr(self, "brief_thinking", None)
+                    if brief is None:
+                        body["reasoning"] = {"enabled": False}
+                    elif brief:
+                        body["reasoning"] = {"effort": "low"}
                 if getattr(self, "role", "") == "writer":
                     body["response_format"] = {"type": "json_object"}
                 if getattr(self, "plain_json", False):

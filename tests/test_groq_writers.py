@@ -187,3 +187,34 @@ def test_a_model_that_answers_again_forgets_its_refusals(monkeypatch):
     api.groq_model, api.rate_state = QWEN, {QWEN: 3, LARGE: 2}
     api.generate(f.GROQ, "x", 400)
     assert api.rate_state == {LARGE: 2}
+
+
+def test_a_model_that_must_think_is_never_told_not_to(monkeypatch):
+    """Four of eleven free models answered such a request with an error. The model list says which."""
+    monkeypatch.setenv("OPENROUTER_API_KEY", "stub")
+    row = {"pricing": {"prompt": 0, "completion": 0}, "architecture": {"output_modalities": ["text"]},
+           "supported_parameters": ["max_tokens", "response_format", "reasoning"]}
+    free = routing.catalogue([
+        row | {"id": "z/brief:free", "reasoning": {"mandatory": True, "supported_efforts": ["high", "low"]}},
+        row | {"id": "z/always:free", "reasoning": {"mandatory": True}},
+        row | {"id": "a/quiet:free", "reasoning": {"mandatory": False}}, row | {"id": "a/old:free"},
+    ])
+    asked = {}
+
+    def tx(host, path, token, body):
+        asked[body["model"]] = body.get("reasoning")
+        return 200, {"model": body["model"], "choices": [{"finish_reason": "stop", "message": {"content": "{}"}}]}, {}
+
+    for key in free:
+        api = budget(tx, monkeypatch)
+        api.free_ids = free
+        routing.invoke(api, routing.OR, key, "x", "words")
+    off = {"enabled": False}
+    assert asked == {"z/brief:free": {"effort": "low"}, "z/always:free": None, "a/quiet:free": off, "a/old:free": off}
+    # Their thinking uses up a short answer, so they write only when nobody else can.
+    api = api_for(free_ids=free, resources={"openrouter": {"ready": True, "used": 0, "cap": 45}})
+    order = []
+    while (found := routing.choose(api, [routing.OR], "words", set(), [], set())):
+        order.append(found[1])
+        api.unavailable = {*api.unavailable, found[1]}
+    assert set(order[:2]) == {"a/quiet:free", "a/old:free"} and len(order) == 4
