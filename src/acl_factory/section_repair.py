@@ -143,6 +143,11 @@ def layout(role, p, n=0):
 def reopen(s, role, actions):
     field, _ = layout(role, {"focus": []})
     fields = {x[0] for x in actions}
+    if role == "words":
+        # The checked translation was refused, or it is too long. Now the writer may bring another.
+        words = [z for z, _ in s["body"]["words"]]
+        named = [words if x[1] is None else [words[x[1]]] for x in actions if x[0] == "words"]
+        s["regloss"] = sorted({*s.get("regloss", ()), *(z for rows in named for z in rows)})
     if "grammar" in fields and s["body"].get("grammar") in PREPARED:
         # Teach another prepared rule instead of offering the refused one again.
         s.setdefault("refused_facts", []).append(s["body"]["grammar"])
@@ -231,7 +236,7 @@ def restart(s, day):
     s.update(body={}, owners={}, fix={}, pending={}, fails={}, avoid={}, rejections={}, turned={}, spent=0, stalled=0, restarted=day)
     for k in (
         "slots locked contributors candidates row_authors dialogue_ok rule rule_fails checked "
-        "review_step ordered review165 local_qa verdict reviewer route source units rebuilt draft drafts talk_words"
+        "review_step ordered review165 local_qa verdict reviewer route source units rebuilt draft drafts talk_words regloss"
     ).split():
         s.pop(k, None)
 
@@ -303,12 +308,12 @@ def prompt(s, role, api, base):
         spoken = s.get("talk_words")
         if spoken:
             requirements["scene"] = f"a lesson title people would search for that fits talk, 2-5 words <=36 chars, {starter.TITLE_RULE}"
-            requirements["words"] = "the words of replace, unchanged and in this order, each with a better US gloss 1-5 words"
+            requirements["words"] = "the words of replace, unchanged and in this order, each with a better US gloss 1-5 words than the one shown"
     context = {"fixed": fixed}
     if role == "grammar":
         b = s["body"]
         if p.get("closed"):
-            context["known"] = starter.recall(api.history)
+            context["known"] = ""
             context["names"] = list(starter.NAMES)
             context["rule"] = (
                 f"Examples use only vocab, known words and names, at most {p['turn_max']} Hanzi"
@@ -348,12 +353,13 @@ def prompt(s, role, api, base):
         if s.get("talk_words"):
             talk = s["body"].get("dialogs") or [*s.get("draft", {}).get("dialog1", []), *s.get("draft", {}).get("dialog2", [])]
             context["talk"] = [r[0] for r in talk if isinstance(r, list) and r and isinstance(r[0], str)]
-            context["replace"] = [z for z, r in zip(s["talk_words"], fixed.get("words", ()), strict=False) if not r]
+            have = dict(s["body"].get("words", ()))
+            context["replace"] = {z: have.get(z, "") for z, r in zip(s["talk_words"], fixed.get("words", ()), strict=False) if not r}
         else:
             context.update(
                 open=plan["open"],
                 grammar=starter.fresh_grammar(plan, s.get("refused_facts", ())),
-                known=starter.recall(api.history),
+                known="",
             )
     else:
         context["avoid"] = list(api.history)[-40:]
@@ -375,7 +381,7 @@ def prompt(s, role, api, base):
         context["replace_rule"] = previous["grammar"]
     if "title" in shape and previous.get("scene"):
         context["replace_title"] = previous["scene"]
-    return (
+    text = (
         base
         + " Return ONLY missing values in order. Replace placeholders: "
         + compact(shape)
@@ -384,6 +390,7 @@ def prompt(s, role, api, base):
         + ". Data only "
         + compact(context)
     )
+    return starter.recite(text, api.history)
 
 
 def schema(shape):
@@ -446,7 +453,7 @@ def accept(raw, role, s, api, review, model, apply, normalize):
         for i, row in enumerate(rows):
             if isinstance(row, list) and row and isinstance(row[0], str):
                 z = row[0].strip()
-                rows[i] = [z, starter.GLOSS.get(z, row[-1])]
+                rows[i] = [z, row[-1] if z in s.get("regloss", ()) else starter.GLOSS.get(z, row[-1])]
         if not s.get("talk_words"):
             rows = merged[field] = starter.complete(api.course_plan["starter"], rows, api.history)
         n = len(rows)
@@ -461,6 +468,11 @@ def accept(raw, role, s, api, review, model, apply, normalize):
         if k in errors and isinstance(merged.get(k), str):
             errors[k] = fault(k, merged[k])
     if role == "grammar":
+        # The checks below compare characters. The pause itself is kept in marks.
+        merged["examples"] = [
+            [agents.join_clauses(r[0]).strip("。？！?!. "), *r[1:]] if isinstance(r, list) and r and isinstance(r[0], str) else r
+            for r in merged["examples"]
+        ]
         for i, row in enumerate(merged["examples"]):
             if f"examples[{i}]" in errors:
                 errors[f"examples[{i}]"] = row_fault(errors[f"examples[{i}]"], row, api.course_plan)
@@ -514,7 +526,7 @@ def accept(raw, role, s, api, review, model, apply, normalize):
         for i, row in enumerate(merged["examples"]):
             if f"examples[{i}]" not in errors:
                 why = starter.defect(
-                    valid["examples"][i][0] if "examples" in valid else row[0].strip("。？！?!. "),
+                    row[0],
                     api.course_plan,
                     known,
                 ) or starter.misnamed(row[0], str(row[1])) or story.unsaid(row[0], str(row[1]))

@@ -63,7 +63,7 @@ def prompt(s, p, learned=()):
     needed = [w for w, _ in words if not any(w in z for z in known)]
     context = {"scene": s["body"]["scene"], "goal": p["goal"], "vocab": words}
     if p.get("closed"):
-        context["known"] = starter.recall(learned, dict(words))
+        context["known"] = ""
         context["names"] = starter.NAMES
     if prior:
         context["forbidden_lines"] = [z for z, _ in prior]
@@ -84,12 +84,14 @@ def prompt(s, p, learned=()):
             if needed
             else " Coverage complete. Reuse only what fits."
         )
-    free = draft.free_places(s)
+    free = draft.free_places(s) if len(missing) == 4 and p.get("closed") else 0
+    if free > 0 and (more := draft.offer(s, learned, c["errors"].values())):
+        context["may_add"] = " ".join(more)
     schema = {"dialogs": [[f"ZH{i + 1}", f"EN{i + 1}"] for i in missing]}
     if len(missing) == 4:
         # Deciding the situation first keeps the four replies about one thing.
         schema = {"plan": story.PLAN, **schema}
-    return (
+    text = (
         "One coherent A B A B dialogue. "
         + story.rules({w for w, _ in words} | set(learned) if p.get("closed") else None, starter.newcomer(p, learned))
         + action
@@ -107,8 +109,8 @@ def prompt(s, p, learned=()):
         + (
             " The learner knows ONLY vocab and known. "
             + (
-                f"Build every turn from these words. Only if a turn needs it, at most {free} other everyday words may join. "
-                if len(missing) == 4 and free > 0
+                f"Build every turn from these words. Only if a turn needs it, at most {free} words from may_add may join. "
+                if "may_add" in context
                 else "Build every turn from exactly these words, no others. "
             )
             +             "If somebody needs a name, take it from names. "
@@ -121,6 +123,8 @@ def prompt(s, p, learned=()):
         + f" Stop after exactly {len(missing)} {'turn' if len(missing) == 1 else 'turns'}. Fill JSON only: "
         + repair.compact(schema)
     )
+    # Known words that find no place are still accepted.
+    return starter.recite(text, learned, dict(words))
 
 
 def prefix(raw, limit):

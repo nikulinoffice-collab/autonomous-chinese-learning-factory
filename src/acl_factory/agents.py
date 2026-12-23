@@ -158,6 +158,14 @@ def reading(z):
     return " ".join(syllables)
 
 
+def today(z, py):
+    """A word of an old lesson with the reading of today: yì qǐ, xiè xie. Or the old one, when z cannot be read."""
+    try:
+        return reading(z)
+    except ValueError:
+        return py
+
+
 def same_sounds(py, z):
     """Archived lessons keep the full tones they were released with."""
     now = reading(z).split()
@@ -168,8 +176,8 @@ def same_sounds(py, z):
 
 
 def join_clauses(value):
-    """你好，你好吗 is one spoken line. punctuation.py puts the pause back for the voice and the screen."""
-    return re.sub("(?<=[一-鿿])[，、,] ?(?=[一-鿿])", "", value) if isinstance(value, str) else value
+    """你好，你好吗 and 你好！我叫安娜 are one spoken line. punctuation.py puts the pause back for the voice and the screen."""
+    return re.sub("(?<=[一-鿿])[，、；？！。,;?!.]{1,2} ?(?=[一-鿿])", "", value) if isinstance(value, str) else value
 
 
 def normalize_hanzi(value, lower, upper):
@@ -272,7 +280,7 @@ def previous(n, store):
                 if record["lesson"] != i:
                     raise ValueError("history identity")
                 entries = record["introduced"]
-                pool = [Phrase(*r) for r in entries]
+                pool = [Phrase(z, today(z, py), g) for z, py, g in entries]
                 if not 6 <= len(pool) <= 8 or any(
                     not re.fullmatch("[一-鿿]{1,4}", p.hanzi)
                     or not same_sounds(p.pinyin, p.hanzi)

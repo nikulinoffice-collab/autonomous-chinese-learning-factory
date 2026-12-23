@@ -80,11 +80,20 @@ class TimingEstimate(ValueError):
     def __init__(self, i, delta):
         super().__init__(f"timing estimate {i}")
         self.issue = f"section overflow {i} {min(-1, round(delta))}"
+        self.section, self.whole = i, False
 
 
-def revise(job, issue):
-    """Ask for a new text. The database allows two attempts, then a person must look."""
-    if (job.state.get("correction") or {}).get("attempt", 0) < 2:
+def fixed(block, u):
+    """All Chinese of this chapter comes from earlier lessons. No new text makes it shorter or longer."""
+    said = {x.phrase.hanzi for x in block if x.phrase}
+    return bool(said) and said <= {p.hanzi for p in u.review}
+
+
+def revise(job, issue, stuck=False):
+    """Ask for a new text. The database allows two attempts, then a person must look.
+
+    stuck: the writer cannot help, so the approved lesson waits instead of being thrown away."""
+    if not stuck and (job.state.get("correction") or {}).get("attempt", 0) < 2:
         job.call("timing", issue=issue)
     else:
         job.stage = "timing_hold"
@@ -247,7 +256,7 @@ def render_directed(out, n, copy, source, trace, *, paired=True):
             job = current.get()
             if job:
                 job.mark("timing")
-                revise(job, exc.issue)
+                revise(job, exc.issue, fixed(blocks[exc.section], copy))
             raise
         register(copy)
         cloud = prepare(root, n, blocks)
@@ -265,7 +274,8 @@ def render_directed(out, n, copy, source, trace, *, paired=True):
                 job.call("timing18", value=exc.report)
             if job and str(exc).startswith(("section overflow ", "section underfill ")):
                 # The same text and speech would fail the same way on every run.
-                revise(job, str(exc))
+                stuck = isinstance(exc, TimingError) and not exc.whole and fixed(blocks[exc.section], copy)
+                revise(job, str(exc), stuck)
             raise
         report = evidence(n, events, copy, paired=paired)
         if current.get():

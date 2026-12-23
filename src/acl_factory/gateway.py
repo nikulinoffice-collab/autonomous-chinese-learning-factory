@@ -70,6 +70,8 @@ def rejection(data):
         x in msg for x in ("moderation", "content_filter", "safety", "content policy")
     ):
         return "policy"
+    if "json_validate_failed" in msg or BROKEN.search(msg):
+        return "output"
     if "context_length" in msg or "context length" in msg or "context window" in msg:
         return "context"
     if "max_tokens_exceeded" in msg or "finish_reason_length" in msg:
@@ -85,11 +87,14 @@ def rejection(data):
     return "bad_request"
 
 
+BROKEN = re.compile("failed to (?:generate|validate) json")
+
+
 def garbled(data):
     """Groq answers 400 when the model wrote broken JSON. The request itself was right."""
     err = data.get("error") if isinstance(data, dict) else None
     text = f"{err.get('code')} {err.get('message')}".lower() if isinstance(err, dict) else ""
-    return "json_validate_failed" in text or bool(re.search("failed to (?:generate|validate) json", text))
+    return "json_validate_failed" in text or bool(BROKEN.search(text))
 
 
 def scope429(data):
@@ -273,18 +278,21 @@ class Budget:
             supports_schema
             and getattr(self, "smart", False)
             and getattr(self, "shape", None)
-            and not self.profile.get("skip_schema")
         ):
             from .section_repair import schema
 
             spec = schema(self.shape)
             extra = len(json.dumps(spec).encode())
-            if reserve + extra <= 4000 and self.reserved + reserve + extra <= 16000:
+            if (
+                not self.profile.get("skip_schema")
+                and reserve + extra <= 4000
+                and self.reserved + reserve + extra <= 16000
+            ):
                 reserve += extra
                 structured = True
                 body["response_format"] = spec
             elif name == "groq":
-                # The schema has no room beside a long draft, the plain JSON mode costs nothing.
+                # The schema was refused or has no room beside a long draft, the plain JSON mode costs nothing.
                 body["response_format"] = {"type": "json_object"}
         self.failure = None
         if name == "openrouter" and getattr(self, "sync_router", False):

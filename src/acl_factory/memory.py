@@ -4,7 +4,7 @@ import json
 from hashlib import sha256
 from pathlib import Path
 
-from .agents import OFFSETS, generate, parse
+from .agents import OFFSETS, generate, parse, today
 from .curriculum import Phrase
 from .gateway import Budget
 from .lesson_budget import lesson_ledger
@@ -16,7 +16,7 @@ def index(history):
         row = item["record"]
         for z, py, g in row["introduced"]:
             result.setdefault(
-                z, {"phrase": Phrase(z, py, g), "first": i, "active": [], "seen": []}
+                z, {"phrase": Phrase(z, today(z, py), g), "first": i, "active": [], "seen": []}
             )
         for z in set(row["review"] + row.get("contextual", [])):
             if z in result:

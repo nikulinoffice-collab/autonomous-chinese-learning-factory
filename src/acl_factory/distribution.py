@@ -357,8 +357,10 @@ def rebuild(store,n,backup):
     from .curriculum import Phrase
     from .directed import render_directed
     from .script_qa import preflight
-    from .lesson_v2 import lesson_script
+    from .lesson_v2 import TIPS, lesson_script
 
+    # The readings were corrected since then, and the advice about a tone with them. Everything else stays word for word.
+    same=lambda text:"tone" if text in TIPS else text
     check_backup(backup)
     preflight()
     paired=bool(json.loads(backup["teaching.json"]).get("echo_pairs"))
@@ -369,14 +371,14 @@ def rebuild(store,n,backup):
     review=tuple(Phrase(*x) for x in backup["selected"])
     u=parse(json.dumps(draft["body"]),review,draft.get("plan"),draft.get("marks"))
     lines=json.loads(backup["script.json"])
-    iterator=iter(x.text for b in lesson_script(n,u,paired=paired) for x in b)
-    if any(x["spoken"] not in iterator for x in lines):
+    iterator=iter(same(x.text) for b in lesson_script(n,u,paired=paired) for x in b)
+    if any(same(x["spoken"]) not in iterator for x in lines):
         raise Stop("script_changed")
     with tempfile.TemporaryDirectory() as path:
         root=Path(path)
         out=root/"lesson"
         render_directed(out,n,u,draft["source"],draft["trace"],paired=paired)
-        identity=lambda rows:[(x["speaker"],x["section"],x["spoken"]) for x in rows]
+        identity=lambda rows:[(x["speaker"],x["section"],same(x["spoken"])) for x in rows]
         if identity(lines)!=identity(json.loads((out/"script.json").read_text())):
             raise Stop("restore_mismatch")
         store.preview(root,n,"test")

@@ -47,6 +47,21 @@ def write_copy(n, day):
     return generate(n, Budget(ledger=lesson_ledger()), previous(n, Store()))
 
 
+SAME = "Match the same tone on this new sound."
+FIRST = (
+    "Start high and level. Keep the first syllable steady.",
+    "Start with a rising tone. Let the pitch climb.",
+    "Start low. Avoid turning that first sound into a high flat note.",
+    "Start high and drop your pitch sharply on the first syllable.",
+)
+# All advice about tones, the last two only in released lessons. It follows the reading of a word, which may be corrected later.
+TIPS = frozenset((
+    *FIRST, SAME, "Keep the last syllable light and short.", "The first syllable rises before a falling tone.",
+    "Two third tones meet here. Let the first rise and keep the second low.", "Keep this syllable light and short.",
+    "Let the first syllable rise.", "Drop the pitch on the first syllable.",
+))
+
+
 def tone(p):
     from .tones import MARKS as marks
 
@@ -65,12 +80,7 @@ def tone(p):
         return "Two third tones meet here. Let the first rise and keep the second low."
     if not tones or not any(c in m for m in marks for c in p.pinyin.split()[0]):
         return "Keep this syllable light and short."
-    return (
-        "Start high and level. Keep the first syllable steady.",
-        "Start with a rising tone. Let the pitch climb.",
-        "Start low. Avoid turning that first sound into a high flat note.",
-        "Start high and drop your pitch sharply on the first syllable.",
-    )[tones[0]]
+    return FIRST[tones[0]]
 
 
 def teaching_pairs(blocks):
@@ -223,7 +233,7 @@ def lesson_script(n, u, *, paired=True):
                 Line(
                     tip
                     if tip != previous_tip
-                    else "Match the same tone on this new sound.",
+                    else SAME,
                     "coach",
                 ),
                 say(p),

@@ -34,7 +34,7 @@ def test_the_rest_of_a_draft_is_written_with_its_own_words(tool, anytopic):  # n
     _, sent, _ = run(tool, [REAL["hello"], {"dialogs": WALK}], 1)
     vocab = json.JSONDecoder().raw_decode(sent[1].split('"vocab":')[1])[0]
     assert [z for z, _ in vocab] == ["你", "好", "吗", "我", "很", "再见", "去", "哪儿"]
-    assert "at most 2 other everyday words may join" in sent[1]
+    assert "at most 2 words from may_add may join" in sent[1]
 
 
 def test_after_three_drafts_with_too_many_words_the_words_come_first(tool):  # noqa: F811

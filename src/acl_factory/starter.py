@@ -121,6 +121,7 @@ def words_open(known):
     return free if len(free) >= 12 else []
 
 
+ROOM = 800  # tokens for the answer to a request that is no draft, 400 of them for thinking
 SHOWN = 1150  # bytes of known words in a request. More would cut the room for the answer.
 
 
@@ -138,6 +139,14 @@ def recall(known, new=(), shown=SHOWN):
             break
         latest.append(z)
     return " ".join(basics + latest[::-1])
+
+
+def recite(text, known, new=()):
+    """Fill the empty "known" of a request with as many words as the answer leaves room for."""
+    from .model_routing import INPUT
+
+    room = max(0, min(SHOWN, INPUT - ROOM - len(text.encode())))
+    return text.replace('"known":""', '"known":"' + recall(known, new, room) + '"', 1)
 
 
 def lineage(history):
@@ -273,7 +282,7 @@ def defect(sentence, p, known):
         return None
     extra = unknown(sentence, known)
     if extra:
-        return "UNKNOWN_WORDS " + extra + " was never taught, use vocab, known and names only"
+        return "UNKNOWN_WORDS " + extra + " was never taught, use only the words listed here"
     if len(sentence) > p["turn_max"]:
         return f"TOO_LONG at most {p['turn_max']} Hanzi"
     return None

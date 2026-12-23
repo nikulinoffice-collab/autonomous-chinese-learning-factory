@@ -101,10 +101,10 @@ def test_writer_request(monkeypatch, model, effort, schema):
     assert body["response_format"]["type"] == ("json_schema" if schema else "json_object")
     # Thinking and the answer share one limit, so a short repair needs room for both.
     assert body["max_tokens"] == (400 if schema else 150)
-    # After a refused schema GPT-OSS answers without any forced format.
+    # After a refused schema the plain JSON mode stays, nineteen measured drafts came in it.
     api.profile["skip_schema"] = True
     routing.invoke(api, f.GROQ, model, "JSON", "grammar")
-    assert seen[1].get("response_format") == (None if schema else {"type": "json_object"})
+    assert seen[1].get("response_format") == {"type": "json_object"}
 
 
 def test_unlisted_model_is_never_called(monkeypatch):

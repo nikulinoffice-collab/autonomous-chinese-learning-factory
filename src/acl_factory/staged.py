@@ -169,6 +169,15 @@ def validate_complete(body, p, review, known, history=()):
     return valid
 
 
+def possible(groups, plan, notices):
+    """Words of a review lesson and their translations come from released lessons. A wish to change them is only noted."""
+    if not plan["focus"]:
+        return groups
+    out = {part: [x for x in actions if x[0] != "words"] for part, actions in groups.items()}
+    notices += ["P3"] * (sum(map(len, groups.values())) - sum(map(len, out.values())))
+    return {part: actions for part, actions in out.items() if actions}
+
+
 def verdict(raw, body, notices=None):
     data = decode(raw)
     if set(data) != {"verdict", "issues"} or data["verdict"] not in ("PASS", "FAIL"):
@@ -853,6 +862,7 @@ def produce(n, api, review, pool):
                     notices,
                 )
                 if smart:
+                    groups = possible(groups, api.course_plan, notices)
                     for actions in groups.values():
                         for action in actions:
                             action[3:] = [section_repair.category(action[3]), "REVISE"]
@@ -1065,21 +1075,21 @@ def produce(n, api, review, pool):
                 smart
                 and route == "openai/gpt-oss-20b"
                 and str(exc) == "http_400"
-                and api.measurements.get("structured")
-            ):
-                s.setdefault("compat161", {}).setdefault(key, {})["skip_schema"] = True
-                code = "400_format"
-            elif (
-                smart
-                and route == "openai/gpt-oss-20b"
-                and str(exc) == "http_400"
                 and api.failure == "output"
             ):
-                # One answer in ten, from the good writer too. It may try again at once, but not forever.
+                # The format was right, only this answer was not. One answer in ten, from the good writer too. It may try again at once, but not forever.
                 code = "400_output"
                 api.profile["garbled"] = api.profile.get("garbled", 0) + 1
                 if api.profile["garbled"] % 3 == 0:
                     holds[key] = now + 900
+            elif (
+                smart
+                and route == "openai/gpt-oss-20b"
+                and str(exc) == "http_400"
+                and api.measurements.get("structured")
+            ):
+                s.setdefault("compat161", {}).setdefault(key, {})["skip_schema"] = True
+                code = "400_format"
             elif (
                 smart
                 and route == "openai/gpt-oss-20b"

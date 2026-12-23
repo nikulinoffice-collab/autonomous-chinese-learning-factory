@@ -70,7 +70,7 @@ def problem(raw, grammar, examples, s, api):
     known = {w for w, _ in s["body"]["words"]} | set(api.history)
     point = point.strip()
     try:
-        broken = agents.normalize_hanzi(broken, 2, api.course_plan["turn_max"] + 2)
+        broken = agents.normalize_hanzi(agents.join_clauses(broken), 2, api.course_plan["turn_max"] + 2)
     except ValueError:
         return "broken must be one short Chinese sentence"
     if point not in known:

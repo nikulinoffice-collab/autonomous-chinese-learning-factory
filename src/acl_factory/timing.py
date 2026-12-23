@@ -10,10 +10,11 @@ PRIORITY = (4, 5, 7, 8, 9, 6, 2, 10, 3, 1, 11, 0)
 
 
 class TimingError(ValueError):
-    def __init__(self, i, delta, bounds):
+    def __init__(self, i, delta, bounds, whole=False):
         kind = "underfill" if delta > 0 else "overflow"
         super().__init__(f"section {kind} {i} {delta}")
         self.report = dict(section=i, delta=delta, bounds=bounds)
+        self.section, self.whole = i, whole  # whole: every chapter fits, but not all together
 
 
 def rewrites(issue):
@@ -65,7 +66,7 @@ def allocate(bounds):
                     break
         if before == left:
             i = max(PRIORITY, key=lambda k: direction * (TARGET[k] - lengths[k]))
-            raise TimingError(i, left, bounds)
+            raise TimingError(i, left, bounds, True)
     return lengths
 
 

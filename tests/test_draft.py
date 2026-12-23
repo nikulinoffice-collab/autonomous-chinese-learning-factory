@@ -198,7 +198,7 @@ def test_a_refused_talk_gives_the_words_back():
 def test_a_reviewer_may_change_a_translation_but_not_the_word(tool):  # noqa: F811
     refuse = {"verdict": "FAIL", "issues": [["words", 0, "P1", "translation"]]}
     data, sent, passed = run(tool, [whole(MEET, AGAIN), GRAMMAR, FINE, ASK, refuse, {"words": [["您", "you"]]}, {"words": [["你", "you"]]}, FINE, ASK, OK], 1, calls=14)
-    assert passed and data["body"]["words"][0] == ["你", "you"] and '"replace":["你"]' in sent[5]
+    assert passed and data["body"]["words"][0] == ["你", "you"] and '"replace":{"你":"you"}' in sent[5]
     assert "keep the word" in sent[6] and len(data["body"]["dialogs"]) == 8
 
 

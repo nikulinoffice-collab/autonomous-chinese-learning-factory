@@ -11,6 +11,12 @@ def pronounced(py, z=""):
     Pass the characters: bù is also 步 and 部, and only 不 rises before a falling tone.
     """
     syllables = py.split()
+    if len(z) == len(syllables) and any(a == "一" and b == "yī" for a, b in zip(z, syllables)):
+        # Early lessons stored yī qǐ and left the change to this function. Dates and ordinals keep yī.
+        from .agents import today
+
+        now = today(z, py).split()
+        syllables = [new if a == "一" and old == "yī" else old for a, old, new in zip(z, syllables, now, strict=True)]
     tones = [tone(s) or 5 for s in syllables]
     for i in range(len(tones) - 1):
         if tones[i] == tones[i + 1] == 3:
