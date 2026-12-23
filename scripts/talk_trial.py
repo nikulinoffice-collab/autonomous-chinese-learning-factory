@@ -19,9 +19,9 @@ def ask(pair,goal,first=None,words=()):
     t+=f"{a} says turns 1 and 3, {b} says turns 2 and 4. "
     t+=f"Goal of the talk: {goal}. "
     if first: t+="It is later the same day and they know each other's names now. earlier is what they said before: do not repeat any of those lines and do not ask for names. "
-    t+="Step 1, english: write what these two would really say, each turn with the name of its speaker. Each turn follows from the one before. Who has just asked waits for the answer. Who answers can ask back in the same turn. The last turn closes the talk and is no question. No line comes twice. "
-    t+="Step 2, dialogs: say the same four turns in the easiest Chinese that a native speaker would really use, 2-6 simplified Hanzi a turn, with ， inside and ？ where needed. If a turn has no easy Chinese, change the turn. US English 1-8 words. "
-    t+=(f"Use the words from known again and at most {room} new everyday words. " if first else "Use at most 7 different everyday words in the whole talk, names do not count. ")
+    t+="Step 1, english: write what these two would really say, each turn with the name of its speaker. Each turn follows from the one before. Who has just asked waits for the answer. Who answers can ask back in the same turn. In every talk one person asks for what the goal wants to know and the other tells it. The last turn closes the talk and is no question. No line comes twice. "
+    t+="Step 2, dialogs: say the same four turns in the easiest Chinese that a native speaker would really use, 2-6 simplified Hanzi a turn, with ， inside and ？ where needed. Never translate word for word: if a turn has no easy Chinese that people really say, change the turn. US English 1-8 words. "
+    t+=(f"Build the talk from known. Only {room} new everyday words are allowed in all four turns together, so leave out every word the talk can do without. " if first else "Use at most 8 different everyday words in the whole talk, names do not count. ")
     t+="Step 3, words: every "+("new " if first else "")+"word of the talk except names, 1-4 Hanzi, never a phrase, US meaning 1-5 words. "
     if not first: t+="title: the lesson as people search for it, 2-5 English words, starts with How to or a word ending in ing. "
     t+="Sample of the method, never copy its topic or lines: "+dump(SAMPLE)+". "
