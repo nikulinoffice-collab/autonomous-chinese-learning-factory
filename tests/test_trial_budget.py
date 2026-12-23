@@ -36,7 +36,7 @@ def test_the_next_trial_goes_on_where_the_last_one_stopped(tool, tmp_path):  # n
     job, used, passed = tool.trial(12, sender([*ONE[2:], FINE, BLIND, OK], second), FREE, state=file, thrifty=True)
     assert passed and used == 5  # the words and the first talk were not written again
     assert job.data()["body"]["dialogs"] == ONE[1]["dialogs"] + ONE[2]["dialogs"]
-    assert "Later the same day" in second[0]["messages"][0]["content"]
+    assert "later the same day" in second[0]["messages"][0]["content"]
 
 
 def test_nothing_is_lost_when_the_trial_is_killed(tool, tmp_path):  # noqa: F811

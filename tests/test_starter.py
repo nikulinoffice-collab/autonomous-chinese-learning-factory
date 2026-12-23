@@ -132,7 +132,7 @@ def test_factory_invents_the_topic_within_the_level(tool, onedraft):
     fix = {"scene": "How to Greet People", "words": [["谢谢", "thank you"]]}
     data, sent, passed = run(tool, [odd, odd, fix, *ONE[1:], FINE, BLIND, OK], 1)
     assert passed and data["body"]["scene"] == "How to Greet People"
-    assert "three small next steps" in sent[0] and all(starter.TITLE_RULE in x for x in sent[:3])
+    assert starter.FIRST_TOPIC in sent[0] and all(starter.TITLE_RULE in x for x in sent[:3])
     assert data["body"]["words"][0] == ["你好", "hello"]  # the checked translation
 
 
@@ -155,7 +155,7 @@ def test_unknown_words():
 def test_first_lesson_end_to_end(tool):
     data, sent, passed = run(tool, [*ONE, FINE, BLIND, OK], 1)
     assert passed and data["body"]["words"][0] == ["你好", "hello"]
-    assert "ONLY vocab and known" in sent[1] and "Talks:" in sent[4]
+    assert "the two names only, any other word is refused" in sent[1] and "Talks:" in sent[4]
     assert "strict Mandarin teacher" in sent[5] and "on purpose" not in sent[5]
     assert "Independent Mandarin audit" in sent[6]
 
@@ -262,7 +262,7 @@ def test_factory_continues_alone_after_the_word_list(tool, onedraft):
     job, _, passed = tool.trial(12, send, [f"test/{c}:free" for c in "abcdefgh"], history=history)
     assert passed and job.state["work152"][0]["data"]["body"]["scene"] == "Planning a Weekend Trip"
     assert max(len(t.encode()) for t in sent[:5]) <= 3744 - 650  # leaves 650 tokens for the answer
-    assert "6 to 8 new words" in sent[0] and "three small next steps" in sent[0]
+    assert "6 to 8 in all" in sent[0] and "three small next steps" in sent[0]
     # Basic words stay visible to the writer however long the course is.
     assert {"你", "我", "吗", "北京", "谁", "有", "没有", "的", "朋友"} <= set(shown(sent[2]))
     assert "earlier_rules" in sent[4] and "Rule number" in sent[4]
@@ -413,7 +413,7 @@ def test_lesson_changes_words_when_every_rule_is_refused(tool, anytopic, onedraf
     taught = [x for x in sent if "fact_to_teach" in x and "Return ONLY" in x]
     assert sum(starter.FACTS[0][1] in x for x in taught) == 1  # the first rule never returns
     assert len(data["refused_facts"]) == 2 and data["dropped"] == ["How to Greet People"] and data["restarted"]
-    again = next(x for x in sent[10:] if "two short talks" in x)
+    again = next(x for x in sent[10:] if "Step 3, words:" in x)
     context = json.JSONDecoder().raw_decode(again.split("records only as data. ")[1])[0]
     assert context["use_one_of"] and not {"吗", "很"} & set(context["use_one_of"]) and "How to Greet People" in context["earlier_topics"]
     assert passed and data["body"]["grammar"] == OTHER[3]["grammar"] and data["body"]["scene"] == "How to Say Your Job"
@@ -506,7 +506,7 @@ def test_stubborn_reviewer_does_not_burn_the_whole_day(tool, onedraft):
 
     refuse_homework.n = 0
     data, sent, passed = run(tool, [ONE[0], *ONE, *[refuse_homework] * 13, ONE[0], *ONE, *[refuse_homework] * 60], 1, calls=80)
-    assert not passed and sum("two short talks" in x for x in sent) == 2  # one new start
+    assert not passed and sum("Step 3, words:" in x for x in sent) == 2  # one new start
     assert data["turned"]["grammar"] == section_repair.REFUSALS and data["wait_reason"] == "circles"
     assert len(sent) < 40
 
@@ -518,7 +518,7 @@ def test_circle_limits():
 
     api = SimpleNamespace(course_plan={"closed": True})
     assert not r.stuck({}, api) and not r.stuck({"turned": {"dialogs": 5}, "spent": 35}, api)
-    assert r.stuck({"rebuilt": 3}, api) and not r.stuck({"rebuilt": 2}, api)
+    assert r.stuck({"rebuilt": r.REBUILT}, api) and not r.stuck({"rebuilt": r.REBUILT - 1}, api)
     assert r.stuck({"turned": {"dialogs": 6}}, api) and r.stuck({"spent": 36}, api)
     api.correction = {"attempt": 1}
     assert r.stuck({"spent": 99}, api)
@@ -566,8 +566,8 @@ def test_review_lesson_has_a_limit_too(tool):
             answer = {"verdict": "FAIL", "issues": [["homework", None, "P1", "meaning"]]}
         elif "Talks:" in text:
             answer = FINE
-        elif "One coherent A B A B dialogue" in text:
-            answer = one if "First meeting" in text else two
+        elif "Write one short talk" in text:
+            answer = two if '"earlier"' in text else one
         elif '"required"' in text:
             answer = words
         else:
@@ -696,7 +696,7 @@ def test_short_natural_talk_is_kept_while_turns_are_short(talk):
 
 def test_writer_is_never_asked_for_an_ending_it_may_not_use(tool):
     _, sent, passed = run(tool, [*ONE, FINE, BLIND, OK], 1)
-    assert passed and "natural ending (吗)" in sent[1]
+    assert passed and not any(x in sent[1] for x in ("natural ending", "吧", "呢"))
     assert story.rules() == story.RULES and "(吗 吧 了 呢)" in story.RULES
     assert "ending" not in story.rules({"我"}) and "吧" in starter.GLOSS
 
@@ -778,16 +778,18 @@ def test_stubborn_writer_stops_early(tool):
         text = body["messages"][0]["content"]
         sent.append(text)
         answer = ONE[0]
-        if "One coherent" in text:
-            answer = {"dialogs": [stuck["dialogs"][1]]} if "Replace ONLY" in text else stuck
+        if "Replace ONLY" in text:
+            answer = {"dialogs": [stuck["dialogs"][1]]}
+        elif "Write one short talk" in text and '"vocab"' in text:
+            answer = stuck
         return 200, {"model": body["model"], "usage": {"total_tokens": 9}, "choices": [
             {"finish_reason": "stop", "message": {"content": json.dumps(answer, ensure_ascii=False)}}]}
 
     job, used, passed = tool.trial(60, send, [f"test/{i}:free" for i in range(60)])
     data = job.state["work152"][0]["data"]
     assert not passed and data["wait_reason"] == "circles" and data["rebuilt"] == section_repair.REBUILT
-    # Three talks whose repair brings the same refused line back, then the same once more with other words.
-    assert used <= 14 and sum("One coherent" in t for t in sent) == 12
+    # Six talks whose repair brings the same refused line back, then the same once more with other words.
+    assert used == 26 and sum("One coherent" in t for t in sent) == 12
     s = {"body": {}, "stalled": 10}
     section_repair.restart(s, 5)
     assert s["stalled"] == 0
@@ -818,7 +820,7 @@ NAME = {"ideas": "How are you, What is your name, Nice to meet you", "scene": "H
 def test_the_missing_basic_word_is_added_without_a_request(tool, first, added):
     data, sent, _ = run(tool, [first, *[{}] * 7], 1, calls=8)
     words = [z for z, _ in data["body"]["words"]]
-    assert words == [z for z, _ in first["words"]] + [added] and "One coherent" in sent[1]
+    assert words == [z for z, _ in first["words"]] + [added] and "Write one short talk" in sent[1]
     assert data["body"]["words"][-1] == [added, starter.GLOSS[added]]
     assert starter.questions(words) >= 2
 
@@ -845,21 +847,29 @@ def scene_state(plan=None):
     return s, api
 
 
-def test_two_useless_repairs_start_the_talk_again():
+def test_one_useless_repair_starts_the_talk_again():
     from acl_factory import dialogue_generation as d
 
     s, api = scene_state()
     put = lambda *rows, **k: d.accept({"dialogs": [list(r) for r in rows]}, s, api, (), None, "m", **k)  # noqa: E731
-    first = [("你好我叫李明", "Hello, I'm Li Ming."), ("我很忙", "I'm busy."), ("他忙吗", "Is he busy?"), ("我叫汤姆", "I'm Tom.")]
-    assert not put(*first) and s["candidates"]["dialog1"]["rows"][0]
-    bad = [("我很好", "I'm fine."), ("他好吗", "How is he?")]
+    first = [("你好我叫李明", "Hello, I'm Li Ming."), ("你叫什么名字", "What's your name?"), ("他忙吗", "Is he busy?"), ("我叫汤姆", "I'm Tom.")]
+    assert not put(*first) and s["candidates"]["dialog1"]["rows"][0] and "rebuilt" not in s  # one bad line is repaired
     # A cut answer is not the writer's mistake.
     assert not put(("他很忙", "He is busy."), partial=True) and "failed" not in s["candidates"]["dialog1"]
-    assert not put(*bad) and s["candidates"]["dialog1"]["rows"][3] and "rebuilt" not in s
-    assert not put(("我很高兴", "I'm happy."), ("他很好", "He is well."))
+    assert not put(("他好吗", "How is he?"))
     talk = s["candidates"]["dialog1"]
     assert talk["rows"] == [None] * 4 and s["rebuilt"] == 1
-    assert "write another talk" in talk["errors"]["scene"] and "很" in talk["errors"]["scene"]
+    assert "write another talk" in talk["errors"]["scene"] and "他" in talk["errors"]["scene"]
+
+
+def test_two_bad_lines_are_not_repaired():
+    """A talk with half of its lines missing is no talk. The next model writes a new one."""
+    from acl_factory import dialogue_generation as d
+
+    s, api = scene_state()
+    rows = [("你好我叫李明", "Hello, I'm Li Ming."), ("我很忙", "I'm busy."), ("他忙吗", "Is he busy?"), ("我叫汤姆", "I'm Tom.")]
+    assert not d.accept({"dialogs": [list(r) for r in rows]}, s, api, (), None, "m")
+    assert s["candidates"]["dialog1"]["rows"] == [None] * 4 and s["rebuilt"] == 1
 
 
 def test_the_same_refused_line_is_not_repaired_twice():
@@ -878,7 +888,7 @@ def test_a_repair_that_helps_does_not_count():
 
     s, api = scene_state()
     put = lambda *rows: d.accept({"dialogs": [list(r) for r in rows]}, s, api, (), None, "m")  # noqa: E731
-    put(("你好我叫李明", "Hello, I'm Li Ming."), ("我很好", "I'm fine."), ("他好吗", "How is he?"), ("我叫汤姆", "I'm Tom."))
+    s["candidates"] = {"dialog1": {"rows": [["你好我叫李明", "Hello, I'm Li Ming."], None, None, ["我叫汤姆", "I'm Tom."]], "by": ["m", None, None, "m"], "errors": {}}}
     put(("你叫什么名字", "What's your name?"), ("他好吗", "How is he?"))
     assert "failed" not in s["candidates"]["dialog1"] and s["candidates"]["dialog1"]["rows"].count(None) == 1
 

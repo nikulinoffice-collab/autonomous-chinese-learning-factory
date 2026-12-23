@@ -9,7 +9,7 @@ from copy import deepcopy
 from . import agents as a
 from . import course_engine as course
 from . import model_routing as routes
-from . import dialogue_generation, draft, punctuation, readings, script_state, section_repair, starter, story
+from . import dialogue_generation, draft, free_routes, punctuation, readings, script_state, section_repair, starter, story
 from .gateway import Denied
 from .repair import bounds, compact, decode
 
@@ -253,11 +253,13 @@ def instruction(role, s, api, review, u=None):
     if getattr(api, "smart", False):
         api.edit_limit = 0
         api.shape = None
+        api.talking = False  # a whole talk is written, the only place where long thinking pays
         if role == "dialogs":
             gaps = dialogue_generation.plan(s)[2]
             api.shape = {"dialogs": [["ZH", "EN"] for _ in gaps]}
             if len(gaps) == 4:
-                api.shape = {"plan": "English", **api.shape}
+                api.talking = bool(p.get("closed"))
+                api.shape = {**({"english": ["EN"]} if p.get("closed") else {"plan": "English"}), **api.shape}
             else:
                 api.edit_limit = 150 * len(gaps)
     if s.get("split") and role == "dialogs":
@@ -551,6 +553,9 @@ def produce(n, api, review, pool):
     if api.v161:
         dialogue_generation.init(s)
         api.rate_state = s.setdefault("rate_state", {})
+    # Bytes and tokens of one request. An older database does not name it and allows 4000.
+    room = (job.state.get("gate") or {}).get("room")
+    api.room = room if type(room) is int else 4000
     if api.split:
         s["split"] = True
         s["schema16"] = 1
@@ -564,6 +569,7 @@ def produce(n, api, review, pool):
         s.get("stage") == "CP08"
         and s.get("verdict") == "PASS"
         and s.get("reviewer") not in {m for v in s["owners"].values() for m in v}
+        and not free_routes.weak_reviewer(s.get("reviewer"))
     ):
         verified = compose(n, s, api, review)
         return verified, s["source"], s["trace"] + ["reviewed by " + s["route"]]
@@ -801,6 +807,9 @@ def produce(n, api, review, pool):
                         preflight=api.probes,
                     )
                 defer("reserve_review")
+        # The draft brings the first talk. A bare word list brings none.
+        talked = task if role != "words" else "dialog1" if draft.wanted(s, api) else None
+        api.tried = s.get("tried", {}).get(talked, {})
         choice = routes.choose(api, pool, task, authors, events, avoid)
         if not choice:
             if getattr(api, "smart", False):
@@ -1184,6 +1193,8 @@ def produce(n, api, review, pool):
         elif ok:
             s["avoid"][role] = []
             s["profiles"].pop(task, None)
+        if smart and talked in draft.PARTS and sum(api.calls.values()) > before:
+            draft.note_try(s, talked, model, ok)
         s["trace"].append(task + "/" + model + "/" + code)
         if code in ("valid", "fields", "schema", "rejected", "part_pass"):
             s["spent"] = s.get("spent", 0) + 1
@@ -1241,8 +1252,6 @@ def produce(n, api, review, pool):
                     event["code"] = "local_quota"
                 dialogue_generation.telemetry(api, s, event, task, started)
                 if getattr(api, "smart", False):
-                    from . import free_routes
-
                     event["prompt_version"] = "18.0"
                     if role == "dialogs":
                         event["new_units"] = (

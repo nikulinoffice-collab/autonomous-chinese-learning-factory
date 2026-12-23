@@ -100,7 +100,7 @@ TALKS = ("words", "dialog1", "dialog2")
 
 
 def choose(api, pool, role, authors, events, avoid):
-    from .free_routes import GROQ, TALKER, groq_targets, last_reviewer
+    from .free_routes import GROQ, TRIED, WRITERS, groq_targets, last_reviewer, weak_reviewer
 
     review = role == "review"
     smart = getattr(api, "smart", False)
@@ -135,10 +135,6 @@ def choose(api, pool, role, authors, events, avoid):
             if smart and route == GROQ
             else [ROUTES[route][-1]]
         )
-        if role in TALKS and TALKER in targets and not last_reviewer(api, authors, identity(TALKER)):
-            # Of nine drafts it wrote seven real talks, the other two models of Groq one in nineteen.
-            # Waiting for it is free, their drafts cost requests that lead nowhere.
-            targets = [TALKER]
         if route == OR and (review or avoid or events or getattr(api, "smart", False)):
             if not hasattr(api, "free_ids"):
                 api.free_ids = fetch_free()
@@ -156,7 +152,7 @@ def choose(api, pool, role, authors, events, avoid):
             if key in getattr(api, "quarantined", ()):
                 continue
             name = identity(key)
-            if review and name in authors:
+            if review and (name in authors or weak_reviewer(name)):
                 continue
             if key != OR and name in avoid:
                 continue
@@ -171,6 +167,14 @@ def choose(api, pool, role, authors, events, avoid):
                 rank = weight(events, role, name, provider)
                 if rank is None:
                     continue
+                if role in TALKS and name in WRITERS:
+                    rank += WRITERS[name] - TRIED * getattr(api, "tried", {}).get(name, 0)
+                    if provider == "openrouter" and api.rate_state.get(provider, 0) >= 2:
+                        rank -= 12
+                    choices.append((rank, slots, route, key))
+                    continue
+                if role in TALKS:
+                    rank -= TRIED * getattr(api, "tried", {}).get(name, 0)
                 if key in params and "reasoning" in params[key]:
                     # Thinking that cannot be switched off uses up our short answers.
                     rank -= 28 if key in getattr(api.free_ids, "thinking", ()) else 14
@@ -258,6 +262,13 @@ OUTPUT_STEPS = {
 
 
 INPUT = 4000 - 256  # bytes of a request and tokens of its answer together
+ROOM = 7500  # the same with the allowance, for a talk by GPT-OSS on Groq, once the database allows it
+THINKING = 4400  # tokens for such a talk. With 2100 nine answers of fourteen were cut off, with 4400 none of twenty.
+
+
+def roomy(api, key):
+    """May this model think longer about this request? Only a whole talk is worth it."""
+    return bool(getattr(api, "talking", False) and getattr(api, "room", 4000) >= ROOM and api.groq_model and "gpt-oss" in key)
 
 
 def output_limit(role, profile, text):
@@ -300,8 +311,11 @@ def invoke(api, route, key, text, role):
         if ROUTES[route][0] == "groq":
             api.groq_model = key
     limit = output_limit(role, getattr(api, "profile", {}), text)
-    if role == "words" and api.groq_model and "gpt-oss" in key:
-        # A whole draft is the longest answer, and the thinking comes on top.
+    api.roomy = roomy(api, key)
+    if api.roomy:
+        limit = min(THINKING, ROOM - 256 - len(text.encode()))
+    elif (role == "words" or getattr(api, "talking", False)) and api.groq_model and "gpt-oss" in key:
+        # The thinking comes on top of the talk.
         limit = min(limit + THINKING_FLOOR, INPUT - len(text.encode()))
     if getattr(api, "edit_limit", 0):
         edit = api.edit_limit * 2 ** min(3, api.profile.get("level", 0))

@@ -52,6 +52,13 @@ FIRST_AGAIN = (
     ("李明呢", "How about Li Ming?"),
     ("李明有狗", "Li Ming has a dog."),
 )
+# The sample of a request for one talk, see talk.py.
+TALK_EXAMPLE = (
+    ("你有茶吗？", "Do you have any tea?"),
+    ("有，你喝吗？", "I do. Want some?"),
+    ("喝，谢谢。", "Yes, thank you."),
+    ("不客气。", "You're welcome."),
+)
 
 
 def sample(p):
@@ -356,7 +363,8 @@ def scene(rows, least=MIN_HANZI):
     if any(z in copied for z, _ in rows):
         return {"scene": "COPIED_SAMPLE"}
     simple = {re.sub("，", "", z) for z, _ in FIRST_EXAMPLE + FIRST_AGAIN}
-    if sum(z in simple for z, _ in rows) > 2:
+    tea = {"".join(re.findall("[一-鿿]", z)) for z, _ in TALK_EXAMPLE}
+    if sum(z in simple for z, _ in rows) > 2 or sum(z in tea for z, _ in rows) > 2:
         return {"scene": "COPIED_SAMPLE write about something else"}
     loose = [i for i, (z, _) in enumerate(rows) if not SPOKEN.search(z)]
     if len(loose) > 2:

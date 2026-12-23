@@ -35,8 +35,9 @@ def test_a_lesson_takes_five_requests(tool):  # noqa: F811
 
 def test_the_writer_gets_no_word_list(tool):  # noqa: F811
     _, sent, _ = run(tool, [whole(MEET, AGAIN), GRAMMAR, FINE, ASK, OK], 1)
-    assert '"open"' not in sent[0] and "不客气" not in sent[0] and "米饭" not in sent[0]
-    assert "6 to 8 new words" in sent[0] and '"ZH8"' in sent[0]
+    task = sent[0].replace(sent[0].split("Sample of the method")[1].split("Fill JSON")[0], "")
+    assert '"open"' not in task and "不客气" not in task and "米饭" not in task
+    assert "6 to 8 in all" in task and '"ZH4"' in task and "ZH5" not in task
 
 
 def test_only_the_bad_talk_is_written_again(tool):  # noqa: F811
@@ -241,7 +242,7 @@ def test_a_draft_survives_a_break(tool, tmp_path):  # noqa: F811
 
     job, _, passed = tool.trial(5, send([whole(*HOLE)] + [{"dialogs": [["", ""]]}] * 8), free, state=file)
     assert not passed and json.loads(file.read_text())["work152"][0]["data"]["draft"]["dialog2"]
-    job, used, passed = tool.trial(12, send([{"dialogs": [MEET[1]]}, GRAMMAR, FINE, ASK, OK]), free, state=file)
+    job, used, passed = tool.trial(12, send([{"dialogs": MEET}, GRAMMAR, FINE, ASK, OK]), free, state=file)
     assert passed and used == 5
 
 

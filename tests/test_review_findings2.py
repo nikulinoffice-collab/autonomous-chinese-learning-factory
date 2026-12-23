@@ -64,7 +64,7 @@ def test_a_writer_who_takes_what_is_offered_is_never_refused(eight):
     text = dialogue_generation.prompt(s, plan, {})
     assert "Cover missing targets" not in text and '"uncovered"' not in text  # it cannot do both
     free = draft.free_places(s)
-    assert free == 3 and f"use at most {free} different words" in text and '"said":"你 好 吗 我 很"' in text
+    assert free == 3 and f"take at most {free} different ones" in text and '"said":"你 好 吗 我 很"' in text
     offered = text.split('"may_add":"')[1].split('"')[0].split()
     # Any three words outside the first talk, from either list, in any order.
     for pick in (["叫", "什么", "名字"], ["叫", *offered[:2]], offered[:3], [offered[5], "名字", offered[9]]):
@@ -98,7 +98,7 @@ def test_missing_words_are_still_asked_for_when_nothing_else_may_join():
     s, plan, _ = talk_state("你 好 吗 我 很 叫 什么 名字", ["你好吗", "我很好"] * 2)
     s["body"]["examples"] = []  # the grammar is built on these words
     text = dialogue_generation.prompt(s, plan, {})
-    assert "Cover missing targets" in text and '"uncovered":["叫","什么","名字"]' in text and "may_add" not in text
+    assert "Nobody has said 叫 什么 名字 yet, use these." in text and "may_add" not in text
 
 
 # 3. The reason names a word, but does not refuse it.
@@ -174,12 +174,12 @@ def in_shape(**dialogs):
 def test_a_draft_without_talks_is_one_failed_try(tool, bad):  # noqa: F811
     data, sent, passed = run(tool, [bad, whole(MEET, AGAIN), GRAMMAR, FINE, ASK, OK], 1)
     assert passed and len(sent) == 6 and data["drafts"] == 1
-    assert "two short talks" in sent[1] and '"defects":[["dialogs","' in sent[1] and "eight" in sent[1]
+    assert "Step 3, words:" in sent[1] and '"defects":[["dialogs","' in sent[1] and "four rows" in sent[1]
 
 
 def test_three_drafts_without_talks_choose_the_words_first(tool):  # noqa: F811
     _, sent, _ = run(tool, [in_shape()] * 3 + [{}], 1)
-    assert all("two short talks" in x for x in sent[:3]) and '"open"' in sent[3]
+    assert all("Step 3, words:" in x for x in sent[:3]) and '"open"' in sent[3]
 
 
 @pytest.mark.parametrize("shape", [

@@ -194,7 +194,7 @@ def prepared(s, role, api):
 
 REFUSALS = 6  # of one section, by the reviewer
 SPENT = 36  # useful answers for one lesson. A normal lesson needs about ten.
-REBUILT = 3  # talks written anew after their repairs failed. Then the words are to blame.
+REBUILT = 6  # talks written anew. Every second one is good, so after six the words are to blame.
 STALLED = 10  # answers in a row that brought nothing new. In simulated lessons that passed, never more than 7.
 
 
@@ -236,7 +236,7 @@ def restart(s, day):
     s.update(body={}, owners={}, fix={}, pending={}, fails={}, avoid={}, rejections={}, turned={}, spent=0, stalled=0, restarted=day)
     for k in (
         "slots locked contributors candidates row_authors dialogue_ok rule rule_fails checked "
-        "review_step ordered review165 local_qa verdict reviewer route source units rebuilt draft drafts talk_words goals fitting regloss"
+        "review_step ordered review165 local_qa verdict reviewer route source units rebuilt tried draft drafts talk_words goals fitting regloss"
     ).split():
         s.pop(k, None)
 
@@ -397,7 +397,7 @@ def schema(shape):
     string = {"type": "string"}
     pair = {"type": "array", "items": string}
     props = {
-        k: ({"type": "array", "items": pair} if isinstance(v, list) else string)
+        k: ({"type": "array", "items": string if isinstance(v[0], str) else pair} if isinstance(v, list) else string)
         for k, v in shape.items()
     }
     return {

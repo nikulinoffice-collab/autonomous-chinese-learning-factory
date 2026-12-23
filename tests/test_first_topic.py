@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from test_draft import AGAIN, ASK, GRAMMAR, MEET, whole
@@ -56,10 +57,12 @@ def test_the_title_of_the_first_lesson(title, ok):
 
 def test_the_request_says_what_comes_first(tool):  # noqa: F811
     _, sent, _ = run(tool, [{}], 1)
-    assert "this is the first lesson" in sent[0] and "wants to know something about B" in sent[0] and '"title"' in sent[0] and '"scene"' not in sent[0]
-    assert not any(w in sent[0] for w in ("茶", "咖啡", "coffee", "drink", "shop"))
+    assert "this is the first lesson" in sent[0] and '"title"' in sent[0] and '"scene"' not in sent[0]
+    # The sample of the measured request is about tea. Told not to copy it, the models did not (36 first talks).
+    task = sent[0].replace(sent[0].split("Sample of the method")[1].split("Fill JSON")[0], "")
+    assert not any(w in task for w in ("茶", "咖啡", "coffee", "drink", "shop"))
     _, sent, _ = run(tool, [{}], 3)
-    assert "first lesson" not in sent[0] and "wants or needs something" in sent[0] and "three small next steps" in sent[0]
+    assert "first lesson" not in sent[0] and "three small next steps" in sent[0] and '"goals"' in sent[0]
 
 
 def test_a_draft_about_drinks_comes_back_with_the_reason(tool):  # noqa: F811
@@ -106,8 +109,10 @@ def test_the_sample_is_a_good_talk(monkeypatch):
 
 def test_the_sample_gets_short_when_much_is_known(tool):  # noqa: F811
     _, sent, _ = run(tool, [{}], 1)
-    assert "eight words carry both talks" in sent[0] and "李明有狗" in sent[0]
-    assert "李明有狗" not in draft.sample(False) and "狗呢" in draft.sample(False)
+    assert "Sample of the method" in sent[0]
+    long = {"fix": {"words": [["dialogs", "x" * 900]]}, "body": {}}
+    api = SimpleNamespace(course_plan=PLAN | {"turn_max": 6}, history={})
+    assert "Sample of the method" not in draft.prompt(long, api, "") and '"english"' in draft.prompt(long, api, "")
 
 
 THIRD = whole(THREE[1]["dialogs"], THREE[2]["dialogs"], THREE[0]["words"], THREE[0]["scene"])
@@ -120,7 +125,7 @@ def test_a_topic_that_comes_too_early_is_dropped_once(tool):  # noqa: F811
     data, sent, passed = run(tool, [THIRD, RULE, early, THIRD, RULE, FINE, lambda t: BLIND(t, ("他咖啡喝",)), OK], 3)
     assert '"early":false' in sent[2] and '"earlier_topics":["How to Greet People","How to Say Your Job"]' in sent[2]
     assert '"topic":"How to Talk About Drinks"' in sent[2] and "你好 你" in sent[2]
-    assert '"too_early":"How to Talk About Drinks"' in sent[3] and "two short talks" in sent[3]
+    assert '"too_early":"How to Talk About Drinks"' in sent[3] and "Step 3, words:" in sent[3]
     assert '"early"' not in sent[5]  # one new start, then the course goes on
     assert data["dropped"] == ["How to Talk About Drinks"] and data["too_early"] == "How to Talk About Drinks" and passed
 
@@ -210,22 +215,22 @@ LARGE = "openai/gpt-oss-120b"
 
 
 def test_broken_json_does_not_send_the_writer_away(tool, monkeypatch):  # noqa: F811
-    """Two of thirty measured answers were broken. That kept the only good writer out for an hour."""
+    """Two of thirty measured answers were broken. The next model writes at once, and the first one is not shut out."""
     asked, passed = groq_lesson(tool, monkeypatch, [BROKEN, whole(DRINKS, DRINKS), BROKEN, whole(MEET, AGAIN), GRAMMAR, FINE, ASK, OK], [])
-    assert passed and asked[:5] == [LARGE] * 5
+    assert passed and asked[0] == LARGE and asked[1] != LARGE and LARGE in asked[2:5]
 
 
 def test_a_writer_that_only_breaks_json_rests(tool, monkeypatch):  # noqa: F811
     asked, passed = groq_lesson(tool, monkeypatch, [BROKEN] * 12, [])
-    assert not passed and asked == [LARGE] * 3
+    assert not passed and asked.count(LARGE) == 3 and len({*asked}) > 1
 
 
-def test_a_busy_writer_is_waited_for(tool, monkeypatch):  # noqa: F811
+def test_a_busy_writer_is_replaced(tool, monkeypatch):  # noqa: F811
     busy = lambda s: (429, {"error": {"message": "rate"}}, {"Retry-After": s})  # noqa: E731
     waits = []
     asked, passed = groq_lesson(tool, monkeypatch, [busy("12.5"), whole(MEET, AGAIN), GRAMMAR, FINE, ASK, OK], waits)
-    assert passed and asked[:3] == [LARGE] * 3 and waits == [13.5]
+    assert passed and asked[0] == LARGE and asked[1] != LARGE and waits == [13.5]  # not the lesson waits for a writer, only for a reviewer who wrote nothing of it
     for named in ("3600", "soon", "0x1"):  # the day is used up, or nobody knows
         waits = []
         asked, passed = groq_lesson(tool, monkeypatch, [busy(named)], waits)
-        assert not passed and asked == [LARGE] and not waits
+        assert not passed and asked.count(LARGE) == 1 and not waits

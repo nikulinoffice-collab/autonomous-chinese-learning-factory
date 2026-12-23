@@ -31,7 +31,7 @@ def answer(sent, refuse=(), tokens="8000", **limits):
         if model in refuse:
             return refuse[model], {"error": {"message": "stub"}}, {}
         out = (FINE if "Talks:" in text else ASK if "strict Mandarin teacher" in text else OK if "Independent Mandarin audit" in text
-               else whole(MEET, AGAIN) if "two short talks" in text else GRAMMAR)
+               else whole(MEET, AGAIN) if "Step 3, words:" in text else GRAMMAR)
         return 200, {"model": model, "usage": {"total_tokens": 9}, "choices": [
             {"finish_reason": "stop", "message": {"content": reply([out], text)}}]}, {"x-ratelimit-remaining-tokens": tokens, "x-ratelimit-reset-tokens": "7.66s"} | {
                 "X-RateLimit-Limit-" + k: v for k, v in limits.items()}

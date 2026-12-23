@@ -173,7 +173,12 @@ class Budget:
 
     def generate(self, route, prompt, limit):
         self.truncated = False
-        ceiling = 2500 if getattr(self, "lesson_mode", False) else 1024
+        # A whole talk by GPT-OSS on Groq gets time to think. The database says when it allows that much.
+        from .model_routing import ROOM, THINKING
+
+        long = getattr(self, "roomy", False) and getattr(self, "smart", False) and route == "openai/gpt-oss-20b"
+        most = ROOM if long else 4000
+        ceiling = THINKING if long else 2500 if getattr(self, "lesson_mode", False) else 1024
         if route not in ROUTES or type(limit) is not int or not 1 <= limit <= ceiling:
             raise Denied("route")
         name, key, host, path, model = ROUTES[route]
@@ -182,7 +187,7 @@ class Budget:
         # UTF-8 bytes plus wrapper allowance provide a conservative input estimate.
         reserve = len(prompt.encode()) + 256 + limit
         if (
-            reserve > 4000
+            reserve > most
             or self.reserved + reserve > 16000
             or sum(self.calls.values()) >= (5 if getattr(self, "split", False) else 4)
         ):
@@ -227,7 +232,7 @@ class Budget:
                 raise Denied("not_free")
             body["chat_template_kwargs"] = {"enable_thinking": False}
         if name == "groq":
-            body["reasoning_effort"] = "low"
+            body["reasoning_effort"] = "medium" if long else "low"
             target = getattr(self, "groq_model", None)
             if target:
                 if not (
@@ -292,7 +297,7 @@ class Budget:
             extra = len(json.dumps(spec).encode())
             if (
                 not self.profile.get("skip_schema")
-                and reserve + extra <= 4000
+                and reserve + extra <= most
                 and self.reserved + reserve + extra <= 16000
             ):
                 reserve += extra

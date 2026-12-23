@@ -21,7 +21,7 @@ def test_a_draft_with_far_too_many_words_is_written_again(tool):  # noqa: F811
     """Its words were cut to 我 了 喝 吃饭 吗 那 水 吧. Nobody could talk with them, and ten requests were lost."""
     data, sent, passed = run(tool, [REAL["drinks"], whole(MEET, AGAIN), GRAMMAR, FINE, ASK, OK], 1)
     assert passed and len(sent) == 6 and data["drafts"] == 1
-    assert "two short talks" in sent[1] and "this is the first lesson, people say 你好 and get to know each other" in sent[1].split('"defects"')[1]
+    assert "Step 3, words:" in sent[1] and "this is the first lesson, people say 你好 and get to know each other" in sent[1].split('"defects"')[1]
 
 
 def test_the_writer_hears_how_many_words_there_were(tool, eight):  # noqa: F811
@@ -40,20 +40,19 @@ def test_the_rest_of_a_draft_is_written_with_its_own_words(tool, anytopic, eight
     _, sent, _ = run(tool, [REAL["hello"], {"dialogs": WALK}], 1)
     vocab = json.JSONDecoder().raw_decode(sent[1].split('"vocab":')[1])[0]
     assert [z for z, _ in vocab] == ["你", "好", "吗", "我", "很", "再见", "去", "哪儿"]
-    assert "Of the other words in vocab and may_add together use at most" in sent[1]
+    assert "Of the other words in vocab and may_add take at most" in sent[1]
 
 
 def test_after_three_drafts_with_too_many_words_the_words_come_first(tool):  # noqa: F811
     _, sent, _ = run(tool, [REAL["drinks"]] * draft.TRIES + [{}], 1)
-    assert '"open"' in sent[3] and "two short talks" not in sent[3]
+    assert '"open"' in sent[3] and "Step 3, words:" not in sent[3]
 
 
-def test_words_come_before_the_talks(tool):  # noqa: F811
+def test_english_comes_first_then_chinese_then_the_words(tool):  # noqa: F811
+    """One talk in a request, in the order that was measured."""
     _, sent, _ = run(tool, [whole(MEET, AGAIN), GRAMMAR, FINE, ASK, OK], 1)
     form = sent[0].split("Fill JSON only")[1]
-    assert form.index('"words"') < form.index('"dialogs"') and "take 你, 我 and a question word" in sent[0]
-    _, sent, _ = run(tool, [{}], 3)
-    assert "take 你, 我 and a question word" not in sent[0]  # they are known by then
+    assert form.index('"english"') < form.index('"dialogs"') < form.index('"words"') and "ZH5" not in form
 
 
 def test_words_that_can_ask_and_answer():
@@ -109,10 +108,10 @@ def test_a_repeated_line_is_named_and_then_the_talk_is_dropped(tool):  # noqa: F
     """The model sent 我喝水吧 three times, because it only read DUPLICATE_LOCAL."""
     second = [["你好", "Hello."], *AGAIN[1:]]
     same = ["我叫汤姆", "My name is Tom."]
-    hole = [["", ""], ["", ""], *second[2:]]
-    _, sent, passed = run(tool, [whole(MEET, hole), {"dialogs": [same, second[1]]}, {"dialogs": [same]}, {"dialogs": AGAIN}, GRAMMAR, FINE, ASK, OK], 1)
-    assert "我叫汤姆 is already in this talk, write a different line" in sent[2]
-    assert "REBUILD_CONTEXT" in sent[3] and '"ZH4"' in sent[3] and passed
+    hole = [["", ""], *second[1:]]
+    _, sent, passed = run(tool, [whole(MEET, hole), {"dialogs": [same]}, {"dialogs": AGAIN}, GRAMMAR, FINE, ASK, OK], 1)
+    assert "我叫汤姆 is already in this talk, write a different line" in sent[2] and '"ZH4"' in sent[2]  # the whole talk at once
+    assert "REBUILD_CONTEXT" in sent[2] and passed
 
 
 def test_a_line_of_the_other_talk_is_named(tool):  # noqa: F811

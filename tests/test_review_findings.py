@@ -101,8 +101,10 @@ def test_a_review_lesson_passes_though_its_old_word_is_refused(tool):  # noqa: F
             answer = REFUSE
         elif "scenes" in text:
             answer = FINE
-        elif "two short talks" in text:
-            answer = {"scene": "How to Order Coffee", "plan": "x", "dialogs": talk}
+        elif "Write only the first talk now" in text:
+            answer = {"title": "How to Order Coffee", "dialogs": talk[:4]}
+        elif "Write one short talk" in text:
+            answer = {"dialogs": talk[4:]}
         else:
             answer = {"grammar": "Put the question word where the answer goes.", "homework": "Ask a friend where they live",
                       "examples": [["你们是中国人吗", "Are you Chinese?"], ["不客气我们很好", "You're welcome. We are very well."]]}
@@ -110,7 +112,7 @@ def test_a_review_lesson_passes_though_its_old_word_is_refused(tool):  # noqa: F
             {"finish_reason": "stop", "message": {"content": json.dumps(answer, ensure_ascii=False)}}]}
 
     job, _, passed = tool.trial(9, send, [f"test/{c}:free" for c in "abcdefgh"], history=history)
-    assert "Independent" in asked[-1] and passed, (len(asked), [x[-300:] for x in asked[1:3]])
+    assert "Independent" in asked[-1] and passed and len(asked) == 5, (len(asked), [x[-300:] for x in asked[1:3]])
 
 
 def test_words_of_a_review_lesson_cannot_be_refused():
@@ -275,7 +277,7 @@ def test_every_try_leaves_room_for_the_answer(tool):  # noqa: F811
     rooms = []
     for i in range(0, len(real), 2):
         _, sent, _ = run(tool, [real[i], real[i + 1], {}, {}, {}, {}, {}, {}], 1, calls=8)
-        asked = [x for x in sent if "two short talks" in x]
+        asked = [x for x in sent if "Step 3, words:" in x]
         rooms += [model_routing.INPUT - len(x.encode()) for x in asked]
         assert all('"defects":' in x and starter.FIRST_TOPIC in x for x in asked[1:])
     assert len(rooms) >= 25 and min(rooms) >= draft.ANSWER
@@ -315,7 +317,7 @@ def test_offered_words_are_accepted(tool):  # noqa: F811
     plan = {"limit": 8, "turn_max": 6, "closed": True, "goal": "g", "starter": {"done": [], "open": []}}
     text = dialogue_generation.prompt(s, plan, {"谢谢": 1})
     offered = text.split('"may_add":"')[1].split('"')[0].split()
-    assert len(offered) >= 20 and "vocab and may_add together" in text and "other everyday words" not in text
+    assert len(offered) >= 20 and "vocab and may_add take at most" in text and "other everyday words" not in text
     assert not {"你", "谢谢", "咖啡"} & {*offered}
     api = Mock(course_plan=plan, history={"谢谢": 1}, correction=None)
     for z in offered:
@@ -324,7 +326,7 @@ def test_offered_words_are_accepted(tool):  # noqa: F811
         assert not starter.unknown(z, dialogue_generation.vocabulary(trial, api)), z
     known = dict.fromkeys(starter.GLOSS, 1)
     text = dialogue_generation.prompt(s, plan, known)
-    assert "may_add" not in text and "no others" in text  # nothing is left to offer
+    assert "may_add" not in text and "any other word is refused" in text  # nothing is left to offer
 
 
 # 9. Broken JSON says nothing about the format that was asked for.

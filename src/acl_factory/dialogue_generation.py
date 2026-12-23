@@ -7,7 +7,8 @@ import time
 from . import agents, readings, repair, script_state, starter, story
 
 VERSION = "161.1"
-REPAIRS = 2  # that brought nothing. Then the talk itself is wrong, not one line of it.
+REPAIRS = 1  # that brought nothing. Then the talk itself is wrong, not one line of it.
+PATCHED = 1  # wrong lines of a new talk that are written again. With more of them another model writes the whole talk.
 
 
 def init(s):
@@ -49,7 +50,7 @@ def vocabulary(s, api):
 
 
 def prompt(s, p, learned=()):
-    from . import draft
+    from . import draft, talk
 
     key, c, missing = plan(s)
     other = s.get("dialogue_ok")
@@ -58,6 +59,12 @@ def prompt(s, p, learned=()):
         if other is None
         else s["pending"]["dialogs"]["dialogs"][4 * other : 4 * other + 4]
     )
+    if p.get("closed") and len(missing) == 4:
+        part = int(key == "dialog2")
+        aim = starter.FIRST_GOALS[part] if starter.newcomer(p, learned) else s["goals"][part] if s.get("goals") else f"what the title promises, part {part + 1}"
+        free = draft.free_places(s, learned)
+        more = draft.offer(s, learned, c["errors"].values()) if free > 0 else []
+        return talk.again(s, p, key, prior, aim, learned, free, more, draft.said(s, draft.spoken(s), learned))
     known = [z for z, _ in prior] + [r[0] for r in c["rows"] if r]
     words = s["body"]["words"]
     needed = [w for w, _ in words if not any(w in z for z in known)]
@@ -67,12 +74,6 @@ def prompt(s, p, learned=()):
     if p.get("closed"):
         context["known"] = ""
         context["names"] = starter.NAMES
-    free = draft.free_places(s, learned) if len(missing) == 4 and p.get("closed") else 0
-    if free > 0 and (more := draft.offer(s, learned, c["errors"].values())):
-        context["may_add"] = " ".join(more)
-        if used := draft.said(s, draft.spoken(s), learned):
-            context["said"] = " ".join(used)
-        needed = []  # there is no room for the missing words and for others
     if prior:
         context["forbidden_lines"] = [z for z, _ in prior]
         if needed:
@@ -94,15 +95,12 @@ def prompt(s, p, learned=()):
         action += (
             " Cover missing targets."
             if needed
-            else " Reuse only what fits."
-            if "may_add" in context
             else " Coverage complete. Reuse only what fits."
         )
     schema = {"dialogs": [[f"ZH{i + 1}", f"EN{i + 1}"] for i in missing]}
     if len(missing) == 4:
         # Deciding the situation first keeps the four replies about one thing.
         schema = {"plan": story.PLAN, **schema}
-    free_lists = " and ".join(k for k, there in (("said", "said" in context), ("known", learned)) if there)
     text = (
         "One coherent A B A B dialogue. "
         + story.rules({w for w, _ in words} | set(learned) if p.get("closed") else None, starter.newcomer(p, learned))
@@ -119,14 +117,8 @@ def prompt(s, p, learned=()):
             else ""
         )
         + (
-            (
-                " Build every turn from the listed words only. "
-                + (f"Words in {free_lists} are free. " if free_lists else "")
-                + f"Of the other words in vocab and may_add together use at most {free} different words. "
-                if "may_add" in context
-                else " The learner knows ONLY vocab and known. Build every turn from exactly these words, no others. "
-            )
-            + "If somebody needs a name, take it from names. "
+            " The learner knows ONLY vocab and known. Build every turn from exactly these words, no others. "
+            "If somebody needs a name, take it from names. "
             "Very simple is right: 我叫安娜 or 我很好 is a full turn. "
             if p.get("closed")
             else " "
@@ -145,7 +137,7 @@ def prefix(raw, limit):
     if not isinstance(raw, str) or len(raw) > 5000:
         return []
     match = re.match(
-        r'^\s*\{\s*(?:"plan"\s*:\s*"[^"\\]*"\s*,\s*)?"dialogs"\s*:\s*\[\s*', raw
+        r'^\s*\{\s*(?:"(?:plan|english)"\s*:\s*(?:"[^"\\]*"|\[[^\[\]\\]*\])\s*,\s*)?"dialogs"\s*:\s*\[\s*', raw
     )
     if not match:
         return []
@@ -186,10 +178,14 @@ def row_value(row, p):
 
 
 def rebuild(s, key, c, errors, again=False):
-    """After two useless repairs, or the same refused line once more, the lines that stayed are dropped too."""
+    """After a useless repair the lines that stayed are dropped too."""
     c["failed"] = REPAIRS if again else c.get("failed", 0) + 1
     if c["failed"] < REPAIRS:
         return
+    anew(s, key, errors)
+
+
+def anew(s, key, errors):
     why = "; ".join(list(dict.fromkeys(errors.values()))[:2])
     fresh = s["candidates"][key] = empty()
     fresh["errors"] = {"scene": "REBUILD_CONTEXT write another talk, these lines failed: " + why}
@@ -201,7 +197,7 @@ def accept(data, s, api, review, apply, author, partial=False):
     from . import draft
 
     key, c, missing = plan(s)
-    data = {k: v for k, v in data.items() if k != "plan"}
+    data = {k: v for k, v in data.items() if k not in ("plan", "english", "words")}
     rows = data.get("dialogs")
     if (
         set(data) != {"dialogs"}
@@ -269,12 +265,15 @@ def accept(data, s, api, review, apply, author, partial=False):
     # Timing edits touch one line of an already approved scene.
     fixing = getattr(api, "correction", None)
     repairing = len(missing) < 4 and not partial and not fixing
+    whole = len(missing) == 4 and not partial and not fixing and api.course_plan.get("closed")
     if None in c["rows"]:
         s["fix"]["dialogs"] = [("row" + i, e) for i, e in errors.items()] or [
             ["incomplete"]
         ]
         if repairing and len(errors) == len(rows):
             rebuild(s, key, c, errors, bool(set(before) & set(refused)))
+        elif whole and len(errors) > PATCHED:
+            anew(s, key, errors)
         draft.restore(s, api, base, s["candidates"][key]["rows"])
         return False
     plan_ = api.course_plan
@@ -301,6 +300,8 @@ def accept(data, s, api, review, apply, author, partial=False):
         s["fix"]["dialogs"] = [("row" + i, e.split()[0]) for i, e in defects.items()]
         if repairing and "scene" not in defects:
             rebuild(s, key, c, defects)
+        elif whole and "scene" not in defects and len(defects) > PATCHED:
+            anew(s, key, defects)
         draft.restore(s, api, base, s["candidates"][key]["rows"])
         return False
     if prior:

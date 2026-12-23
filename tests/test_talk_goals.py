@@ -129,7 +129,7 @@ def test_the_goals_of_the_first_lesson_are_given(tool):  # noqa: F811
 def test_later_lessons_take_their_goals_from_the_title(tool, anytopic):  # noqa: F811
     data, sent, passed = run(tool, [whole(NAMES, HOW) | {"goals": GOALS}, SAYS, FINE, ASK, OK], 1)
     assert passed and data["goals"] == GOALS and not any(x in sent[0] for x in starter.FIRST_GOALS) and "goals: " in sent[0]
-    shape = sent[0].split("replace every placeholder: ")[1]
+    shape = sent[0].split("Fill JSON only: ")[1]
     assert shape.index('"title"') < shape.index('"goals"') < shape.index('"dialogs"') and '"plan"' not in shape
 
 
@@ -146,12 +146,13 @@ def test_a_repaired_talk_keeps_its_goal():
     plan["starter"]["done"] = ["x"]
     s["goals"] = ["does Tom have a cat", "what is the dog called"]
     text = dialogue_generation.prompt(s, plan, {"茶": 1})
-    assert '"goal":"what is the dog called"' in text and s["goals"][0] not in text and "Reach goal" in text
+    assert 'Goal of the talk: what is the dog called.' in text and s["goals"][0] not in text
     s["candidates"]["dialog2"]["rows"][0] = ["狗呢", "x"]  # one line of it
     assert '"goal":"what is the dog called"' in dialogue_generation.prompt(s, plan, {"茶": 1})
     del s["goals"]  # the words were chosen first
+    s["candidates"]["dialog2"]["rows"][0] = None
     text = dialogue_generation.prompt(s, plan, {"茶": 1})
-    assert '"goal":"g"' in text and "Reach goal" not in text
+    assert "Goal of the talk: what the title promises, part 2." in text
     assert starter.FIRST_GOALS[1] in dialogue_generation.prompt(s, plan, {})  # the first lesson has fixed ones
 
 
@@ -240,7 +241,7 @@ def test_the_request_never_wants_what_the_check_refuses(tool):  # noqa: F811
     assert "Ask nothing" not in sent[1]
     # Later lessons keep the rule, and there the request says so.
     s, plan, _ = talk_state("你 有 猫 吗 我 没有 狗 呢", ["你有猫吗", "我没有猫", "狗呢", "我有狗"])
-    assert "Ask nothing that forbidden_lines ask" in dialogue_generation.prompt(s, plan, {"茶": 1})
+    assert "do not ask for names or for anything told there" in dialogue_generation.prompt(s, plan, {"茶": 1})
 
 
 def test_the_words_leave_room_for_both_goals(tool, eight):  # noqa: F811
@@ -289,7 +290,7 @@ def test_a_rewritten_talk_is_held_to_its_goal():
     ok, why = write([["你叫什么呢", "What's your name?"], ["李明好", "Li Ming is fine."], ["你好吗", "How are you?"], ["我很好", "I'm fine."]], {"茶": 1})
     assert "FIRST_LESSON" not in str(why)
     ok, why = write([["安娜你好吗", "Anna, how are you?"], ["我很好", "I'm fine."], ["你叫什么", "What's your name?"], ["我叫安娜", "I'm Anna."]], {"茶": 1})
-    assert not ok and {*why} == {"3", "4"} and "ASKED_BEFORE" in why["3"]
+    assert not ok and {*why} == {"scene"} and "ASKED_BEFORE" in why["scene"]  # two bad lines, so a new talk
 
 
 def test_a_talk_only_about_known_names_is_written_anew():

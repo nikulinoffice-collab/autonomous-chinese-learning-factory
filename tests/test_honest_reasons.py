@@ -93,7 +93,7 @@ def test_the_sample_fits_the_level_and_is_not_copied(tool):  # noqa: F811
     assert story.sample({"closed": True, "turn_max": 6}) is story.FIRST_EXAMPLE
     assert story.sample({"closed": True, "turn_max": 10}) is story.sample({"limit": 6}) is story.EXAMPLE
     _, sent, passed = run(tool, [whole(MEET, AGAIN), GRAMMAR, FINE, ASK, OK], 1)
-    assert passed and "狗呢" in sent[0] and "下雨" not in sent[0]
+    assert passed and "有，你喝吗" in sent[0] and "下雨" not in sent[0]
 
 
 def test_typing_habits_do_not_spoil_a_draft(tool):  # noqa: F811

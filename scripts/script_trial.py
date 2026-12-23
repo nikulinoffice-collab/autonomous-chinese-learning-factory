@@ -231,15 +231,17 @@ def trial(calls, send, free_ids, log=None, history=(), state=None, thrifty=False
             print("  stopped early:", pointless(), flush=True)
             break
         if used == before:
-            # Only the writer of the talks is busy. Production comes back in five minutes, the trial after
+            # Nobody is free now. Production comes back in five minutes, the trial after
             # the time Groq names, once. A longer wait means that the day is used up.
             holds = job.data().get("route_holds", {})
-            if free_routes.TALKER not in holds or not 0 < pause <= MINUTE or paused == used:
+            waiting = [m for m in groq if m in holds]
+            if not waiting or not 0 < pause <= MINUTE or paused == used:
                 break
             paused = used
-            print("  waiting for", free_routes.TALKER, flush=True)
+            print("  waiting for", ", ".join(waiting), flush=True)
             time.sleep(pause)
-            del holds[free_routes.TALKER]
+            for m in waiting:
+                del holds[m]
             job.awake()
     return job, used, False
 

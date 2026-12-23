@@ -13,7 +13,16 @@ CF_MODEL = "@cf/google/gemma-4-26b-a4b-it"
 OR = "openrouter/free"
 GROQ = "openai/gpt-oss-20b"
 REVIEWERS = ("qwen/qwen3.8-27b", "openai/gpt-oss-120b")
-TALKER = REVIEWERS[1]  # the only one of them that writes talks
+# Who writes talks first, before the results of this course say more. No model is indispensable: the next one
+# writes when a talk is refused or no answer comes. Measured in December, see docs/SCRIPT_QUALITY.md.
+WRITERS = {"gptoss120b": 14, "nemotron35supervl": 8, "gptoss20b": 2, "qwen3827b": 0}
+TRIED = 30  # points a model loses for every failed attempt at the same talk
+# It approved everything it was shown (6 of 6), a lesson of bare commands too. Its yes says nothing.
+WEAK_REVIEWERS = ("nemotron3nano",)
+
+
+def weak_reviewer(name):
+    return str(name or "").startswith(WEAK_REVIEWERS)
 
 
 def groq_targets(api):
