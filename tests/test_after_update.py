@@ -137,7 +137,7 @@ def test_every_length_fits_the_screen(size, monkeypatch):
     art.vocab(ImageDraw.Draw(Image.new("RGB", (1280, 720))), phrase, None, None, 1)
 
 
-def test_the_pauses_of_the_writer_survive_all_steps(tool, monkeypatch):  # noqa: F811
+def test_the_pauses_of_the_writer_survive_all_steps(tool, monkeypatch, wordsfirst):  # noqa: F811
     """The real chain of requests: the model puts a comma, the reviewer and the lesson keep it."""
     talk = {"dialogs": [["你好！", "Hello!"], ["你好，你好吗？", "Hello! How are you?"], ["我很好，谢谢。", "I'm very well, thank you."], ["谢谢你", "Thank you."]]}
     units, generate = [], agents.generate

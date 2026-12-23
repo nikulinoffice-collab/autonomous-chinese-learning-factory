@@ -242,9 +242,35 @@ def title(data, works):
     return max(fits, key=lambda x: x[0])[1] if fits else scene
 
 
+def gather(data):
+    """The eight rows, also when the writer put each talk into a place of its own."""
+    rows = data.get("dialogs")
+    if isinstance(rows, dict):
+        talks = list(rows.values())
+    elif isinstance(rows, list):
+        if not (rows and all(isinstance(t, list) and t and isinstance(t[0], list) for t in rows)):
+            return data
+        talks = rows
+    else:
+        talks = [v for k, v in data.items() if re.fullmatch(r"(?i)(?:talk|dialog|dialogue)[ _]?[12]", k)]
+    talks = [t for t in talks if isinstance(t, list)]
+    out = {k: v for k, v in data.items() if k != "dialogs"}
+    # A short talk must not move the lines of the next one.
+    return out | {"dialogs": [row for t in talks for row in [*t, *[["", ""]] * 4][:4]]} if any(talks) else out
+
+
+def fail(s, api, why):
+    s["drafts"] = s.get("drafts", 0) + 1
+    s["fix"]["words"] = [["dialogs", why]]
+    api.measurements["new_units"] = 0
+    return False
+
+
 def take(data, s, api, review, model, apply, normalize):
     """Accept the title, the words and the good rows. The rest is repaired row by row."""
     p = api.course_plan
+    if "dialogs" not in data:
+        return fail(s, api, "no talks, fill dialogs with eight rows [Chinese, English]")
     cleaned = section_repair.project({"dialogs": data["dialogs"]}, ("dialogs",), {})
     rows = [*cleaned["dialogs"], *[None] * 8][:8]
     lines, pairs = [], []
@@ -282,10 +308,7 @@ def take(data, s, api, review, model, apply, normalize):
         if not any(lines):
             why = "no usable turns, write real Chinese in every turn"
     if why:
-        s["drafts"] = s.get("drafts", 0) + 1
-        s["fix"]["words"] = [["dialogs", why]]
-        api.measurements["new_units"] = 0
-        return False
+        return fail(s, api, why)
     s["draft"] = {"by": model, "dialog1": rows[:4], "dialog2": rows[4:]}
     if strayed:
         s["draft"][PARTS[strayed[0]]] = []
@@ -300,12 +323,27 @@ def take(data, s, api, review, model, apply, normalize):
     return section_repair.accept({"scene": title(data, works), "words": words}, "words", s, api, review, model, apply, normalize)
 
 
-def free_places(s):
-    """How many words outside the list a new talk may bring. Words nobody said give way."""
-    if not movable(s, None):
-        return 0
-    lines = spoken(s)
-    return MOST - sum(any(w in line for line in lines) for w, _ in s["body"]["words"])
+def said(s, lines, known):
+    """The words of the lesson these lines use. In 你好吗 nobody says 你好."""
+    have, out = [w for w, _ in s["body"]["words"]], set()
+    for line in lines:
+        line = "".join(re.findall("[一-鿿]", line))
+        found = pieces(line, have, have, known)
+        out |= {w for w in have if w in line} if found is None else {*found}
+    return [w for w in have if w in out]
+
+
+HELLO = ("你", "好", "你好")
+
+
+def places(used):
+    """你好 gives way too when 你 and 好 are taught: its two words explain it."""
+    return MOST - len(used) + ({*HELLO} <= {*used})
+
+
+def free_places(s, known=()):
+    """How many words a new talk may take from the list and from outside. Words nobody said give way."""
+    return places(said(s, spoken(s), known)) if movable(s, None) else 0
 
 
 def movable(s, api):
@@ -335,16 +373,19 @@ def admit(z, s, api):
     have = dict(s["body"]["words"])
     if not starter.unknown(z, {*have, *api.history}):
         return
-    new = [x for x in pieces(z, {**starter.GLOSS, **have}, have, api.history) or () if x not in {*have, *api.history, *starter.NAMES}]
-    lines = [*spoken(s), z]
-    said = [w for w in have if any(w in line for line in lines)]
-    room = MOST - len(said) - len(set(new))
-    if room < 0 and {"你", "好", "你好"} <= {*said}:
-        said.remove("你好")  # its two words explain it
+    heard = dict.fromkeys(pieces(z, {**starter.GLOSS, **have}, have, api.history) or ())
+    if {"你", "好"} <= {*have} and "你好" not in have:
+        heard.pop("你好", None)
+    new = [x for x in heard if x not in {*have, *api.history, *starter.NAMES}]
+    used = {*said(s, spoken(s), api.history), *(x for x in heard if x in have)}
+    room = MOST - len(used) - len(new)
+    if room < 0 and {*HELLO} <= used:
+        used.discard("你好")
         room += 1
     if new and room >= 0:
-        rest = [w for w in have if w not in said][:room]
-        change(s, [[w, g] for w, g in have.items() if w in said or w in rest] + [[x, starter.GLOSS[x]] for x in dict.fromkeys(new)])
+        # 你 and 好 may go before 你好: alone they do not say hello.
+        rest = sorted((w for w in have if w not in used), key=lambda w: w != "你好")[:room]
+        change(s, [[w, g] for w, g in have.items() if w in used or w in rest] + [[x, starter.GLOSS[x]] for x in new])
 
 
 def change(s, words):
@@ -365,7 +406,11 @@ def trim(s, api, rows):
 def offer(s, learned, errors=()):
     """Common words a new talk may bring. The check accepts no others, so they are named, except those just refused."""
     have = {w for w, _ in s["body"]["words"]} | set(learned)
-    refused = " ".join(map(str, errors))
+    # Only what follows these two words was refused. The rest of the reason may even ask for 你好.
+    chunks = " ".join(re.findall("(?:UNKNOWN_WORDS|without) ([一-鿿 ]+)", " ".join(map(str, errors)))).split()
+    refused = {w for z in chunks for w in pieces(z, starter.GLOSS, (), ()) or [w for w in starter.GLOSS if w in z]}
+    if {"你", "好"} <= have:
+        refused.add("你好")  # can be said already
     return [z for z in starter.GLOSS if z not in have and z not in refused][:OFFERED]
 
 

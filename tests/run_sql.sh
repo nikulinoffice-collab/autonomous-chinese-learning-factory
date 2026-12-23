@@ -34,6 +34,7 @@ declare -A covers=(
   [simplify18]=simplify18
   [timing181]=timing181
   [groq_budget]=groq_budget
+  [correction_marks]=correction_marks
 )
 
 sql -f tests/supabase_stub.sql

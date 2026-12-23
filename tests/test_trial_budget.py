@@ -7,6 +7,8 @@ from test_starter import BLIND, FINE, OK, ONE, before, reply, tool  # noqa: F401
 
 from acl_factory import model_routing
 
+pytestmark = pytest.mark.usefixtures("wordsfirst")
+
 FREE = [f"test/{c}:free" for c in "abcdefgh"]
 
 

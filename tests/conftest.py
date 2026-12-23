@@ -32,3 +32,15 @@ def anytopic(monkeypatch):
     from acl_factory import starter
 
     monkeypatch.setattr(starter, "newcomer", lambda p, known: False)
+
+
+@pytest.fixture
+def wordsfirst(monkeypatch):
+    """The way after three useless drafts: the words are chosen first, then the talks are written."""
+    monkeypatch.setattr("acl_factory.draft.TRIES", 0)
+
+
+@pytest.fixture
+def onedraft(wordsfirst, monkeypatch):
+    """One answer without talks is asked for first, then the words."""
+    monkeypatch.setattr("acl_factory.draft.TRIES", 1)

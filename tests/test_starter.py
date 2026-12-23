@@ -9,6 +9,8 @@ import pytest
 from acl_factory import agents, art, course_engine, free_routes, lesson_v2, script_qa, section_repair, starter, story
 from acl_factory.curriculum import Phrase
 
+pytestmark = pytest.mark.usefixtures("wordsfirst")
+
 OK = {"verdict": "PASS", "issues": []}
 FINE = {"early": False, "scenes": [{"happens": "Two people talk.", "bad": []}] * 2}
 # Written for this test only. The factory writes its own lessons.
@@ -125,12 +127,12 @@ def test_only_a_new_course_uses_the_plan():
     assert starter.extend({"kind": "learn", "limit": 8}, old) == {"kind": "learn", "limit": 8}
 
 
-def test_factory_invents_the_topic_within_the_level(tool):
+def test_factory_invents_the_topic_within_the_level(tool, onedraft):
     odd = {"ideas": "x, y, z", "scene": "Who Is in Photo", "words": ONE[0]["words"][:7] + [["十块", "ten yuan"]]}
     fix = {"scene": "How to Greet People", "words": [["谢谢", "thank you"]]}
-    data, sent, passed = run(tool, [odd, fix, *ONE[1:], FINE, BLIND, OK], 1)
+    data, sent, passed = run(tool, [odd, odd, fix, *ONE[1:], FINE, BLIND, OK], 1)
     assert passed and data["body"]["scene"] == "How to Greet People"
-    assert "three small next steps" in sent[0] and starter.TITLE_RULE in sent[0] and starter.TITLE_RULE in sent[1]
+    assert "three small next steps" in sent[0] and all(starter.TITLE_RULE in x for x in sent[:3])
     assert data["body"]["words"][0] == ["你好", "hello"]  # the checked translation
 
 
@@ -234,7 +236,7 @@ ALONE = [
 ]
 
 
-def test_factory_continues_alone_after_the_word_list(tool):
+def test_factory_continues_alone_after_the_word_list(tool, onedraft):
     from acl_factory import memory
 
     history = []
@@ -250,7 +252,7 @@ def test_factory_continues_alone_after_the_word_list(tool):
             "introduced": [[z, agents.reading(z), starter.GLOSS[z]] for z in fresh], "review": [r.hanzi for r in review],
             "active": fresh or plan["focus"], "topic": f"Topic {len(history)}",
             "course": plan | {"grammar": f"Rule number {len(history)}", "reviewed": True}}})
-    answers, sent = [*ALONE, FINE, BLIND, OK], []
+    answers, sent = [ALONE[0], *ALONE, FINE, BLIND, OK], []
 
     def send(path, token, body):
         sent.append(body["messages"][0]["content"])
@@ -259,11 +261,11 @@ def test_factory_continues_alone_after_the_word_list(tool):
 
     job, _, passed = tool.trial(12, send, [f"test/{c}:free" for c in "abcdefgh"], history=history)
     assert passed and job.state["work152"][0]["data"]["body"]["scene"] == "Planning a Weekend Trip"
-    assert max(len(t.encode()) for t in sent[:4]) <= 3744 - 650  # leaves 650 tokens for the answer
+    assert max(len(t.encode()) for t in sent[:5]) <= 3744 - 650  # leaves 650 tokens for the answer
     assert "6 to 8 new words" in sent[0] and "three small next steps" in sent[0]
     # Basic words stay visible to the writer however long the course is.
-    assert {"你", "我", "吗", "北京", "谁", "有", "没有", "的", "朋友"} <= set(shown(sent[1]))
-    assert "earlier_rules" in sent[3] and "Rule number" in sent[3]
+    assert {"你", "我", "吗", "北京", "谁", "有", "没有", "的", "朋友"} <= set(shown(sent[2]))
+    assert "earlier_rules" in sent[4] and "Rule number" in sent[4]
 
 
 def test_false_rule_is_replaced(tool):
@@ -405,9 +407,9 @@ OTHER = [
 ]
 
 
-def test_lesson_changes_words_when_every_rule_is_refused(tool, anytopic):
+def test_lesson_changes_words_when_every_rule_is_refused(tool, anytopic, onedraft):
     blind = lambda text: BLIND(text, ("他是不老师",))  # noqa: E731
-    data, sent, passed = run(tool, [*ONE[:3], *BAD, MA, FINE, NO, HEN, NO, *OTHER, FINE, blind, OK], 1, calls=30)
+    data, sent, passed = run(tool, [ONE[0], *ONE[:3], *BAD, MA, FINE, NO, HEN, NO, OTHER[0], *OTHER, FINE, blind, OK], 1, calls=32)
     taught = [x for x in sent if "fact_to_teach" in x and "Return ONLY" in x]
     assert sum(starter.FACTS[0][1] in x for x in taught) == 1  # the first rule never returns
     assert len(data["refused_facts"]) == 2 and data["dropped"] == ["How to Greet People"] and data["restarted"]
@@ -500,10 +502,10 @@ def refuse_homework(text):
     return {"homework": ["Greet two people today", "Say hello to two friends", "Ask two friends about their day"][refuse_homework.n % 3]}
 
 
-def test_stubborn_reviewer_does_not_burn_the_whole_day(tool):
+def test_stubborn_reviewer_does_not_burn_the_whole_day(tool, onedraft):
 
     refuse_homework.n = 0
-    data, sent, passed = run(tool, [*ONE, *[refuse_homework] * 13, *ONE, *[refuse_homework] * 60], 1, calls=80)
+    data, sent, passed = run(tool, [ONE[0], *ONE, *[refuse_homework] * 13, ONE[0], *ONE, *[refuse_homework] * 60], 1, calls=80)
     assert not passed and sum("two short talks" in x for x in sent) == 2  # one new start
     assert data["turned"]["grammar"] == section_repair.REFUSALS and data["wait_reason"] == "circles"
     assert len(sent) < 40

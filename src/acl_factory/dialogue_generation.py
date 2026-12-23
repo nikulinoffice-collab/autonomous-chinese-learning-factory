@@ -65,6 +65,12 @@ def prompt(s, p, learned=()):
     if p.get("closed"):
         context["known"] = ""
         context["names"] = starter.NAMES
+    free = draft.free_places(s, learned) if len(missing) == 4 and p.get("closed") else 0
+    if free > 0 and (more := draft.offer(s, learned, c["errors"].values())):
+        context["may_add"] = " ".join(more)
+        if used := draft.said(s, draft.spoken(s), learned):
+            context["said"] = " ".join(used)
+        needed = []  # there is no room for the missing words and for others
     if prior:
         context["forbidden_lines"] = [z for z, _ in prior]
         if needed:
@@ -82,15 +88,15 @@ def prompt(s, p, learned=()):
         action += (
             " Cover missing targets."
             if needed
+            else " Reuse only what fits."
+            if "may_add" in context
             else " Coverage complete. Reuse only what fits."
         )
-    free = draft.free_places(s) if len(missing) == 4 and p.get("closed") else 0
-    if free > 0 and (more := draft.offer(s, learned, c["errors"].values())):
-        context["may_add"] = " ".join(more)
     schema = {"dialogs": [[f"ZH{i + 1}", f"EN{i + 1}"] for i in missing]}
     if len(missing) == 4:
         # Deciding the situation first keeps the four replies about one thing.
         schema = {"plan": story.PLAN, **schema}
+    free_lists = " and ".join(k for k, there in (("said", "said" in context), ("known", learned)) if there)
     text = (
         "One coherent A B A B dialogue. "
         + story.rules({w for w, _ in words} | set(learned) if p.get("closed") else None, starter.newcomer(p, learned))
@@ -107,13 +113,14 @@ def prompt(s, p, learned=()):
             else ""
         )
         + (
-            " The learner knows ONLY vocab and known. "
-            + (
-                f"Build every turn from these words. Only if a turn needs it, at most {free} words from may_add may join. "
+            (
+                " Build every turn from the listed words only. "
+                + (f"Words in {free_lists} are free. " if free_lists else "")
+                + f"Of the other words in vocab and may_add together use at most {free} different words. "
                 if "may_add" in context
-                else "Build every turn from exactly these words, no others. "
+                else " The learner knows ONLY vocab and known. Build every turn from exactly these words, no others. "
             )
-            +             "If somebody needs a name, take it from names. "
+            + "If somebody needs a name, take it from names. "
             "Very simple is right: 你好吗 or 我很好 is a full turn. "
             if p.get("closed")
             else " "

@@ -142,6 +142,13 @@ def post(host, path, token, body):
                     },
                     response.headers,
                 )
+            if host == "api.groq.com" and response.status == 400:
+                # Only the kind of the mistake goes on. The body repeats what the model wrote.
+                try:
+                    broken = garbled(json.loads(response.read(65536)))
+                except (ValueError, RecursionError):
+                    broken = False
+                return 400, {"error": {"code": "json_validate_failed"}} if broken else {}, response.headers
             if host == "api.z.ai":
                 try:
                     code = json.loads(response.read(4096))["error"]["code"]

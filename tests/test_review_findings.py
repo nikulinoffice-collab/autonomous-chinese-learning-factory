@@ -313,7 +313,7 @@ def test_offered_words_are_accepted(tool):  # noqa: F811
     plan = {"limit": 8, "turn_max": 6, "closed": True, "goal": "g", "starter": {"done": [], "open": []}}
     text = dialogue_generation.prompt(s, plan, {"谢谢": 1})
     offered = text.split('"may_add":"')[1].split('"')[0].split()
-    assert len(offered) >= 20 and "from may_add" in text and "other everyday words" not in text
+    assert len(offered) >= 20 and "vocab and may_add together" in text and "other everyday words" not in text
     assert not {"你", "谢谢", "咖啡"} & {*offered}
     api = Mock(course_plan=plan, history={"谢谢": 1}, correction=None)
     for z in offered:

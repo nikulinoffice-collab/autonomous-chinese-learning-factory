@@ -57,6 +57,21 @@ def authored(raw):
     return text if PAUSED.fullmatch(text) and not LOOSE.search(text) else None
 
 
+def held(state, field):
+    """Lines that stay whatever this answer says. A copy of them must not change their pauses."""
+    body, rows = state.get("body", {}), []
+    if "dialogue_ok" in state:
+        start = 4 * state["dialogue_ok"]
+        rows += state["pending"]["dialogs"]["dialogs"][start : start + 4]
+    for c in state.get("candidates", {}).values():
+        rows += c["rows"]
+    if field == "examples":
+        rows += [*body.get("dialogs", ()), *state.get("slots", {}).get("grammar", {}).get("examples", ())]
+    else:
+        rows += body.get("examples", ())
+    return {bare(r[0]) for r in rows if r}
+
+
 def keep(state, data):
     """Remember where the writer pauses, before the rows are cut down to characters.
 
@@ -64,13 +79,17 @@ def keep(state, data):
     """
     for field in ("dialogs", "examples"):
         rows = data.get(field)
+        done = held(state, field)
         for row in rows if isinstance(rows, list) else ():
             if isinstance(row, list) and row and isinstance(row[0], str):
-                text = authored(row[0])
+                text, z = authored(row[0]), bare(row[0])
+                if z in done:
+                    continue
+                done.add(z)  # of two equal lines the first one is taken
                 if text:
-                    state.setdefault("marks", {})[bare(text)] = text
+                    state.setdefault("marks", {})[z] = text
                 else:
-                    state.get("marks", {}).pop(bare(row[0]), None)
+                    state.get("marks", {}).pop(z, None)
 
 
 def dressed(rows, marks):

@@ -508,6 +508,8 @@ def load(api, review=()):
     if api.correction and ctx.get("previous_owners"):
         req = api.correction
         s["body"] = deepcopy(req["prior"])
+        # The other lines keep the pauses they were approved with.
+        s["marks"] = dict(req.get("marks") or {})
         _, problem, section, delta = req["issue"].split()
         _, field, idx = a.acoustic_prompt(req, api.job.n)[1]
         part = ROLE[field]
@@ -923,6 +925,9 @@ def produce(n, api, review, pool):
                 data = decode(raw)
                 if smart:
                     data = section_repair.tidy(data)
+                drafting = smart and role == "words" and draft.wanted(s, api)
+                if drafting:
+                    data = draft.gather(data)
                 punctuation.keep(s, data)
                 if task == "grammar" and getattr(api, "smart", False):
                     required = set(api.shape or FIELDS[role])
@@ -963,7 +968,7 @@ def produce(n, api, review, pool):
                             previous | {model}
                         )
                 else:
-                    if smart and role == "words" and draft.wanted(s, api) and isinstance(data.get("dialogs"), list):
+                    if drafting:
                         ok = draft.take(data, s, api, review, model, apply_section, normalize)
                     elif smart:
                         ok = section_repair.accept(
