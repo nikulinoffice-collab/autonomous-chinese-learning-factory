@@ -327,7 +327,7 @@ def test_false_rule_never_replaces_the_prepared_one(tool):
 def test_examples_must_use_the_word_of_the_rule(tool):
     bad = dict(ONE[3], broken="我喝茶")
     again = {"point": "很", "broken": "我喝茶", "grammar": ONE[3]["grammar"]}
-    off = {"examples": [["他好", "He is well."], ["我好", "I am well."]]}
+    off = {"examples": [["他好", "He is well."], ["谢谢他", "Thank him."]]}
     fix = {"examples": [["他好吗", "Is he well?"]]}
     data, sent, passed = run(tool, [*ONE[:3], bad, again, again, off, fix, FINE, OK], 1)
     assert passed and "the rule is about it" in sent[7]

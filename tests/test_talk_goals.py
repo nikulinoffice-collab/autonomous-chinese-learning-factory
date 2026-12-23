@@ -86,7 +86,7 @@ def test_a_name_follows(z, en, bad):
 
 def test_a_person_may_speak_about_others():
     assert not story.scene([["你叫什么", "What's your name?"], ["我叫安娜", "My name is Anna."], ["我叫汤姆", "My name is Tom."], ["你好汤姆", "Hello, Tom."]], 9)
-    assert not story.scene([["我叫安娜你呢", "I'm Anna, and you?"], ["我叫汤姆", "My name is Tom."], ["我是安娜", "I am Anna."], ["你好安娜", "Hello, Anna."]], 9)
+    assert not story.scene([["我叫安娜你呢", "I'm Anna, and you?"], ["我叫汤姆", "My name is Tom."], ["很高兴认识你", "Nice to meet you."], ["你好安娜", "Hello, Anna."]], 9)
 
 
 @pytest.mark.parametrize("second,bad", [

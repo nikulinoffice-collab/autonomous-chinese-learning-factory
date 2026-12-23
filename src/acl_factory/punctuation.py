@@ -15,7 +15,7 @@ from .starter import NAMES
 END = {"?": "？", "!": "！", ".": "。"}
 SAME = str.maketrans({",": "，", "、": "，", ";": "，", "；": "，", "?": "？", "!": "！", ".": "。", " ": None})
 PAUSED = re.compile("[一-鿿]+(?:[，？！。][一-鿿]+){1,2}")
-LOOSE = re.compile("[，？！。][吗呢吧的了们]")  # nothing starts with these
+LOOSE = re.compile("[，？！。][吗呢吧的了们]|[叫也很]，")  # nothing starts with these, and nobody pauses after those
 # Before these 好的, 是的 stand alone. 好 and 不 also begin words (好吃, 不忙), but never with 我.
 STARTS = "[我你您他她它这那谢不没请很有再也都今明现]|" + "|".join(NAMES)
 YES = "yes|yeah|yep|right|correct|that's right"

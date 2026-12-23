@@ -107,7 +107,7 @@ SPOKEN = re.compile(
     "|什么|怎么|多少|几[个杯点]|可以|一[下点起]|来[一两点杯]|这|那|好[的啊呀吧]|你好|对|行|还是|[一二两三四五六七八九十半][个杯块张本瓶碗份]|当然|会|能|给"
 )
 ASKS = re.compile(
-    "[吗呢]$|还是|什么|怎么|哪|谁|多少|几[个杯点]|(.)不\\1|有没有"
+    "[吗呢](?:" + "|".join(NAMES) + ")?$|还是|什么|怎么|哪|谁|多少|几[个杯点]|(.)不\\1|有没有"
 )
 NOT_ASKING = re.compile("没什么|谁都|哪都|什么都|怎么都")
 BARE = re.compile(
@@ -149,6 +149,29 @@ def invites(z, reply):
     return bool(OFFER.match(z)) and "谢" in reply
 
 
+PEOPLE = "|".join(NAMES)
+# Phrases with one meaning. A free model gives them as "What name?", "Nice meet you" or "Nice."
+SET_PHRASES = (
+    (re.compile("你叫什么(?:名字)?"), re.compile(r"(?i)\byour name\b|\bcalled\b"), "What's your name?"),
+    (re.compile(f"很高兴(?:认识|见到?)你({PEOPLE})?"), re.compile(r"(?i)\bto (?:meet|see|know) you\b|\bmeeting you\b"), "Nice to meet you"),
+    (re.compile(f"我(?:叫|是)({PEOPLE})"), None, "I'm"),
+)
+
+
+def settled(z, text):
+    """The right English of a set phrase when the writer's own is broken."""
+    for phrase, right, english in SET_PHRASES:
+        if not (m := phrase.fullmatch(z)):
+            continue
+        name = NAMES[m[1]] if phrase.groups and m[1] else ""
+        if right is None:
+            # "I'm Li." for 我叫李明
+            return text if re.search(rf"(?i)\b{name}\b", text) or re.search(r"\b(?:" + "|".join(NAMES.values()) + r")\b", text) else f"{english} {name}."
+        if not right.search(text):
+            return english if english.endswith("?") else f"{english}, {name}." if name else english + "."
+    return text
+
+
 def polish(z, english):
     """Restore the capital and the end mark. They also set the voice's intonation."""
     text = english.strip()
@@ -156,6 +179,11 @@ def polish(z, english):
         return english
     question = z.rstrip().endswith(("？", "?"))
     z = "".join(re.findall("[一-鿿]", z))
+    # "Tom, I'm good." The writer put the speaker into the translation.
+    label = re.match(r"(" + "|".join(NAMES.values()) + r")[,:] (?=\S)", text)
+    if label and not any(e == label[1] and n in z for n, e in NAMES.items()):
+        text = text[label.end() :]
+    text = settled(z, text)
     if "你好吗" in z:
         # A set phrase. "Are you okay?" is asked after an accident.
         text = re.sub(r"(?i)\bare you (?:okay|ok|well|good|fine|alright|all right)\b", "how are you", text)
@@ -239,8 +267,32 @@ def repeated(prior, rows, questions=True):
     return errors
 
 
+# 你也去吧 and 几岁 ask too, though ASKS does not count them.
+ASKS_SOMEHOW = re.compile("吧$|没有?$|啥|几|多[大久远长高重]|(.)没\\1|是吗|对吗")
+MEET = re.compile(r"(?i)\b(?:nice|good|great|pleased|glad|happy)\b.*\bmeet")
+HOW = re.compile(r"(?i)\bhow(?:'s it going|(?:'s| is| are| have) (?:you|things|everything))\b")
+# 我好 before the end, 谢谢 or 你呢. 我好累 is "I'm so tired" and fine.
+PLAIN_GOOD = re.compile(f"我好(?=$|谢|你呢|{PEOPLE})")
+
+
 def unsaid(z, english):
     """Chinese that no native says and a free model still writes."""
+    if english.endswith("?") and not asks(z) and not ASKS_SOMEHOW.search(z):
+        return "NO_QUESTION the English asks, the Chinese does not: end with 吗 or 你呢, or use a question word"
+    if re.search(f"我(?:{PEOPLE})", z):
+        return "NOT_CHINESE say 我叫 before a name"
+    if re.fullmatch(f"(?:你好)?(?:{PEOPLE})?怎么样", z) and HOW.search(english):
+        return "NOT_CHINESE ask 你怎么样 or 你好吗, say who"
+    if PLAIN_GOOD.search(z):
+        return "NOT_CHINESE say 我很好"
+    if re.search("[你我]也$", z):
+        return "NOT_CHINESE a verb or an adjective must follow 也"
+    if re.search(f"也是(?:{PEOPLE})$", z):
+        return "NOT_CHINESE this says the other one has the same name"
+    if MEET.search(english) and not re.search("高兴.*(?:认识|见)|(?:认识|见).*高兴|也.*高兴|我也是|幸会", z):
+        return "NOT_CHINESE nice to meet you is 很高兴认识你"
+    if re.search("高兴(?:听到|见到|认识)$", z):
+        return "NOT_CHINESE say whom or what after the verb"
     if NAMELESS.search(z):
         return "NOT_CHINESE a name must follow after 叫"
     if "叫谁" in z and "name" in english:
@@ -250,6 +302,50 @@ def unsaid(z, english):
     if PRICED.search(z) and not re.match(r"(?:" + "|".join(NAMES.values()) + r")\b,", english):
         return "NOT_CHINESE this asks what a person costs, name the thing"
     return None
+
+
+YOU_TOO = re.compile("[你您]呢$")
+HOW_ARE_YOU = re.compile("(?:你|您)?(?:今天|最近|现在)?(?:你|您)?还?(?:好吗|好不好|怎么样|怎样|好吧)")
+GREETED = re.compile(f"^(?:你好(?!吗)|您好|嗨|嘿)?(?:{PEOPLE})?")
+
+
+def core(z):
+    """A turn without hello and the name of the listener."""
+    rest = GREETED.sub("", z)
+    return rest or z
+
+
+def crossed(rows):
+    """Turns that lose track of who asked and who was asked. Turns 1 and 3 are one person, 2 and 4 the other."""
+    errors = {}
+    lines = [z for z, _ in rows]
+    for i, z in enumerate(lines):
+        own = SELF.search(z)
+        mine, theirs = lines[i - 2] if i > 1 else "", lines[:i][::-1][::2]
+        if own and any(SELF.search(x) for x in lines[i % 2 : i : 2]):
+            errors[str(i + 1)] = "SAID_TWICE this person already told the name, say something new"
+        again = re.search(r"(?i)\bagain\b|\bpardon\b", rows[i][1] + rows[i - 1][1] * bool(i))  # it was not heard the first time
+        if ASKS_NAME.search(z) and not again and any(SELF.search(x) for x in theirs):
+            errors[str(i + 1)] = "ASKED_BEFORE the other person already told the name, say something else"
+        if i and not again and ASKS_NAME.search(lines[i - 1]) and re.fullmatch(f"(?:{PEOPLE})(?:[你您]呢)?", z):
+            errors[str(i + 1)] = "FRAGMENT answer with 我叫 before the name"
+        if mine and HOW_ARE_YOU.fullmatch(core(mine)) and HOW_ARE_YOU.fullmatch(core(z)):
+            errors[str(i + 1)] = "ASKED_BEFORE this person already asked how the other one is, react to the answer"
+        if not i or not YOU_TOO.search(z):
+            continue
+        # 你呢 hands back the question of the other person, after an answer of one's own.
+        last = next(((k, q) for k in range(i - 1, -1, -1) if (q := lines[k]) and question(q)), None)
+        if last and last[0] == i - 1 and YOU_TOO.fullmatch(z) and ("你" in last[1] or HOW_ARE_YOU.fullmatch(core(last[1]))):
+            errors[str(i + 1)] = "NO_ANSWER answer the question first, then ask 你呢"
+        elif last and (i - last[0]) % 2 == 0 and not re.search(f"他|她|(?:{PEOPLE})(?![你您]|$)", last[1]):
+            errors[str(i + 1)] = "ASKS_BACK this person asked the question, so only the other one can ask 你呢 back"
+    return errors
+
+
+def introduced(rows):
+    """你好，我是安娜 / 你好，我是汤姆 / 很高兴认识你: people often tell their names unasked."""
+    names = [SELF.search(z) for z, _ in rows[:2]]
+    return all(names) and names[0][1] != names[1][1] and any("高兴" in z for z, _ in rows[2:])
 
 
 def scene(rows, least=MIN_HANZI):
@@ -270,7 +366,7 @@ def scene(rows, least=MIN_HANZI):
     questions = [e.endswith("?") for _, e in rows]
     offers = [invites(a[0], b[0]) for a, b in zip(rows, rows[1:], strict=False)]
     silent = [q and not ASKS_BACK.search(z) for q, (z, _) in zip(questions, rows, strict=True)]
-    if not any((a or o) and not b for a, o, b in zip(questions, offers, silent[1:], strict=False)):
+    if not introduced(rows) and not any((a or o) and not b for a, o, b in zip(questions, offers, silent[1:], strict=False)):
         return {"scene": "NO_REPLY one person must ask and the other must answer"}
     errors = {}
     if len(loose) == 2:
@@ -299,6 +395,8 @@ def scene(rows, least=MIN_HANZI):
             errors[str(i + 1)] = f"TWO_NAMES this person already said {before[0]}"
             if asks(rows[i - 1][0]):
                 errors[str(i)] = "ASKED_BEFORE the other person already told this name, say something else"
+    for i, why in crossed(rows).items():
+        errors.setdefault(i, why)
     if late_greeting(rows):
         errors["4"] = "LATE_GREETING people say hello first, end the talk in another way"
     return errors
