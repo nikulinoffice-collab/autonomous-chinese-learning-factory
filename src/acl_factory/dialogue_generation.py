@@ -108,7 +108,7 @@ def prompt(s, p, learned=()):
             else " "
         )
         + story.STYLE
-        + repair.compact([list(r) for r in story.EXAMPLE])
+        + repair.compact([list(r) for r in story.sample(p)])
         + f" Stop after exactly {len(missing)} {'turn' if len(missing) == 1 else 'turns'}. Fill JSON only: "
         + repair.compact(schema)
     )
@@ -198,9 +198,11 @@ def accept(data, s, api, review, apply, author, partial=False):
         try:
             row = row_value(raw, api.course_plan)
         except (TypeError, ValueError, KeyError, IndexError) as exc:
-            errors[str(i + 1)] = {"pair": "PAIR", "English field": "ENGLISH"}.get(
-                str(exc), "HANZI_OR_LENGTH"
-            )
+            most = api.course_plan.get("turn_max", api.course_plan["limit"])
+            errors[str(i + 1)] = {
+                "pair": "PAIR two texts, Chinese and English",
+                "English field": f"ENGLISH only letters and ,.!?'-, at most {story.ENGLISH_WORDS} words",
+            }.get(str(exc), f"HANZI_OR_LENGTH only simplified Hanzi, 2-{most} of them")
             continue
         draft.admit(row[0], s, api)
         why = starter.defect(row[0], api.course_plan, vocabulary(s, api)) or (

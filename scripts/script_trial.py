@@ -1,30 +1,44 @@
 """Write one trial script with the real free models and print it.
 
 Uses the production writer, checks and reviewer. Nothing is stored, voiced or
-published, and the database is never contacted. Only OpenRouter routes with a zero
-price are used. They share the factory's daily free allowance, so --calls caps it.
+published, and the database is never contacted. OpenRouter routes with a zero price
+are used, and with GROQ_API_KEY the three Groq models of the factory too. The Groq key
+must belong to a free account: Groq names no price in its answers. Both share the
+factory's daily free allowance, so --calls caps the two together.
 Every request counts, also a refused one. With --state an unfinished lesson is kept
 in a file and the next trial goes on from there.
 
-    OPENROUTER_API_KEY=... python scripts/script_trial.py --calls 12 --state lesson.json
+    OPENROUTER_API_KEY=... GROQ_API_KEY=... python scripts/script_trial.py --calls 12 --state lesson.json
 """
 
 import argparse
 import json
 import os
 import sys
+import time
 import urllib.error
 import urllib.request
 from copy import deepcopy
 from pathlib import Path
+from uuid import uuid4
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from acl_factory import agents, art, course_engine, free_routes, gateway, memory, model_routing, staged
+from acl_factory import agents, art, course_engine, free_routes, gateway, lesson_budget, memory, model_routing, staged
 
 HOST = "https://openrouter.ai"
+GROQ_HOST = "https://api.groq.com"
+GROQ_MODELS = (*free_routes.REVIEWERS, free_routes.GROQ)
+MINUTE = 61  # seconds. Groq counts tokens by the minute, for each model on its own.
 BUSY = 4  # models in a row that did not answer. Later they may be free again.
 IDLE = 4  # answers in a row that brought nothing new. One repair cycle takes three.
+
+
+class Ledger(lesson_budget.RemoteLedger):
+    """Production books every request in the database. The trial counts its requests itself."""
+
+    def request(self, **payload):
+        return "ok" if "status" in payload else str(uuid4())
 
 
 class Job:
@@ -80,10 +94,12 @@ class Job:
 
 
 def fetch(path, token=None, body=None):
-    headers = {"Accept": "application/json", "Content-Type": "application/json"}
+    # Groq turns the default name of Python away.
+    headers = {"Accept": "application/json", "Content-Type": "application/json", "User-Agent": "script-trial/1.0"}
+    groq = path.startswith("/openai/")
     if token:
         headers["Authorization"] = "Bearer " + token
-    request = urllib.request.Request(HOST + path, json.dumps(body).encode() if body else None, headers)
+    request = urllib.request.Request((GROQ_HOST if groq else HOST) + path, json.dumps(body).encode() if body else None, headers)
     try:
         with urllib.request.urlopen(request, timeout=90) as r:
             return r.status, json.loads(r.read(4000000)), r.headers
@@ -94,7 +110,10 @@ def fetch(path, token=None, body=None):
             detail = {}
         # The production gateway adapts to these categories.
         note = {"category": gateway.rejection(detail)}
-        if e.code == 429:
+        if groq:
+            error = detail.get("error") if isinstance(detail, dict) else None
+            note = {"error": {"message": str(error.get("message", ""))[:300]}} if isinstance(error, dict) else {}
+        elif e.code == 429:
             note.update(scope=gateway.scope429(detail), signals=free_routes.rate(detail, e.headers))
         return e.code, note, e.headers
 
@@ -117,8 +136,18 @@ def usable(models, busy):
     return left
 
 
-def trial(calls, send, free_ids, log=None, history=(), state=None, thrifty=False):
-    job, used, busy, silent = Job(), 0, set(), 0
+def groq_models(token):
+    """The models of the factory that this Groq account may use now. This costs no request."""
+    status, data, _ = fetch("/openai/v1/models", token)
+    if status != 200:
+        print("  groq is left out, its model list answered", status, flush=True)
+        return []
+    active = {x.get("id") for x in data.get("data", []) if isinstance(x, dict) and x.get("active", True) is True}
+    return [m for m in GROQ_MODELS if m in active]
+
+
+def trial(calls, send, free_ids, log=None, history=(), state=None, thrifty=False, groq=()):
+    job, used, busy, silent, rest = Job(), 0, set(), 0, {}
     history = list(history)
     job.n = len(history) + 1
     known = memory.index(history)
@@ -139,36 +168,48 @@ def trial(calls, send, free_ids, log=None, history=(), state=None, thrifty=False
 
     def transport(host, path, token, body):
         nonlocal used, silent
-        if host != "openrouter.ai" or body["provider"]["max_price"] != {"prompt": 0, "completion": 0}:
+        model = body["model"]
+        if host == "api.groq.com":
+            if model not in groq or model not in GROQ_MODELS:
+                raise ValueError("free routes only")
+        elif host != "openrouter.ai" or body["provider"]["max_price"] != {"prompt": 0, "completion": 0}:
             raise ValueError("free routes only")
         if used >= calls:
             raise gateway.Denied("run_budget")
         if thrifty and pointless():
             raise gateway.Denied("run_budget")
+        if rest.get(model, 0) > time.time():
+            print("  waiting a minute for", model, flush=True)
+            time.sleep(min(MINUTE, rest[model] - time.time()))
         used += 1
         silent += 1  # also when the connection breaks
         answer = send(path, token, body)
         silent = 0 if answer[0] == 200 else silent
         if answer[0] == 429:
-            busy.add(body["model"])  # production waits minutes, the trial moves on
+            busy.add(model)  # production waits minutes, the trial moves on
+        if host == "api.groq.com":
+            left = {k.lower(): v for k, v in answer[2].items()}.get("x-ratelimit-remaining-tokens") if len(answer) > 2 else None
+            if left is not None and str(left).isdigit() and int(left) < 4000:
+                rest[model] = time.time() + MINUTE
         if log:
             with open(log, "a") as f:
                 f.write(json.dumps([body, answer[:2]], ensure_ascii=False) + "\n")
         return answer
 
     def prepare(api, pool, routes):
-        api.smart, api.probes = True, {}
-        return [r for r in pool if r == model_routing.OR]
+        api.smart = True
+        api.probes = {"groq": {"status": 200, "listed": free_routes.GROQ in groq, "reviewers": list(groq)}} if groq else {}
+        return [r for r in pool if r == model_routing.OR or (r == free_routes.GROQ and groq)]
 
     free_routes.prepare = prepare
     art.register = lambda unit: None  # stroke drawings exist only in the production image
     while used < calls:
         before = used
-        api = gateway.Budget(transport)
+        api = gateway.Budget(transport, ledger=Ledger() if groq else None)
         api.job, api.version, api.history, api.verified, api.correction = job, "trial", known, history, None
         plan, review = course_engine.prepare(history, known)
         api.course_plan = plan | {"policy": 152}
-        api.resources = {"openrouter": {"ready": True, "used": used, "cap": calls}}
+        api.resources = {name: {"ready": True, "enabled": True, "used": used, "cap": calls} for name in ("openrouter", "groq")}
         api.free_ids = usable(free_ids, busy)
         try:
             agents.generate(job.n, api, review)
@@ -211,15 +252,21 @@ def main():
     parser.add_argument("--state", help="JSON file that keeps an unfinished lesson, the next trial goes on with it")
     parser.add_argument("--log", help="append requests and raw answers to this file")
     args = parser.parse_args()
-    if not os.getenv("OPENROUTER_API_KEY"):
-        raise SystemExit("OPENROUTER_API_KEY is required")
-    status, models, _ = fetch("/api/v1/models")
-    free = model_routing.catalogue(models.get("data", []))
-    if status != 200 or not free:
-        raise SystemExit(f"model list {status}")
+    if not os.getenv("OPENROUTER_API_KEY") and not os.getenv("GROQ_API_KEY"):
+        raise SystemExit("OPENROUTER_API_KEY or GROQ_API_KEY is required")
+    free = []
+    if os.getenv("OPENROUTER_API_KEY"):
+        status, models, _ = fetch("/api/v1/models")
+        free = model_routing.catalogue(models.get("data", []))
+        if status != 200 or not free:
+            raise SystemExit(f"model list {status}")
+    groq = groq_models(os.environ["GROQ_API_KEY"]) if os.getenv("GROQ_API_KEY") else []
+    if not free and not groq:
+        raise SystemExit("no free model can be asked now")
+    print("  groq models:", ", ".join(groq) or "none", flush=True)
     course = Path(args.course) if args.course else None
     history = json.loads(course.read_text()) if course and course.exists() else []
-    job, used, passed = trial(args.calls, fetch, free, args.log, history, args.state, True)
+    job, used, passed = trial(args.calls, fetch, free, args.log, history, args.state, True, groq)
     show(job, used, passed)
     if passed and course:
         history.append(record(job.state["work152"][0]["data"]["body"], history))

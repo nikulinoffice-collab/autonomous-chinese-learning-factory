@@ -32,6 +32,19 @@ EXAMPLE = (
     ("我没带伞", "I didn't bring an umbrella."),
     ("用我的吧", "Here, use mine."),
 )
+# For lessons with very short turns. A sample longer than the lesson allows teaches the wrong length.
+FIRST_EXAMPLE = (
+    ("你要茶吗", "Do you want tea?"),
+    ("不要，谢谢", "No, thank you."),
+    ("咖啡呢", "How about coffee?"),
+    ("好，我要咖啡", "Okay, I'll have coffee."),
+)
+
+
+def sample(p):
+    return FIRST_EXAMPLE if p.get("closed") and p["turn_max"] <= SHORT_TURNS else EXAMPLE
+
+
 # The prompt asks for 8. Two short natural sentences may need a little more.
 ENGLISH_WORDS = 10
 # Free models invent grammar rules. Each course form gets one verified fact to explain.
@@ -144,6 +157,20 @@ def late_greeting(rows):
     return hello[3] and not hello[2] and not any(MET.search(z) for z, _ in rows[:3])
 
 
+THIRD = re.compile(r"(?:Is|Does|Did|Will|Can|Has|Was) (" + "|".join(NAMES.values()) + r")\b")
+MYSELF = re.compile(r"(?i)\bI\b(?! (?:do not know|don't know|think|guess|hope|heard|believe|will ask))")
+COMMON = {"谢谢", "不客气", "没关系", "你好", "再见", "很好", "好的", "是的", "不是", "没有", "不要"}
+
+
+def wrong_person(ask, reply):
+    """王芳回家吗, "Is Wang Fang going home?" and then 我回家. Nobody asks a person about herself by name."""
+    m = THIRD.match(ask[1])
+    if not m or "你" in ask[0] or "我" not in reply[0] or not MYSELF.search(reply[1]):
+        return False
+    name = next(z for z, e in NAMES.items() if e == m[1])
+    return not any(z in reply[0] for z in (name, "他", "她"))
+
+
 def scene(rows, least=MIN_HANZI):
     """Return defects of one four-turn scene. Key "scene" means rebuild all of it."""
     if len(rows) != 4 or not all(rows):
@@ -151,6 +178,9 @@ def scene(rows, least=MIN_HANZI):
     copied = {z for z, _ in EXAMPLE}
     if any(z in copied for z, _ in rows):
         return {"scene": "COPIED_SAMPLE"}
+    simple = {re.sub("，", "", z) for z, _ in FIRST_EXAMPLE}
+    if sum(z in simple for z, _ in rows) > 2:
+        return {"scene": "COPIED_SAMPLE write about something else"}
     loose = [i for i, (z, _) in enumerate(rows) if not SPOKEN.search(z)]
     if len(loose) > 2:
         return {"scene": "COMMAND_LIST write a conversation between two people"}
@@ -172,6 +202,13 @@ def scene(rows, least=MIN_HANZI):
             errors[str(i + 1)] = "TWO_SPEAKERS one person thanks, the other one answers"
         if BARE.search(e):
             errors[str(i + 1)] = "ENGLISH_ARTICLE use the, a or my"
+    for i in range(3):
+        if wrong_person(rows[i], rows[i + 1]):
+            errors[str(i + 1)] = "WRONG_PERSON speak to the other person with 你, not about them by name"
+    for i in (2, 3):
+        z = rows[i][0]
+        if len(z) > 1 and z not in COMMON and z in rows[i - 2][0]:
+            errors.setdefault(str(i + 1), "ECHO this person already said that, add something new")
     if late_greeting(rows):
         errors["4"] = "LATE_GREETING people say hello first, end the talk in another way"
     return errors

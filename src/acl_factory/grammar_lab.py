@@ -53,6 +53,13 @@ def variant(broken, example):
     return broken != example and len(a) + len(b) <= 2
 
 
+def nameless(z):
+    """你好吗李明 and 李明你好吗 are both fine: a name can be called out first or last. 我安娜叫 is not."""
+    for name in starter.NAMES:
+        z = z.removeprefix(name).removesuffix(name)
+    return z
+
+
 def problem(raw, grammar, examples, s, api):
     """Return why an invented rule cannot be tested yet, or store it for the test."""
     from .course_engine import overlap, same_word, signature
@@ -77,6 +84,8 @@ def problem(raw, grammar, examples, s, api):
         return "both examples must contain point"
     if broken in rows or not any(variant(broken, z) for z in rows):
         return "broken must be an example with only the rule broken"
+    if any(nameless(broken) == nameless(z) for z in rows):
+        return "broken only moves or changes a name, that is still correct Chinese. Break the rule itself"
     title = signature(grammar)
     if any(
         overlap(title, signature(r)) >= 0.7 and same_word(grammar, r)

@@ -259,7 +259,7 @@ def test_factory_continues_alone_after_the_word_list(tool):
 
     job, _, passed = tool.trial(12, send, [f"test/{c}:free" for c in "abcdefgh"], history=history)
     assert passed and job.state["work152"][0]["data"]["body"]["scene"] == "Planning a Weekend Trip"
-    assert max(len(t.encode()) for t in sent[:4]) < 3000  # leaves 750 tokens for the answer
+    assert max(len(t.encode()) for t in sent[:4]) <= 3744 - 650  # leaves 650 tokens for the answer
     assert "6 to 8 new words" in sent[0] and "three things this learner" in sent[0]
     # Basic words stay visible to the writer however long the course is.
     assert {"你", "我", "吗", "北京", "谁", "有", "没有", "的", "朋友"} <= set(shown(sent[1]))

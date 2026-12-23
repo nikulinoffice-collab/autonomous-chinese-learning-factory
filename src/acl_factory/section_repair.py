@@ -26,7 +26,12 @@ NUMBERS = [
 def clean(value, field):
     if not isinstance(value, str):
         return value
-    value = " ".join(value.split()).translate(str.maketrans("’–—，？！。", "'--,?!."))
+    value = " ".join(value.split()).translate(str.maketrans("’–—，？！。", "'--,?!.", "“”\"()[]「」『』"))
+    # yes/no is how teachers write. The voice reads "yes or no", and it stays one word.
+    value = re.sub(r"(?i)\byes ?/ ?no\b", "yes-or-no", value)
+    value = re.sub(r"(?i)\band/or\b", "or", value)
+    value = re.sub(r"(?<=[A-Za-z]) ?/ ?(?=[A-Za-z])", " or ", value)
+    value = re.sub(r" ?[:;] ", ", ", value).replace("…", "...")
     # Only unambiguous English counts. Leave dates, IDs, decimals and ordinals alone.
     if field == "homework":
         value = re.sub(
@@ -36,6 +41,26 @@ def clean(value, field):
             flags=re.IGNORECASE,
         )
     return value
+
+
+LENGTHS = {"scene": (2, 5, 36), "grammar": (4, 14, 81), "homework": (3, 9, 81)}
+
+
+def fault(field, text):
+    """What is really wrong with an English line. A false reason makes the writer change the wrong thing."""
+    lo, hi, most = LENGTHS[field]
+    said = agents.spoken_rule(text) if field == "grammar" else text
+    odd = "".join(dict.fromkeys(re.sub(r"[a-zA-Z ,.?!'’\-]", "", said)))
+    count = len(said.split())
+    if odd:
+        return "write numbers as words" if odd.isdigit() else f"do not use {odd} here, only English letters and ,.!?'-"
+    if not lo <= count <= hi:
+        return f"{lo}-{hi} words, got {count}"
+    if len(said) > most:
+        return f"at most {most} characters, got {len(said)}"
+    if field == "scene":
+        return "too close to an earlier title, choose another situation"
+    return f"one plain English sentence, {lo}-{hi} words"
 
 
 def sentence(z, english, field):
@@ -388,7 +413,7 @@ def accept(raw, role, s, api, review, model, apply, normalize):
     valid, errors = normalize({**up, **merged}, *args)
     for k in ("grammar", "homework", "scene"):
         if k in errors and isinstance(merged.get(k), str):
-            errors[k] += f", got {len(merged[k].split())} words, plain English only"
+            errors[k] = fault(k, merged[k])
     rule = merged.get("grammar")
     if "grammar" in errors and isinstance(rule, str) and agents.HANZI.search(rule):
         if len(set(agents.HANZI.findall(rule))) > 1:
@@ -412,6 +437,7 @@ def accept(raw, role, s, api, review, model, apply, normalize):
             errors.setdefault(k, why)
         if "scene" in found:
             valid.pop("scene", None)
+    refused = False
     if role == "grammar" and str(merged.get("grammar", "")).rstrip().endswith("?"):
         errors["grammar"] = "state the rule, not a question"
         valid.pop("grammar", None)
@@ -431,6 +457,7 @@ def accept(raw, role, s, api, review, model, apply, normalize):
         if why:
             errors["grammar"] = why
             valid.pop("grammar")
+            refused = True
             s["rule_fails"] = s.get("rule_fails", 0) + 1
     if role == "grammar" and api.course_plan.get("closed"):
         known = {w for w, _ in s["body"]["words"]} | set(api.history)
@@ -451,6 +478,9 @@ def accept(raw, role, s, api, review, model, apply, normalize):
                 errors[f"examples[{i}]"] = "use " + point + ", the rule is about it"
             if f"examples[{i}]" not in errors and not story.full_sentence(row[0]):
                 errors[f"examples[{i}]"] = "whole sentence with a person and a verb"
+    if role == "grammar" and "grammar" in errors and "grammar" in data and "grammar" not in old and not refused and grammar_lab.inventing(s, api):
+        # A rule nobody can print is a failed rule too. After three the prepared one is taught.
+        s["rule_fails"] = s.get("rule_fails", 0) + 1
     if not errors:
         if not apply(merged, role, s, api, review):
             raise ValueError("inconsistent validation")

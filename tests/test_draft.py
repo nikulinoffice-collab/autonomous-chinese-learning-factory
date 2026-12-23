@@ -33,7 +33,7 @@ def test_a_lesson_takes_five_requests(tool):  # noqa: F811
 
 def test_the_writer_gets_no_word_list(tool):  # noqa: F811
     _, sent, _ = run(tool, [whole(MEET, AGAIN), GRAMMAR, FINE, ASK, OK], 1)
-    assert '"open"' not in sent[0] and "不客气" not in sent[0] and "咖啡" not in sent[0]
+    assert '"open"' not in sent[0] and "不客气" not in sent[0] and "米饭" not in sent[0]
     assert "6 to 8 new words" in sent[0] and '"ZH8"' in sent[0]
 
 
