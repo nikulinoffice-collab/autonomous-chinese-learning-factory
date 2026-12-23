@@ -12,7 +12,7 @@ import re
 
 # New words of one lesson. The writer is asked for LEAST to ASKED and tends to take a few more,
 # so up to MOST are accepted instead of writing both talks again.
-LEAST, ASKED, MOST = 6, 8, 10
+LEAST, ASKED, MOST = 6, 8, 12
 WORDS = range(LEAST, MOST + 1)
 
 # Everyday beginner words, easiest first. A lesson may choose from the first open ones,

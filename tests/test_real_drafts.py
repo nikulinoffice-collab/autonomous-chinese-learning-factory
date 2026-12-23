@@ -21,8 +21,12 @@ def test_a_draft_with_far_too_many_words_is_written_again(tool):  # noqa: F811
     """Its words were cut to 我 了 喝 吃饭 吗 那 水 吧. Nobody could talk with them, and ten requests were lost."""
     data, sent, passed = run(tool, [REAL["drinks"], whole(MEET, AGAIN), GRAMMAR, FINE, ASK, OK], 1)
     assert passed and len(sent) == 6 and data["drafts"] == 1
+    assert "two short talks" in sent[1] and "this is the first lesson, people say 你好 and get to know each other" in sent[1].split('"defects"')[1]
+
+
+def test_the_writer_hears_how_many_words_there_were(tool, eight):  # noqa: F811
+    _, sent, _ = run(tool, [REAL["drinks"], whole(MEET, AGAIN), GRAMMAR, FINE, ASK, OK], 1)
     assert "you used 17 new words: 你好 我 饿 了 你 想 吃 什么 喝 茶 多少 钱 吃饭 吗 那 水 吧. That is too many. Keep 8 of them" in sent[1]
-    assert "two short talks" in sent[1]
 
 
 def test_the_good_talk_stays_with_all_its_words(tool, anytopic, eight):  # noqa: F811

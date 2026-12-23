@@ -55,7 +55,7 @@ def onedraft(wordsfirst, monkeypatch):
 
 @pytest.fixture
 def eight(monkeypatch):
-    """Answers recorded when a lesson held at most eight new words. The same cases with ten: test_ten_words."""
+    """Answers recorded when a lesson held at most eight new words. The same cases with twelve: test_twelve_words."""
     from acl_factory import draft, starter
 
     monkeypatch.setattr(draft, "MOST", 8)
