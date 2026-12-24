@@ -83,13 +83,13 @@
 Сказать, откуда ты | ask where the other is from | find out whether a third person is American too
 Предложить чай или воду | offer something to drink | find out that the other wants tea, not milk
 Сказать, что тебе нравится | ask whether the other likes Chinese tea | find out that both like it
-Предложить поесть | ask what the other wants to eat | offer rice or noodles
+Предложить поесть | ask what the other wants to eat | find out that there are noodles at home
 + 哪国人 with 哪; 也; 吧; 想 and 要
 = Вопрос с 吗 | sentence + 吗 | 吗 at the end turns a statement into a yes or no question, the word order stays the same | 吗
 ~ L2 countries and drinks | R2 a student card with a name and a country
 
 # HSK 1 | Вещи и люди вокруг
-Спросить, что это | ask what this is | ask what that is
+Спросить, что это | ask what this is | find out that that is a Chinese book
 Спросить, кто это | ask who a person is | find out that this person is a friend
 Сказать, чья вещь | ask whose cup this is | give it back to its owner
 Сказать, чего у тебя нет | ask whether the other has water | say that you have none and offer tea
@@ -100,16 +100,16 @@
 # HSK 1 | Семья и возраст
 Рассказать о родителях | ask what the other's mom does | ask where the other's dad works
 Рассказать о детях | ask whether the other has children | ask how old the son is
-Сказать, есть ли братья и сёстры | ask whether the other has a brother | ask whether the other has a sister
+Сказать, есть ли братья и сёстры | ask whether the other has an older brother | find out that the other has two younger sisters
 Сказать, сколько человек в семье | ask how many people are in the family | compare the two families
-+ 几, 多少 and 多大; 岁; 口, 个, 家 and 只; 和; 二 and 两
++ numbers up to 10; 几, 多少 and 多大; 岁; 口, 个, 家 and 只; 和; 二 and 两
 = Чей: частица 的 | owner + 的 + thing | 的 stands between the owner and the thing, and is often dropped before family members, as in 我妈妈
 ~ L4 who is who in a family | R4 a few lines about a family
 
 # HSK 1 | Числа и время
 Назвать номер телефона | ask for a phone number | repeat the number to check it
 Спросить, который час | ask what time it is | find out that it is time to go
-Назвать день недели | ask what day it is today | ask what day tomorrow is
+Назвать день недели | ask what day it is today | find out that there are no classes tomorrow
 Договориться о встрече | ask whether the other has time tomorrow | agree on the hour
 + numbers up to 1000; 年, 月, 号, 星期; 点, 分, 半; 第
 = Место времени в предложении | person + time + verb | the time word stands before the verb, right after or before the person, never at the end | T … V|A
@@ -125,7 +125,7 @@
 ~ L2 places and ways to get there | R2 train and plane numbers with times
 
 # HSK 1 | Покупки и еда
-Спросить цену | ask how much the apples are | ask how much the milk is
+Спросить цену | ask how much the apples are | pay for the milk
 Купить фрукты | say what you want to buy | say how many you want
 Сказать, что дорого | say that it is too expensive | ask for a cheaper one
 Поесть в китайском кафе | ask what there is to eat | order dumplings and tea
@@ -173,7 +173,7 @@
 ~ L3 what people are doing now | R3 messages that invite to go out
 
 # HSK 1 | Работа
-Сказать, кем работаешь | ask what the other does | ask whether the company is big
+Сказать, кем работаешь | ask what the other does | ask how many people work there
 Сказать, когда работаешь | ask when the other goes to work | ask whether the other works on Sunday
 Сказать, нравится ли работа | ask whether the other likes the job | say that you are very busy at work
 Рассказать о работе родных | ask where the older sister works | find out that she is a doctor
@@ -194,7 +194,7 @@
 > L1+L2 L3 L4 R1 R2 R3 R4
 
 # HSK 2 | День и привычки
-Рассказать об утре | ask when the other gets up | ask what the other eats in the morning
+Рассказать об утре | ask when the other gets up | ask when the other leaves home
 Спросить, как часто | ask whether the other drinks coffee every day | ask how often the other cooks
 Провести вечер с семьёй | ask what the family does after dinner | ask who cooks today
 + 每; 常, 经常, 有时候; 一起; 都八点了
@@ -214,8 +214,8 @@
 # HSK 2 | Новый дом и погода
 Рассказать, как доехал | ask how the flight was | ask whether it was tiring
 Рассказать о новом доме | ask what the new home is like | ask which room is the biggest
-Сравнить погоду | ask whether it is cloudy today | ask whether it is colder than yesterday
-+ 间; 出来, 回去; 已经…了
+Поговорить о погоде | ask whether it is cloudy today | ask whether it was cold yesterday
++ 间; 最; 出来, 回去; 已经…了
 = Подробность о прошлом: 是…的 | 是 + time, place or manner + verb + 的 | it asks when, where or how something known to have happened was done | 是 … V … 的 $ / 是 … V … 的 [吗呢吧] $ / 是 在|坐|跟|从|T|Q|怎么 … V 的
 = Что где стоит: 着 | place + verb + 着 + thing | 着 says how a thing stays in its place, as in 桌子上放着书 | 着
 ~ L3 the weather and a trip | R3 a few lines about a new home | W1 things in a room
@@ -224,7 +224,7 @@
 Спросить размер | ask for a bigger size | ask whether it fits
 Выбрать цвет | ask which colors there are | choose between black and white
 Описать человека | ask what a friend looks like | find that person in a crowd
-+ 最; 红色的 without a noun; 这么 and 那么; 穿着; A 没有 B + adjective; 大一点儿; 条
++ 红色的 without a noun; 这么 and 那么; 穿着; A 没有 B + adjective; 大一点儿; 条
 = Сравнение: 比 | A 比 B + adjective | 比 stands between the two things, and 很 is not used before the adjective
 = Или одно, или другое: 还是 | A + 还是 + B | 还是 offers a choice in a question, and 吗 is not added | + 还是 +
 ~ L1 clothes and prices | R4 labels with colors and sizes | W2 the color and the price on a label
@@ -232,8 +232,8 @@
 # HSK 2 | Еда
 Рассказать, что обычно ешь | ask whether the other eats meat every day | ask how many times a week the other eats out
 Оценить китайскую еду | ask what the other thinks of Chinese food | ask which dish the other likes most
-Сказать, вкусно ли получилось | ask how the cooked fish is | say that the husband cooks better
-+ 什么的; 啊; 为什么
+Сказать, вкусно ли получилось | ask how the cooked fish is | find out that the husband cooked it
++ 次; 什么的; 啊; 为什么
 = Как получается: 得 | verb + 得 + adjective | 得 after a verb introduces how well it is done, as in 说得很好 | V|A 得 +
 = Почему: 因为…所以… | 因为 + cause, 所以 + result | the cause comes first, and either of the two words may be left out | 因为 / 所以
 ~ L2 an order and what people think of the food | R1 a menu with pictures | W1 food on a shopping note
@@ -242,7 +242,7 @@
 Сказать, что болит | ask what is wrong with the child | say where it hurts
 Попросить лекарство | ask for something for a headache | ask how many times a day to take it
 Сказать, что стало лучше | ask whether the other feels better | thank for the care
-+ 别; 次; 他头疼; 一包药
++ 别; 他头疼; 一包药
 = Как долго: время после глагола | verb + time | the length of time stands after the verb, as in 睡一小时 | V … N … 小时|分钟|天|年|月|星期|周|半|多 / V … 一会|半天|多久|很久|好久|几天 / V … 多长时间
 = Лучше так: 还是…吧 | 还是 + verb + 吧 | soft advice to take the better of two ways, as in 还是去医院吧
 ~ L3 a visit to the doctor | R2 how to take a medicine | W2 times and days on a medicine bag
@@ -250,7 +250,7 @@
 # HSK 2 | Спорт и увлечения
 Заняться спортом | ask whether the other runs or swims | ask to come along
 Рассказать о хобби | ask what the other does for fun | find a hobby that both have
-Рассказать, где был | ask whether the other has been to China | ask what was the most interesting there
+Рассказать, где был | ask whether the other has been to China | ask what the other liked most there
 + 游泳, 跑步 and 跳舞; 跑得比我快; 跟; 就
 = Опыт: 过 | verb + 过 | 过 says that somebody has done it at least once in life, and the denial is 没 + verb + 过 | V 过
 = Сделать немного: 看看 | verb + the same verb | the verb said twice sounds short and light, as in 看看 and 听听 | D
@@ -409,7 +409,7 @@
 # HSK 3 | Спорт
 Позвать на тренировку | invite the other to play ball | ask what shoes are needed
 Поговорить о матче | ask who won | say who played best
-Начать бегать | ask how long the other runs | agree to run together
+Начать бегать | ask how long the other has been running | agree to run together
 Научиться плавать | say that you cannot swim | ask who can teach you
 + 打球打得很好; 比我早来十分钟; 回 as times; 几乎; 游泳很有意思 with a verb as the subject
 = Одинаково: A 跟 B 一样 | A 跟 B 一样 + adjective | the two are equal, and the adjective may follow 一样 | 跟|和 … 一样|不一样
@@ -444,7 +444,7 @@
 
 # HSK 3 | Китайский Новый год
 Поздравить с Новым годом | wish a happy new year | answer with a wish
-Подготовиться к празднику | ask what to buy | ask who cleans the house
+Подготовиться к празднику | ask what to buy | decide what to cook for the evening
 Поговорить о красных конвертах | ask what the red envelope is for | give one to a child
 Рассказать, как празднуют | ask how people in the south celebrate | ask how it is different in the north
 + 对…来说; 一般来说; 在…看来; 三四个; 谁想去谁去
@@ -670,7 +670,7 @@
 # HSK 4 | Кухни Китая
 Рассказать о местном блюде | ask what a city is famous for | ask how the dish is made
 Узнать, что едят зимой | ask what people eat when it is cold | ask why it is thought to be good for the body
-Позавтракать по-китайски | ask what people eat in the morning | try something from a street stall
+Позавтракать по-китайски | choose something at a street stall | say how it tastes
 Сравнить север и юг | ask what people in the north eat | ask what people in the south eat
 + 无论…都…; 十分
 = Обычно и часто: 往往 и 常常 | 往往 or 常常 + verb | 往往 is a regular pattern under known conditions, 常常 only says that it is frequent and fits the future too
@@ -719,7 +719,7 @@
 Рассказать о любимом писателе | ask what the writer writes about | ask which book to begin with
 Обсудить песню | ask who wrote the song | ask why it makes people cry
 Сходить на концерт | ask who plays tonight | ask how to get good seats
-Рассказать о спортсмене | ask how the player became famous | ask what was the hardest for the player
+Рассказать о спортсмене | ask how the player became famous | ask what the hardest time for the player was
 + 就是…也…; 不是没有办法
 = Вызвать чувство: 让 и 使 | cause + 让 or 使 + person + feeling | the cause comes first, and 使 is more written | 让|使 + … V|A
 ~ L1 a radio talk about a writer | W2 a film or a book you love
@@ -932,7 +932,7 @@
 ~ L2 a doctor on the radio | W2 a habit that made you healthier
 
 # HSK 5 | Сон и стресс
-Пожаловаться на бессонницу | ask since when the other sleeps badly | look for the cause
+Пожаловаться на бессонницу | ask how long the other has slept badly | look for the cause
 Поговорить о нагрузке | ask what weighs most | decide what can wait
 Научиться отдыхать | ask how the other switches off | plan a slow weekend
 Сказать «нет» лишней работе | say that you have no time for it | offer another way
@@ -1105,7 +1105,7 @@
 Объяснить примету | ask why the character for luck hangs upside down | decide whether to believe it
 Поговорить о везении | ask whether the other believes in luck | tell of a lucky day
 + 没大没小; 把他当朋友
-= Хочешь не хочешь: 不…不… | 不 A 不 B | two denials in a row mean that without A there is no B, as in 不见不散 | ~不(?!得)([^不]{1,3})不(?!\1)[^不]
+= Без одного нет другого: 不…不… | 不 A 不 B | two denials in a row mean that without A there is no B, as in 不见不散, or that there is neither A nor B, as in 不吃不喝 | ~不(?!得)([^不]{1,3})不(?!\1)[^不]
 ~ R1 a text about lucky numbers | S3 whether you believe in luck
 
 # HSK 5 | Иероглифы
@@ -1142,7 +1142,7 @@
 Поговорить о картине | ask what the other sees in it | ask what the painter wanted to say
 Сходить на выставку | ask which room to start with | choose the favorite work
 Начать рисовать | ask what one needs | show the first drawing
-Поговорить о каллиграфии | ask how to look at it | ask how many years one learns
+Поговорить о каллиграфии | ask how to look at it | ask how many years it takes to learn
 + older forms again
 = Становится тише или светлее: 下来 и 起来 | adjective + 下来 or 起来 | 下来 is a change toward quiet, dark or slow, as in 安静下来, 起来 toward bright, loud or warm, as in 热起来 | A 下来|起来
 ~ R3 a text about a painter | S2 a visit to an exhibition

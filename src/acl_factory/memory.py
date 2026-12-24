@@ -182,6 +182,7 @@ def approved(job):
                 "punctuation.py",
                 "script_qa.py",
                 "memory.py",
+                "written.py",
             )
         )
     ).hexdigest()
@@ -222,7 +223,9 @@ def approved(job):
     api.correction = job.state.get("correction")
     if api.correction and rewrites(api.correction["issue"]):
         api.correction = None
-    u, source, trace = generate(n, api, review)
+    from . import written
+
+    u, source, trace = written.take(n, api, review) or generate(n, api, review)
     plan = u.plan or plan  # with the words that the talks of a repetition brought back
     value = {
         "version": version,

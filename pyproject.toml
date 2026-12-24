@@ -25,4 +25,4 @@ pythonpath = ["src"]
 testpaths = ["tests"]
 
 [tool.setuptools.package-data]
-acl_factory = ["mascot.b64", "strokes.json", "neutral.json", "neutral.LICENSE.txt", "second.json", "second.LICENSE.txt", "simplified.json", "simplified.LICENSE.txt", "standard.json", "course_map.txt", "hsk.txt", "hsk.LICENSE.txt", "official.json", "official.LICENSE.txt", "ARPHICPL.TXT"]
+acl_factory = ["mascot.b64", "strokes.json", "neutral.json", "neutral.LICENSE.txt", "second.json", "second.LICENSE.txt", "simplified.json", "simplified.LICENSE.txt", "standard.json", "course_map.txt", "lessons/*.json", "hsk.txt", "hsk.LICENSE.txt", "official.json", "official.LICENSE.txt", "ARPHICPL.TXT"]

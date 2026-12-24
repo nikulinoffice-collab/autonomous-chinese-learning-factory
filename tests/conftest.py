@@ -67,3 +67,10 @@ def eight(monkeypatch):
     monkeypatch.setattr(draft, "MOST", 8)
     monkeypatch.setattr(draft, "RESERVE", 1)  # three of twelve
     monkeypatch.setattr(starter, "MOST", 8)
+
+
+@pytest.fixture(autouse=True)
+def nobody_wrote(request, monkeypatch):
+    """The way through the models is tested as if no lesson were ready. tests/test_written_lessons.py covers those that are."""
+    if request.module.__name__ != "test_written_lessons":
+        monkeypatch.setattr("acl_factory.written.lessons", dict)

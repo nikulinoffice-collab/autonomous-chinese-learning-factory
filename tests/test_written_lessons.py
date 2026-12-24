@@ -1,20 +1,20 @@
-"""The lessons written by Claude, lessons/*.json, one after another through every local check of the factory. No network.
+"""The lessons written by Claude, src/acl_factory/lessons, one after another through every local check of the factory. No network.
 
 Each lesson knows only the words of the lessons before it. The reviewer is a stub that agrees.
 """
 
 import json
-from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from test_one_talk import FREE
 from test_starter import BLIND, FINE, OK, reply, tool  # noqa: F401
 
-from acl_factory import agents, course_engine, course_map, memory, script_qa
+from acl_factory import agents, course_engine, course_map, memory, script_qa, staged, written
 from acl_factory.directed import estimate
 from acl_factory.lesson_v2 import lesson_script
 
-LESSONS = [x for f in sorted((Path(__file__).parents[1] / "lessons").glob("*.json")) for x in json.loads(f.read_text("utf8"))]
+LESSONS = [*written.lessons().values()]
 
 
 def plain(line):
@@ -22,7 +22,7 @@ def plain(line):
 
 
 def made(tool, lesson, history):  # noqa: F811
-    first = {"title": lesson["title"], "dialogs": lesson["talks"][0], "words": [*map(list, lesson.get("words", {}).items())]}
+    first = {"title": lesson["title"], "dialogs": lesson["talks"][0], "words": [list(x) for x in lesson.get("words", {}).items()]}
     rules = {k: lesson[k] for k in ("point", "broken", "grammar", "examples", "homework") if k in lesson}
     blind = [lambda text: BLIND(text, (lesson["broken"],))] if "broken" in lesson else []
     answers, sent = [first, {"dialogs": lesson["talks"][1], "words": first["words"]}, rules, FINE, *blind, OK], []
@@ -72,3 +72,92 @@ def test_every_written_lesson_is_accepted_unchanged(tool):  # noqa: F811
 def test_a_grammar_lesson_shows_the_rule_of_the_map(lesson):
     if rule := course_map.lesson(lesson["number"] - 1)["rule"]:
         assert all(course_map.shown(rule, [z for z, _ in rows]) for rows in (*lesson["talks"], lesson["examples"]))
+
+
+class Job:
+    """What the production worker gives to memory.approved."""
+
+    def __init__(self, history, **state):
+        self.history, self.n, self.marks, self.saved = history, len(history) + 1, [], {}
+        self.state = {"draft": None, **state}
+
+    def mark(self, stage):
+        self.marks.append(stage)
+
+    def call(self, op, **kw):
+        self.saved[op] = kw["value"]
+        return {"saved": True}
+
+
+@pytest.fixture
+def factory(monkeypatch):
+    """Production without a single model. Asking one fails the test."""
+    monkeypatch.setattr(memory, "generate", lambda *a: pytest.fail("a model was asked"))
+    monkeypatch.setattr(memory, "lesson_ledger", lambda: None)
+    monkeypatch.setattr("acl_factory.art.register", lambda unit: None)  # stroke drawings exist only in the production image
+    return monkeypatch
+
+
+def release(unit, job):
+    fresh = unit.words if unit.plan["kind"] == "learn" else ()
+    return {"sha": str(job.n), "record": {
+        "introduced": [[w.hanzi, w.pinyin, w.gloss] for w in fresh], "review": [r.hanzi for r in unit.review],
+        "active": [w.hanzi for w in unit.words], "topic": unit.scene, "course": course_engine.evidence(unit, unit.plan)}}
+
+
+def test_the_factory_takes_the_written_lessons_without_a_model(factory):
+    factory.setattr(written, "seal", lambda lesson: lesson.get("read"))  # as if the owner had read them all
+    history = []
+    for lesson in LESSONS:
+        job = Job(history)
+        unit, source, trace = memory.approved(job)
+        assert (source, trace) == ("claude", ["written by claude", "reviewed by owner"])
+        assert unit.scene == lesson["title"] and unit.rule == lesson["grammar"] and unit.task == lesson["homework"]
+        said = [row for talk in lesson["talks"] for row in talk] + lesson["examples"]
+        assert [(p.hanzi, p.gloss) for p in unit.sentences] == [(plain(z), e) for z, e in said]
+        if "words" in lesson:
+            assert {p.hanzi: p.gloss for p in unit.words} == lesson["words"]
+        # What the database asks of an approval, migration staged_lessons.
+        data = job.saved["checkpoint152"]["data"]
+        assert job.saved["checkpoint152"]["hash"] == staged.digest(data)
+        assert (data["stage"], data["verdict"], data["body"], data["version"]) == ("CP08", "PASS", job.saved["approve"]["body"], job.saved["approve"]["version"])
+        assert data["reviewer"] and all(data["reviewer"] not in names for names in data["owners"].values())
+        assert data["owners"].keys() == {"words", "dialogs", "grammar"}
+        # The next run opens the approved lesson again.
+        job.state["draft"] = json.loads(json.dumps(job.saved["approve"]))
+        assert memory.approved(job)[0] == unit
+        blocks = lesson_script(job.n, unit)
+        estimate(blocks)
+        assert script_qa.audit(job.n, blocks, unit)["quiz"] >= 4
+        history = [*history, release(unit, job)]
+    assert course_engine.progression(history)["step"] == len(LESSONS)
+
+
+def test_the_commas_reach_the_voice(factory):
+    from acl_factory import punctuation
+
+    unit = memory.approved(Job([]))[0]
+    assert punctuation.shown(unit.scenes[0][1]) == "我叫王芳，你呢？"
+
+
+def test_a_lesson_the_owner_has_not_read_waits(factory):
+    lesson = {**LESSONS[0], "homework": "Tell a friend how you are"}  # changed after the reading
+    factory.setattr(written, "lessons", lambda: {1: lesson})
+    job = Job([])
+    with pytest.raises(ValueError, match="unread lesson"):
+        memory.approved(job)
+    assert job.marks == ["script/unread_lesson"] and not job.saved
+
+
+def test_a_text_that_did_not_fit_is_not_voiced_again(factory):
+    job = Job([])
+    memory.approved(job)
+    for issue in ("section overflow 7 -8", "section overflow 3 -8"):
+        again = Job([], correction={"prior": job.saved["approve"]["body"], "issue": issue, "attempt": 1})
+        with pytest.raises(ValueError, match="written lesson length"):
+            memory.approved(again)
+
+
+def test_a_lesson_nobody_wrote_is_left_to_the_models():
+    api = SimpleNamespace(job=None, course_plan={"step": len(LESSONS)})
+    assert written.take(len(LESSONS) + 1, api, ()) is None
