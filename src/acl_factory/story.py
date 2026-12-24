@@ -98,6 +98,7 @@ TALK = (
 )
 # Asked with it until a talk was refused for this reason once.
 FITS = "fits is false only if the talk clearly has nothing to do with the title. "
+GOALS = "fits is false only if the talk clearly does not do what its goal says. "
 # Asked with it once per lesson. The code cannot know what a beginner needs first.
 ORDER = (
     "Also judge the order of the course: early is true only if this topic clearly needs simpler or more common everyday talk "

@@ -80,13 +80,13 @@ def test_after_three_useless_drafts_the_words_come_first(tool):  # noqa: F811
 
 def test_new_words_may_come_from_outside_the_start_list(tool):  # noqa: F811
     shop = [["老师，你要什么", "What do you want, teacher?"], ["我要面包", "I want bread."], ["你要鸡蛋吗", "Do you want eggs?"], ["我不要鸡蛋", "I don't want eggs."]]
-    more = [["你也喝果汁吗", "Do you drink juice too?"], ["我喜欢果汁", "I like juice."], ["你要面包吗", "Do you want bread?"], ["谢谢，我要", "Thanks, I do."]]
-    words = [("面包", "bread"), ("鸡蛋", "egg"), ("果汁", "juice"), ("不要鸡蛋", "no eggs")]
+    more = [["你也吃面条吗", "Do you eat noodles too?"], ["我喜欢面条", "I like noodles."], ["你要面包吗", "Do you want bread?"], ["谢谢，我要", "Thanks, I do."]]
+    words = [("面包", "bread"), ("鸡蛋", "egg"), ("面条", "noodles"), ("不要鸡蛋", "no eggs")]
     rule = {"point": "要", "broken": "他面包要", "grammar": "要 always comes before the thing you want.", "homework": "Ask a friend what they want",
             "examples": [["他要面包", "He wants bread."], ["他要什么", "What does he want?"]]}
     data, sent, passed = run(tool, [whole(shop, more, words, "How to Buy Food"), rule, FINE, lambda t: BLIND(t, ("他面包要",)), OK], 3)
     assert passed and len(sent) == 5
-    assert dict(data["body"]["words"])["果汁"] == "juice" and "不要鸡蛋" not in dict(data["body"]["words"])
+    assert dict(data["body"]["words"])["面条"] == "noodles" and "不要鸡蛋" not in dict(data["body"]["words"])
     assert not {"老师", "你", "不"} & set(dict(data["body"]["words"]))  # taught earlier
 
 
@@ -205,7 +205,7 @@ def test_a_reviewer_may_change_a_translation_but_not_the_word(tool):  # noqa: F8
     assert "keep the word" in sent[6] and len(data["body"]["dialogs"]) == 8
 
 
-def test_review_lessons_ask_once_too(tool):  # noqa: F811
+def test_review_lessons_ask_once_too(tool, nomap):  # noqa: F811
     from test_starter import course_engine as engine
 
     history = []

@@ -1,0 +1,69 @@
+"""How hard a word is: its level in the official HSK syllabus of 2025, hsk.txt."""
+
+from functools import lru_cache
+from pathlib import Path
+
+TOP = 7  # stands for 7 to 9
+ABOVE = 2  # new words of the next level that one lesson may bring, a living talk needs a few
+LEFT = 40  # with fewer new words left at a level the next one opens, or a lesson could not be filled
+
+
+@lru_cache(1)
+def table():
+    out = {}
+    for row in Path(__file__).with_name("hsk.txt").read_text("utf8").splitlines():
+        if row[0] != ";":
+            level, *words = row.split()
+            out |= dict.fromkeys(words, int(level))
+    return out
+
+
+def find(z):
+    """一点 stands in the syllabus as 一点儿."""
+    levels = table()
+    return next((levels[x] for x in (z, z + "儿", z.removesuffix("儿")) if x in levels), None)
+
+
+def parts(z):
+    """The easiest way to read this as words of the syllabus: the hardest level in it and the words, or None."""
+    best = [(0, 0, ())]
+    for end in range(1, len(z) + 1):
+        options = [
+            (max(best[start][0], hard), best[start][1] + 1, (*best[start][2], z[start:end]))
+            for start in range(end)
+            if best[start] and (hard := find(z[start:end])) is not None
+        ]
+        best.append(min(options, default=None))
+    return best[-1]
+
+
+def level(z):
+    """0 for a name of a place, 1 to 7, or 8 when nobody knows. 中国人 is in no list and as hard as 中国 and 人."""
+    if (own := find(z)) is not None:
+        return own
+    whole = parts(z)
+    return whole[0] if whole else TOP + 1
+
+
+def split(z):
+    whole = parts(z)
+    return list(whole[2]) if whole else [z]
+
+
+def ceiling(week, known):
+    """The hardest level that is open in a week of this level."""
+    new = [n for z, n in table().items() if n and z not in known]
+    while week < TOP and sum(n <= week for n in new) < LEFT:
+        week += 1
+    return week
+
+
+def too_hard(words, limit, free=()):
+    """The words a lesson of this level cannot take. The first few of the next level are fine."""
+    out, more = [], 0
+    for z in words:
+        n = 1 if z in free else level(z)
+        more += n == limit + 1
+        if n > limit + 1 or (n == limit + 1 and more > ABOVE):
+            out.append(z)
+    return out

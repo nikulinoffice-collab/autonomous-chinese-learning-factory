@@ -138,7 +138,8 @@ def record(body, history):
     """What a released lesson would add to the course, so the next trial can build on it."""
     plan, review = course_engine.prepare(history, memory.index(history))
     unit = agents.parse(json.dumps(body), review, plan | {"policy": 152})
-    return {"record": {"introduced": [[w.hanzi, w.pinyin, w.gloss] for w in unit.words],
+    fresh = unit.words if plan["kind"] == "learn" else ()  # a repetition brings no new words
+    return {"record": {"introduced": [[w.hanzi, w.pinyin, w.gloss] for w in fresh],
                        "review": [r.hanzi for r in review], "active": [w.hanzi for w in unit.words],
                        "topic": unit.scene, "course": course_engine.evidence(unit, plan)}}
 
@@ -229,8 +230,9 @@ def trial(calls, send, free_ids, log=None, history=(), state=None, thrifty=False
     while used < calls:
         before = used
         api = gateway.Budget(transport, ledger=Ledger(book) if groq else None)
-        api.job, api.version, api.history, api.verified, api.correction = job, "trial", known, history, None
+        api.job, api.version, api.verified, api.correction = job, "trial", history, None
         plan, review = course_engine.prepare(history, known)
+        api.history = course_engine.known(known, plan)
         api.course_plan = plan | {"policy": 152}
         api.resources = {name: {"ready": True, "enabled": True, "used": used, "cap": calls} for name in ("openrouter", "groq")}
         api.free_ids = usable(free_ids, busy)

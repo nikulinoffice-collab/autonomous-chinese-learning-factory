@@ -154,8 +154,8 @@ def reviewed(category="task", lines=range(8)):
 def test_the_writer_is_told_that_no_talk_fits_the_title():
     s, plan = reviewed()
     for key in ("dialog1", "dialog2"):
-        assert "does not fit the title" in s["candidates"][key]["errors"]["scene"]
-    assert '"fix":{"scene":"REBUILD_CONTEXT write another talk, this one does not fit the title"}' in dialogue_generation.prompt(s, plan, {})
+        assert "does not reach its goal" in s["candidates"][key]["errors"]["scene"]
+    assert '"fix":{"scene":"REBUILD_CONTEXT write another talk, this one does not reach its goal"}' in dialogue_generation.prompt(s, plan, {})
 
 
 def test_good_lines_stay_when_both_talks_have_a_bad_one():

@@ -1,4 +1,4 @@
-"""The draft of the course map: every week complete, nothing twice, every exam task trained."""
+"""The course map as it is written: every week complete, nothing twice, every exam task trained."""
 
 import json
 import re
@@ -14,7 +14,7 @@ WORDS = (300, 200, 500, 1000, 1600, 1800)
 
 
 def blocks():
-    return (ROOT / "docs/course_map.txt").read_text().strip().split("\n\n")
+    return (ROOT / "src/acl_factory/course_map.txt").read_text().strip().split("\n\n")
 
 
 def sections():
@@ -62,7 +62,7 @@ def test_every_week_is_complete_and_counted():
 
 
 def test_the_levels_go_up_and_have_room_for_their_words():
-    """The factory asks for 6 words at level 1, 7 at 2 and 3, 8 above (course_engine.select_material)."""
+    """The map counts on 6 new words in a lesson of level 1, 7 at 2 and 3, 8 above. The writer is asked for 6 to 8 at every level."""
     levels = [w["level"] for w in weeks()]
     assert levels == sorted(levels) and set(levels) == set(range(1, 7))
     for level, words in enumerate(WORDS, 1):

@@ -2,7 +2,7 @@
 
 from . import grammar_lab, punctuation, starter
 from .repair import compact, decode
-from .story import FITS, ORDER, REVIEW, TALK
+from .story import FITS, GOALS, ORDER, REVIEW, TALK
 
 CATEGORIES = [
     "safety",
@@ -23,8 +23,8 @@ SIMPLE_BYTES = 2544
 
 
 def ordering(state, plan):
-    """Is this topic the next step? The first one is checked by the code, and a second refusal would only cost requests."""
-    return bool("starter" in plan and plan["starter"]["done"] and "too_early" not in state)
+    """Is this topic the next step? On the map it is. After its end a second refusal would only cost requests."""
+    return bool("starter" in plan and "goals" not in plan and plan["starter"]["done"] and "too_early" not in state)
 
 
 def step_digest(state, step, digest):
@@ -52,9 +52,11 @@ def single(state, plan, digest, known=None):
         rows = punctuation.dressed(state["body"]["dialogs"], state.get("marks"))
         text = TALK + compact([rows[:4], rows[4:]])
         # The code checks the first lesson, and an approved one is only made shorter or longer.
-        if known is not None and "starter" in plan and plan["starter"]["done"] and not state.get("unfit"):
+        if known and ("goals" in plan or "starter" in plan) and not state.get("unfit"):
             state["fitting"] = True
-            text = text.replace('"bad":[]', '"fits":true,"bad":[]').replace("Talks: ", f"{FITS}Title: {state['body']['scene']}. Talks: ", 1)
+            aims = starter.aims(plan, {})
+            about = f"{GOALS}Goal of the first talk: {aims[0]}. Goal of the second talk: {aims[1]}. " if aims else f"{FITS}Title: {state['body']['scene']}. "
+            text = text.replace('"bad":[]', '"fits":true,"bad":[]').replace("Talks: ", about + "Talks: ", 1)
         if known is None or not ordering(state, plan):
             return text
         state["ordered"] = True

@@ -26,7 +26,8 @@ def test_a_draft_with_far_too_many_words_is_written_again(tool):  # noqa: F811
 
 def test_the_writer_hears_how_many_words_there_were(tool, eight):  # noqa: F811
     _, sent, _ = run(tool, [REAL["drinks"], whole(MEET, AGAIN), GRAMMAR, FINE, ASK, OK], 1)
-    assert "you used 17 new words: 你好 我 饿 了 你 想 吃 什么 喝 茶 多少 钱 吃饭 吗 那 水 吧. That is too many. Keep 8 of them" in sent[1]
+    assert "you used 15 new words: 你 想 吃 什么 我 喝 茶 多少 钱 吃饭 了 吗 那 水 吧. That is too many. Keep 8 of them" in sent[1]
+    assert "too hard here: 饿, say it" in sent[1]  # HSK 3
 
 
 def test_the_good_talk_stays_with_all_its_words(tool, anytopic, eight):  # noqa: F811

@@ -1,6 +1,7 @@
 from dataclasses import replace
 import pytest
 from acl_factory import course_engine as ce, agents
+from acl_factory.agents import reading
 from acl_factory.lesson_v2 import lesson_script
 from acl_factory.directed import estimate
 from acl_factory.curriculum import Phrase
@@ -36,6 +37,8 @@ def test_decade():
                 z = str(n * 10 + i)
                 fresh.append([z, "x", "X"])
                 mem[z] = dict(phrase=Phrase(z, "x", "X"), active=[], seen=[], first=n)
+        for z in ce.course_map.pieces(p.get("rule")):
+            mem.setdefault(z, dict(phrase=Phrase(z, reading(z), "word of a rule"), active=[], seen=[], first=n, form=True))
         history.append(
             dict(
                 record=dict(
@@ -49,7 +52,7 @@ def test_decade():
     assert len(levels) == 9 and p["continuing"]
     assert ce.progression(history) == ce.target(3650)
     assert index(history) == mem
-    unseen = sum(not r["active"] for r in mem.values())
+    unseen = sum(not r["active"] for r in mem.values() if not r.get("form"))  # words of a rule are no vocabulary
     print(len(mem), unseen, sum(len(r["active"]) for r in mem.values()))
     assert unseen < 30
     history[5]["record"]["active"] = []
@@ -70,6 +73,7 @@ def test_sections(markers, step):
     estimate(blocks)
     assert len(audit(step + 2, blocks, u)["review"]) == 7
     assert ce.evidence(u, p)["upcoming"]["skill"] == ce.target(step + 1)["skill"]
+    assert ce.evidence(u, p)["upcoming"].get("goals") == (ce.course_map.lesson(step + 1) or {}).get("goals")
 
 
 def test_gates(markers):
@@ -94,7 +98,7 @@ def test_course_clock(step, count, tmp_path, markers):
     from acl_factory.script_qa import evidence
 
     p = ce.target(step)
-    p.update(focus=[] if step < 5 else [x.hanzi for x in markers.words], meanings={})
+    p.update(focus=[] if p["kind"] == "learn" else [x.hanzi for x in markers.words], meanings={})
     review = tuple(Phrase(str(i), "x", "X") for i in range(7 if step else 2))
     u = replace(
         markers,
@@ -110,5 +114,5 @@ def test_course_clock(step, count, tmp_path, markers):
                 f.truncate(96000)
     report = evidence(step + 2, fit(blocks, step + 2, tmp_path), u)
     assert report["seconds"] == 600
-    assert len(report["introduced"]) == (count if step < 5 else 0)
+    assert len(report["introduced"]) == (count if p["kind"] == "learn" else 0)
     assert set(report["active"]) == set(p["focus"] + [x.hanzi for x in review])

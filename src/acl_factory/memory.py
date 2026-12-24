@@ -4,7 +4,8 @@ import json
 from hashlib import sha256
 from pathlib import Path
 
-from .agents import OFFSETS, generate, parse, today
+from . import course_map
+from .agents import OFFSETS, generate, parse, reading, today
 from .curriculum import Phrase
 from .gateway import Budget
 from .lesson_budget import lesson_ledger
@@ -17,6 +18,11 @@ def index(history):
         for z, py, g in row["introduced"]:
             result.setdefault(
                 z, {"phrase": Phrase(z, today(z, py), g), "first": i, "active": [], "seen": []}
+            )
+        for z in course_map.pieces(row.get("course", {}).get("rule")):
+            # A grammar lesson leaves its words behind. They are known, but they are no vocabulary to repeat.
+            result.setdefault(
+                z, {"phrase": Phrase(z, reading(z), "word of a rule"), "first": i, "active": [], "seen": [], "form": True}
             )
         for z in set(row["review"] + row.get("contextual", [])):
             if z in result:
@@ -127,7 +133,7 @@ def withdraw(job):
 def approved(job):
     n = job.n
     mem = index(job.history)
-    from .course_engine import prepare
+    from .course_engine import known, prepare
 
     plan, review = prepare(job.history, mem)
     plan["policy"] = 152
@@ -159,6 +165,10 @@ def approved(job):
                 "model_routing.py",
                 "gateway.py",
                 "course_engine.py",
+                "course_map.py",
+                "course_map.txt",
+                "hsk.py",
+                "hsk.txt",
                 "lesson_v2.py",
                 "standard.json",
                 "neutral.json",
@@ -197,7 +207,7 @@ def approved(job):
     api = Budget(ledger=lesson_ledger())
     api.job = job
     api.version = version
-    api.history = mem
+    api.history = known(mem, plan)
     api.course_plan = plan
     api.verified = job.history
     api.resources = job.state.get("resources")

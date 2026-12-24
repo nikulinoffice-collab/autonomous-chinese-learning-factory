@@ -10,6 +10,8 @@ its own new words. The known-words rule and the independent review still hold.
 
 import re
 
+from . import course_map, hsk
+
 # New words of one lesson. The writer is asked for LEAST to ASKED and tends to take a few more,
 # so up to MOST are accepted instead of writing both talks again.
 LEAST, ASKED, MOST = 6, 8, 12
@@ -94,8 +96,7 @@ MEETING_TITLE = re.compile(r"(?i)\b(?:hello|hi|greet\w*|goodbye|meet\w*|names?|i
 NO_HELLO = "nobody says 你好 in either talk, begin this one with it"
 FIRST_TOPIC = "this is the first lesson, people say 你好 and get to know each other, nothing else yet"
 
-# The owner's decision: names first, then how they are. The writer still makes up the lines.
-FIRST_GOALS = ("they learn each other's names", "only now they ask how somebody is and answer")
+# The owner's decision: names first, then how they are, as the map has it. The writer still makes up the lines.
 TOLD = re.compile("(?:叫|是)(?:" + "|".join(NAMES) + ")")
 STATE = re.compile("(好|忙|累|高兴|开心|舒服|饿|渴)(?:吗|不\\1)|怎么样")
 
@@ -122,7 +123,24 @@ def off_goal(p, known, part, lines):
     """What this talk of the first lesson is for, when it is about something else. A talk with a gap is judged later."""
     if not newcomer(p, known) or not lines or not all(lines) or any((TOLD, STATE)[part].search(z) for z in lines):
         return None
-    return FIRST_GOALS[part]
+    return p["goals"][part]
+
+
+def aims(p, s):
+    """What the two talks are for: as the map says, or after its end as the writer said."""
+    goals = p.get("goals") or s.get("goals")
+    if rule := p.get("rule"):
+        # 先 and 再 hardly fit "say that you are in a meeting", so the goal of an earlier lesson is only an example.
+        return [f"use {rule['pattern']} where people really need it, for example when they {goal}" for goal in goals]
+    return goals
+
+
+def rule_note(p):
+    """A grammar lesson teaches a rule of the map. Its words may be used, though nobody taught them yet."""
+    if not (rule := p.get("rule")):
+        return ""
+    words = " or ".join(" with ".join(dict.fromkeys(parts)) for parts in rule["forms"])
+    return f"Say {words} at least once, these words are free. " if words else ""
 
 
 def goal_words(part, have):
@@ -149,9 +167,9 @@ def untitled(p, scene, known):
     return None
 
 
-def words_open(known):
+def words_open(known, count=OPEN):
     """The next words of the start list, or nothing once the factory is on its own."""
-    free = [z for z, _ in POOL if z not in known][:OPEN]
+    free = [z for z, _ in POOL if z not in known][:count]
     return free if len(free) >= 12 else []
 
 
@@ -194,9 +212,11 @@ def extend(p, history):
         return p
     known = {z for x in history for z, *_ in x["record"]["introduced"]}
     size = len(known)
+    known |= {z for x in history for z in course_map.pieces(x["record"]["course"].get("rule"))}
     p["closed"] = True
     p["turn_max"] = 6 if size < 20 else 7 if size < 40 else p["limit"]
-    free = words_open(known)
+    # The map says what a lesson is about. Without it the list lets the topics grow, a few words at a time.
+    free = words_open(known, len(POOL) if "goals" in p else OPEN)
     if p["kind"] == "learn":
         number = 1 + sum(x["record"]["course"]["kind"] == "learn" for x in history)
         taught = [text for z, text in FACTS if z in known]
@@ -273,6 +293,10 @@ def complete(plan, rows, known):
     return rows
 
 
+# The syllabus decides, not the taste of a model.
+TOO_HARD = "too hard here: {}, say it with easier everyday words, HSK level {} or below"
+
+
 def kept(spoken, rows):
     return {f"words[{i}]": "keep the word " + z for i, (z, r) in enumerate(zip(spoken, rows, strict=False)) if r and r[0] != z}
 
@@ -287,11 +311,14 @@ def topic_defects(p, scene, rows, refused=(), known=(), spoken=None):
     chosen = [r[0] for r in rows if r]
     if spoken:
         return errors | kept(spoken, rows)
+    hard = hsk.too_hard(chosen, p["hsk"], GLOSS) if "hsk" in p else ()
     for i, row in enumerate(rows):
         if plan["open"] and row and row[0] not in plan["open"]:
             errors[f"words[{i}]"] = row[0] + " is not in open"
         elif row and row[0] in NAMES:
             errors[f"words[{i}]"] = "a name is not a word to teach"
+        elif row and row[0] in hard:
+            errors[f"words[{i}]"] = TOO_HARD.format(row[0], p["hsk"])
     grammar = fresh_grammar(plan, refused)
     if grammar and not set(grammar) & set(chosen):
         errors["words"] = "include one of " + ",".join(grammar[:8])

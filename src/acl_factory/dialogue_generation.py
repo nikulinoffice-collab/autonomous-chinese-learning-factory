@@ -53,7 +53,8 @@ def prompt(s, p, learned=()):
     )
     if p.get("closed") and len(missing) == 4:
         part = int(key == "dialog2")
-        aim = starter.FIRST_GOALS[part] if starter.newcomer(p, learned) else s["goals"][part] if s.get("goals") else f"what the title promises, part {part + 1}"
+        aims = starter.aims(p, s)
+        aim = aims[part] if aims else f"what the title promises, part {part + 1}"
         free = draft.free_places(s, learned)
         more = draft.offer(s, learned, c["errors"].values()) if free > 0 else []
         return talk.again(s, p, key, prior, aim, learned, free, more, draft.said(s, draft.spoken(s), learned))
@@ -61,7 +62,8 @@ def prompt(s, p, learned=()):
     words = s["body"]["words"]
     needed = [w for w, _ in words if not any(w in z for z in known)]
     part = int(key == "dialog2")
-    aim = starter.FIRST_GOALS[part] if starter.newcomer(p, learned) else s["goals"][part] if s.get("goals") else None
+    aims = starter.aims(p, s)
+    aim = aims[part] if aims else None
     context = {"scene": s["body"]["scene"], "goal": aim or p["goal"], "vocab": words}
     if p.get("closed"):
         context["known"] = ""
@@ -80,10 +82,10 @@ def prompt(s, p, learned=()):
         else "Later the same day a small complication, new outcome. No copied lines."
     )
     if aim:
-        action = ("" if key == "dialog1" else "Later the same day, the same two people. ") + "Reach goal and nothing else."
+        action = ("" if key == "dialog1" else "Later the same day, the same two people. ") + "Reach goal and nothing else. " + starter.rule_note(p)
     if prior:
         if not starter.newcomer(p, learned):  # there the second goal is fixed, and 你好吗 may come again
-            action += " Ask nothing that forbidden_lines ask or tell."
+            action += "Ask nothing that forbidden_lines ask or tell."
         action += (
             " Cover missing targets."
             if needed
@@ -346,7 +348,7 @@ def reopen(s, actions):
                 draft.blame(s, key, model)
         c = empty()
         if sum(x[3] == "task" for x in mine) == 4:
-            c["errors"] = {"scene": "REBUILD_CONTEXT write another talk, this one does not fit the title"}
+            c["errors"] = {"scene": "REBUILD_CONTEXT write another talk, this one does not reach its goal"}
         elif whole := [str(x[3]) for x in mine if x[1] is None]:
             c["errors"] = {"scene": "REBUILD_CONTEXT write another talk, the reviewer refused this one: " + " ".join(whole)}
         else:

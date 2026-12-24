@@ -9,7 +9,7 @@ from test_draft import ASK, GRAMMAR, whole
 from test_review_findings2 import talk_state
 from test_starter import FINE, OK, run, tool  # noqa: F401
 
-from acl_factory import dialogue_generation, draft, repair, script_review, starter, story
+from acl_factory import course_map, dialogue_generation, draft, repair, script_review, starter, story
 
 HERE = Path(__file__).parent
 MEASURED = json.loads((HERE / "measured_first_lesson.json").read_text())
@@ -17,6 +17,7 @@ OLDER = [*json.loads((HERE / "measured_drafts.json").read_text()), *json.loads((
 NAMES = [["你好！你叫什么？", "Hello! What's your name?"], ["我叫安娜，你呢？", "My name is Anna, and you?"], ["我叫汤姆。", "My name is Tom."], ["你好，汤姆！", "Hello, Tom!"]]
 HOW = [["安娜，你好吗？", "Anna, how are you?"], ["我很好。李明呢？", "I'm fine. How about Li Ming?"], ["李明很好。", "Li Ming is fine."], ["好！", "Good!"]]
 SAYS = GRAMMAR | {"examples": [["我叫李明", "My name is Li Ming."], ["你叫安娜", "Your name is Anna."]]}
+FIRST = course_map.lesson(0)["goals"]
 GOALS = ["Two people learn each other's names", "Tom asks how Anna is"]
 
 
@@ -122,13 +123,13 @@ def test_a_second_talk_asks_something_new():
 
 def test_the_goals_of_the_first_lesson_are_given(tool):  # noqa: F811
     data, sent, passed = run(tool, [whole(NAMES, HOW), SAYS, FINE, ASK, OK], 1)
-    assert passed and len(sent) == 5 and all(x in sent[0] for x in starter.FIRST_GOALS) and '"goals"' not in sent[0]
+    assert passed and len(sent) == 5 and all(x in sent[0] for x in FIRST) and '"goals"' not in sent[0]
     assert [z for z, _ in data["body"]["words"]] == ["你好", "你", "叫", "什么", "我", "呢", "好", "吗", "很"]
 
 
-def test_later_lessons_take_their_goals_from_the_title(tool, anytopic):  # noqa: F811
+def test_after_the_map_the_goals_come_from_the_title(tool, anytopic, nomap):  # noqa: F811
     data, sent, passed = run(tool, [whole(NAMES, HOW) | {"goals": GOALS}, SAYS, FINE, ASK, OK], 1)
-    assert passed and data["goals"] == GOALS and not any(x in sent[0] for x in starter.FIRST_GOALS) and "goals: " in sent[0]
+    assert passed and data["goals"] == GOALS and not any(x in sent[0] for x in FIRST) and "goals: " in sent[0]
     shape = sent[0].split("Fill JSON only: ")[1]
     assert shape.index('"title"') < shape.index('"goals"') < shape.index('"dialogs"') and '"plan"' not in shape
 
@@ -153,22 +154,24 @@ def test_a_repaired_talk_keeps_its_goal():
     s["candidates"]["dialog2"]["rows"][0] = None
     text = dialogue_generation.prompt(s, plan, {"茶": 1})
     assert "Goal of the talk: what the title promises, part 2." in text
-    assert starter.FIRST_GOALS[1] in dialogue_generation.prompt(s, plan, {})  # the first lesson has fixed ones
+    s["goals"] = GOALS
+    text = dialogue_generation.prompt(s, plan | {"goals": FIRST}, {"茶": 1})
+    assert f"Goal of the talk: {FIRST[1]}." in text and GOALS[1] not in text  # the map goes first
 
 
 def test_the_first_lesson_asks_for_names_then_how_they_are():
-    p = {"starter": {}}
+    p = {"starter": {}, "goals": FIRST}
     names = ["你叫什么", "我叫安娜", "你好安娜", "你好"]
     how = ["你好吗", "我很好", "你忙吗", "我不忙"]
     assert not starter.off_goal(p, {}, 0, names) and not starter.off_goal(p, {}, 1, how)
-    assert starter.off_goal(p, {}, 0, how) == starter.FIRST_GOALS[0] and starter.off_goal(p, {}, 1, names) == starter.FIRST_GOALS[1]
+    assert starter.off_goal(p, {}, 0, how) == FIRST[0] and starter.off_goal(p, {}, 1, names) == FIRST[1]
     assert not starter.off_goal(p, {"茶": 1}, 1, names) and not starter.off_goal(p, {}, 1, [*names[:3], None])
 
 
 def test_only_the_talk_that_missed_its_goal_is_written_again(tool):  # noqa: F811
     again = [["你好王芳", "Hello, Wang Fang."], ["你是李明吗", "Are you Li Ming?"], ["我是李明", "I am Li Ming."], ["你好李明", "Hello, Li Ming."]]
     data, sent, passed = run(tool, [whole(NAMES, again), {"plan": "x", "dialogs": HOW}, SAYS, FINE, ASK, OK], 1)
-    assert passed and len(sent) == 6 and starter.FIRST_GOALS[1] in sent[1] and "REBUILD_CONTEXT" in sent[1]
+    assert passed and len(sent) == 6 and FIRST[1] in sent[1] and "REBUILD_CONTEXT" in sent[1]
     assert data["body"]["dialogs"][1][0] == "我叫安娜你呢" and data["body"]["dialogs"][5][0] == "我很好李明呢"
 
 
@@ -197,7 +200,7 @@ def test_the_reviewer_is_asked_whether_the_talks_fit():
 def test_the_question_is_left_out_where_the_code_knows_better():
     s, plan = review_state()
     plan["starter"]["done"] = []  # the first lesson
-    assert '"fits"' not in ask(s, plan)
+    assert '"fits"' not in ask(s, plan, {})
     s, plan = review_state()
     assert '"fits"' not in ask(s, plan, None)  # a length edit of an approved lesson
     s, plan = review_state()
@@ -209,7 +212,7 @@ def test_a_talk_that_does_not_fit_is_written_again_as_a_whole():
     s = {"split": True, "dialogue_ok": 0, "pending": {"dialogs": {"dialogs": [["x", "y"]] * 8}}, "row_authors": {"dialog2": ["m"] * 4}}
     dialogue_generation.reopen(s, [["dialogs", i, "P1", "task", "REVISE"] for i in range(4, 8)])
     c = s["candidates"]["dialog2"]
-    assert c["rows"] == [None] * 4 and "title" in c["errors"]["scene"]
+    assert c["rows"] == [None] * 4 and "goal" in c["errors"]["scene"]
 
 
 # Found by feeding the ten measured drafts to the new code.
@@ -277,6 +280,7 @@ def write(second, known, first=NAMES):
     """One new second talk after a finished first one."""
     bare = [["".join(re.findall("[一-鿿]", z)), e] for z, e in first]
     s, plan, api = talk_state("你 好 叫 什么 我 呢 吗 很", ["x"])
+    plan["goals"] = FIRST
     s["pending"]["dialogs"]["dialogs"] = [*bare, *[["", ""]] * 4]
     s["owners"], api.history, api.verified, api.measurements = {}, known, [], {}
     ok = dialogue_generation.accept({"plan": "x", "dialogs": second}, s, api, (), lambda *a: True, "m")
@@ -286,7 +290,7 @@ def write(second, known, first=NAMES):
 def test_a_rewritten_talk_is_held_to_its_goal():
     lost = [["你好安娜", "Hello, Anna."], ["你好李明", "Hello, Li Ming."], ["李明叫你吗", "Is Li Ming calling you?"], ["李明叫我", "Li Ming is calling me."]]
     ok, why = write(lost, {})
-    assert not ok and why == {"scene": "FIRST_LESSON " + starter.FIRST_GOALS[1]}
+    assert not ok and why == {"scene": "FIRST_LESSON " + FIRST[1]}
     ok, why = write([["你叫什么呢", "What's your name?"], ["李明好", "Li Ming is fine."], ["你好吗", "How are you?"], ["我很好", "I'm fine."]], {"茶": 1})
     assert "FIRST_LESSON" not in str(why)
     ok, why = write([["安娜你好吗", "Anna, how are you?"], ["我很好", "I'm fine."], ["你叫什么", "What's your name?"], ["我叫安娜", "I'm Anna."]], {"茶": 1})

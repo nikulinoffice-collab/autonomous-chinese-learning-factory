@@ -14,7 +14,7 @@ from test_groq_writers import api_for, budget
 from test_starter import FINE, OK, THREE, before, reply, run, tool  # noqa: F401
 from test_talk_goals import HOW, NAMES, SAYS
 
-from acl_factory import agents, dialogue_generation, draft, free_routes, model_routing, staged, starter, story, talk
+from acl_factory import agents, course_map, dialogue_generation, draft, free_routes, model_routing, staged, starter, story, talk
 
 HERE = Path(__file__).parent
 QWEN, LARGE = free_routes.REVIEWERS
@@ -26,6 +26,7 @@ WORDS = [["什么", "what"], ["名字", "name"]]
 FIRST = {"english": ["x"] * 4, "dialogs": NAMES, "words": WORDS, "title": "How to Say Your Name"}
 SECOND = {"english": ["x"] * 4, "dialogs": HOW}
 BAD = [["李明你好", "Hello, Li Ming."], ["我是李明你呢", "I'm Li Ming, and you?"], ["李明", "Li Ming."], ["你好", "Hello."]]
+GOALS = course_map.lesson(0)["goals"]
 BROKEN = [NAMES[0], ["", ""], ["", ""], NAMES[3]]
 
 
@@ -49,9 +50,9 @@ def lesson(tool, answers, calls=16, free=FREE, groq=(), history=()):  # noqa: F8
 def test_a_lesson_is_made_of_two_separate_talks(tool):  # noqa: F811
     data, sent, passed = lesson(tool, [FIRST, SECOND, SAYS, FINE, ASK, OK])
     assert passed and len(sent) == 6
-    assert "ZH5" not in sent[0].text and starter.FIRST_GOALS[0] in sent[0].text and '"words"' in sent[0].text
+    assert "ZH5" not in sent[0].text and GOALS[0] in sent[0].text and '"words"' in sent[0].text
     second = sent[1].text
-    assert "later the same day" in second and f"Goal of the talk: {starter.FIRST_GOALS[1]}" in second and '"words"' not in second
+    assert "later the same day" in second and f"Goal of the talk: {GOALS[1]}" in second and '"words"' not in second
     assert '["Anna","我叫安娜你呢"]' in second or '["安娜","我叫安娜你呢"]' in second or "我叫安娜" in second
     assert [z for z, _ in data["body"]["dialogs"]] == ["你好你叫什么", "我叫安娜你呢", "我叫汤姆", "你好汤姆", "安娜你好吗", "我很好李明呢", "李明很好", "好"]
     taught = [z for z, _ in data["body"]["words"]]
@@ -70,7 +71,8 @@ def test_later_lessons_work_the_same_way(tool):  # noqa: F811
              "dialogs": THREE[1]["dialogs"], "words": THREE[0]["words"]}
     data, sent, passed = lesson(tool, [third, THREE[2], *THREE[3:], FINE, ASK, OK], history=before(tool, 3))
     assert '"known":"' in sent[0].text and "first lesson" not in sent[0].text and f"at most {talk.FIRST_TALK} new words" in sent[0].text
-    assert "what the other one drinks" in sent[1].text and "who is a teacher" not in sent[1].text
+    goals = course_map.lesson(2)["goals"]  # what the writer wants instead does not count
+    assert all(x in sent[0].text for x in goals) and goals[1] in sent[1].text and goals[0] not in sent[1].text and "what the other one drinks" not in sent[1].text
     assert data["body"]["dialogs"][:4] == [[*r] for r in THREE[1]["dialogs"]]
 
 
@@ -89,7 +91,7 @@ def writers(sent, mark="Write one short talk"):
 
 def test_after_a_bad_first_talk_another_model_writes(tool):  # noqa: F811
     _, sent, passed = lesson(tool, [FIRST | {"dialogs": HOW}, FIRST | {"dialogs": BROKEN}, SECOND | {"dialogs": NAMES}, SECOND, SAYS, FINE, ASK, OK])
-    first = [x.model for x in sent if f"Goal of the talk: {starter.FIRST_GOALS[0]}" in x.text]
+    first = [x.model for x in sent if f"Goal of the talk: {GOALS[0]}" in x.text]
     assert passed and len(first) == 3 and len({*first}) == 3, first
 
 
@@ -252,7 +254,7 @@ def test_a_name_does_not_make_a_turn_too_long(tool):  # noqa: F811
     """很高兴认识你，安娜 is the best end of the talk, and it was refused as eight characters instead of six."""
     real = json.loads((HERE / "measured_two_talks_medium.json").read_text())[0]["answer"]
     data, sent, _ = lesson(tool, [real, SECOND] + [{}] * 8)
-    assert "TOO_LONG" not in sent[1].text and starter.FIRST_GOALS[1] in sent[1].text
+    assert "TOO_LONG" not in sent[1].text and GOALS[1] in sent[1].text
     assert data["body"].get("dialogs", data["pending"].get("dialogs", {}).get("dialogs"))[3][0] == "很高兴认识你安娜"
     plan = {"closed": True, "turn_max": 6}
     known = set("很 高兴 认识 你 我 叫".split())

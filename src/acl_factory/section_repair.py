@@ -3,7 +3,7 @@
 import re
 from copy import deepcopy
 
-from . import agents, grammar_lab, starter, story
+from . import agents, course_map, grammar_lab, starter, story
 from .repair import compact
 
 VERSION = "163.1"
@@ -266,7 +266,7 @@ def request(s, role, api):
     shape = {
         k: ([["ZH", "EN"] for _ in gaps] if k == field else "English") for k in need
     }
-    if "starter" in api.course_plan and {"scene", "words"} <= set(shape):
+    if "starter" in api.course_plan and "goals" not in api.course_plan and {"scene", "words"} <= set(shape):
         # Comparing three ideas first gives a better topic than taking the first one.
         shape = {"ideas": "English", **shape}
     if role == "grammar" and "grammar" in shape and grammar_lab.inventing(s, api):
@@ -302,19 +302,26 @@ def prompt(s, role, api, base):
         "ideas": "three different things this learner would want to be able to say next, comma separated",
         "scene": "one concrete moment between two people, unique English title 2-5 words <=36 chars",
     }
+    aims = p.get("goals")
+    if point := next((parts[0] for parts in (p.get("rule") or {}).get("forms", ()) if len(parts[0]) <= 4), None):
+        requirements["grammar"] = f"explain fact_to_teach in one plain English sentence, 4-13 words, name {point} in it in Hanzi, no other Hanzi and no pinyin"
+    if aims and role == "words":
+        requirements["scene"] += f". The lesson has two talks, 1: {aims[0]}, 2: {aims[1]}"
     if "starter" in p and role == "words":
         requirements["scene"] = (
-            "the best idea as a lesson title people would search for, naming what the learner will be able to say, "
+            ("a" if aims else "the best idea as a") + " lesson title people would search for, naming what the learner will be able to say, "
             f"2-5 words <=36 chars, {starter.TITLE_RULE}. "
-            "The two people must be able to have this talk with vocab, known words and names like 李明 only"
+            + (f"The lesson has two talks, 1: {aims[0]}, 2: {aims[1]}. " if aims else "")
+            + "The two people must be able to have this talk with vocab, known words and names like 李明 only"
         )
         requirements["words"] = (
             f"{len(shape.get('words', []))} words copied from open that this talk needs, "
             "enough for two different questions and their answers, with US gloss. At least one from grammar"
             + ("" if set(starter.ASKING) & set(api.history) else ", and one that asks, like 吗")
             if p["starter"]["open"]
-            else f"{len(shape.get('words', []))} new everyday words this talk needs, the most common ones people say, "
-            "only one step harder than known, 1-4 simplified Hanzi, US gloss 1-5 words, none from known"
+            else f"{len(shape.get('words', []))} new everyday words this talk needs, the most common ones people say"
+            + (f" of HSK level {p['hsk']} or easier, " if "hsk" in p else ", ")
+            + "only one step harder than known, 1-4 simplified Hanzi, US gloss 1-5 words, none from known"
         )
         if starter.newcomer(p, api.history):
             requirements["scene"] += ". Topic: " + starter.FIRST_TOPIC
@@ -347,6 +354,8 @@ def prompt(s, role, api, base):
                 context["fact_to_teach"] = (
                     fixed.get("grammar") or story.FACTS[p["form"]]
                 )
+        elif p.get("rule"):
+            context["fact_to_teach"] = p["anchor"]
         elif not p.get("anchor") and p.get("form") in story.FACTS:
             context["fact_to_teach"] = story.FACTS[p["form"]]
         lines = [r[0] for r in b["dialogs"]]
@@ -370,7 +379,7 @@ def prompt(s, role, api, base):
             context["replace"] = {z: have.get(z, "") for z, r in zip(words, fixed.get("words", ()), strict=False) if not r}
         else:
             context.update(
-                open=plan["open"],
+                open=" ".join(plan["open"]),
                 grammar=starter.fresh_grammar(plan, s.get("refused_facts", ())),
                 known="",
             )
@@ -551,9 +560,12 @@ def accept(raw, role, s, api, review, model, apply, normalize):
     if role == "grammar" and not getattr(api, "correction", None):
         point = agents.rule_word(str(merged.get("grammar") or ""))
         words = {w for w, _ in s["body"]["words"]} | set(api.history)
+        p_rule = api.course_plan.get("rule")
         for i, row in enumerate(merged["examples"]):
-            if point and f"examples[{i}]" not in errors and not starter.uses(point, row[0], words):
+            if point and not p_rule and f"examples[{i}]" not in errors and not starter.uses(point, row[0], words):
                 errors[f"examples[{i}]"] = "use " + point + ", the rule is about it"
+            if f"examples[{i}]" not in errors and p_rule and not course_map.shown(p_rule, row[0]):
+                errors[f"examples[{i}]"] = "show the rule in the sentence: " + p_rule["pattern"]
             if f"examples[{i}]" not in errors and not story.full_sentence(row[0]):
                 errors[f"examples[{i}]"] = "whole sentence with a person and a verb"
     if role == "grammar" and "grammar" in errors and "grammar" in data and "grammar" not in old and not refused and grammar_lab.inventing(s, api):

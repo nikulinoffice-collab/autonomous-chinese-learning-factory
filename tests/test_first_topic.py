@@ -8,7 +8,7 @@ import pytest
 from test_draft import AGAIN, ASK, GRAMMAR, MEET, whole
 from test_starter import BLIND, FINE, OK, THREE, run, tool  # noqa: F401
 
-from acl_factory import course_engine, draft, gateway, model_routing, script_review, section_repair, starter, story
+from acl_factory import course_engine, course_map, draft, gateway, model_routing, script_review, section_repair, starter, story
 
 pytestmark = pytest.mark.usefixtures("anygoal")
 
@@ -61,6 +61,11 @@ def test_the_request_says_what_comes_first(tool):  # noqa: F811
     # The sample of the measured request is about tea. Told not to copy it, the models did not (36 first talks).
     task = sent[0].replace(sent[0].split("Sample of the method")[1].split("Fill JSON")[0], "")
     assert not any(w in task for w in ("茶", "咖啡", "coffee", "drink", "shop"))
+    _, sent, _ = run(tool, [{}], 3)
+    assert "first lesson" not in sent[0] and '"goals"' not in sent[0] and all(x in sent[0] for x in course_map.lesson(2)["goals"])
+
+
+def test_after_the_map_the_writer_finds_the_topic(tool, nomap):  # noqa: F811
     _, sent, _ = run(tool, [{}], 3)
     assert "first lesson" not in sent[0] and "three small next steps" in sent[0] and '"goals"' in sent[0]
 
@@ -122,7 +127,7 @@ THIRD = whole(THREE[1]["dialogs"], THREE[2]["dialogs"], THREE[0]["words"], THREE
 RULE = {k: THREE[3][k] for k in ("point", "broken", "grammar", "homework", "examples")}
 
 
-def test_a_topic_that_comes_too_early_is_dropped_once(tool):  # noqa: F811
+def test_a_topic_that_comes_too_early_is_dropped_once(tool, nomap):  # noqa: F811
     """No table says what follows what. The model that did not write the lesson is asked, with the talks."""
     early = {**FINE, "early": True}
     data, sent, passed = run(tool, [THIRD, RULE, early, THIRD, RULE, FINE, lambda t: BLIND(t, ("他咖啡喝",)), OK], 3)

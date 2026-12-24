@@ -42,6 +42,12 @@ def anygoal(monkeypatch):
 
 
 @pytest.fixture
+def nomap(monkeypatch):
+    """A course after the last week of the map: the writer finds the topics itself. tests/test_map_lessons.py covers the map."""
+    monkeypatch.setattr("acl_factory.course_map.lesson", lambda step: None)
+
+
+@pytest.fixture
 def wordsfirst(monkeypatch):
     """The way after three useless drafts: the words are chosen first, then the talks are written."""
     monkeypatch.setattr("acl_factory.draft.TRIES", 0)

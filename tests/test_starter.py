@@ -236,7 +236,7 @@ ALONE = [
 ]
 
 
-def test_factory_continues_alone_after_the_word_list(tool, onedraft):
+def test_factory_continues_alone_after_the_word_list(tool, onedraft, nomap):
     from acl_factory import memory
 
     history = []
@@ -536,7 +536,7 @@ def test_new_start_drops_every_old_line():
     assert s["turned"] == {} and s["spent"] == 0
 
 
-def test_review_lesson_has_a_limit_too(tool):
+def test_review_lesson_has_a_limit_too(tool, nomap):
     """Lessons 6 and 7 of a week repeat old words, so only the text can change."""
     from acl_factory import memory
 

@@ -76,7 +76,7 @@ def test_only_the_refused_word_may_change_until_the_next_start():
     assert "regloss" not in s
 
 
-def test_a_review_lesson_passes_though_its_old_word_is_refused(tool):  # noqa: F811
+def test_a_review_lesson_passes_though_its_old_word_is_refused(tool, nomap):  # noqa: F811
     from acl_factory import course_engine
 
     history = []

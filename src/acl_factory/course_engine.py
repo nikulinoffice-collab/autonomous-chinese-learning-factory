@@ -3,11 +3,11 @@
 from collections import Counter
 from hashlib import sha256
 import re
-from . import starter
+from . import course_map, hsk, starter
 from .tones import tone
 
-# Internal units of coverage, not official exam cutoffs or learner scores.
-WEEKS = (10, 14, 20, 28, 40, 52, 64, 76, 90)
+# HSK 1 to 6 as the map has them, course_map.txt. Levels 7 to 9 are not on it yet and follow the lists below.
+WEEKS = (*course_map.sizes(), 64, 76, 90)
 LEVELS = (
     "basic recognition",
     "short exchanges",
@@ -91,16 +91,22 @@ def target(step):
     domain = DOMAINS[week % width]
     lens = LENSES[(week // width) % len(LENSES)]
     kind = "learn" if day < 5 else "practice" if day == 5 else "assessment"
+    skill, turn = SKILLS[day], ""
+    if entry := course_map.lesson(step):
+        kind = entry["kind"]
+        skill = "grammar" if entry["rule"] else skill
+        # A week may have two or three grammar lessons, and the goal of every lesson has its own name.
+        turn = f"-{day}" if entry["rule"] else ""
     return dict(
         step=step,
         level=level,
         week=week + 1,
         kind=kind,
-        skill=SKILLS[day],
+        skill=skill,
         domain=domain,
         lens=lens,
         form=FORMS[(week * 5 + min(day, 4)) % min(9, level + 3)],
-        goal=f"{'extension' if continuing else 'stage'}-{level}/{week + 1}/{SKILLS[day]}",
+        goal=f"{'extension' if continuing else 'stage'}-{level}/{week + 1}/{skill}{turn}",
         requires=step - 1 if step else None,
         limit=MAXLEN[level - 1],
         continuing=continuing,
@@ -138,7 +144,7 @@ def progression(history):
         elif (
             fresh
             or not 6 <= len(focus) <= 8
-            or not focus <= weekly.intersection(rec["active"])
+            or not focus <= (weekly or known).intersection(rec["active"])
         ):
             raise ValueError("weekly coverage")
         step += 1
@@ -152,7 +158,7 @@ def due(row):
 
 def select_due(n, mem, count=7, exclude=()):
     # Use real release intervals. Reserve one mature and one recent opportunity.
-    pool = [r for z, r in mem.items() if z not in exclude]
+    pool = [r for z, r in mem.items() if z not in exclude and not r.get("form")]
     pool.sort(
         key=lambda r: (
             due(r) > n,
@@ -184,22 +190,34 @@ def prepare(history, mem):
 
 def select_material(p, history, mem):
     n = len(history) + 1
+    entry = course_map.lesson(p["step"])
     week = [x["record"] for x in history[-(p["step"] % 7) :]] if p["step"] % 7 else []
     focus = ()
     if p["kind"] != "learn":
         # Draw across this week's verified lessons without inventing replacements.
-        available = {z: mem[z] for r in week for z, _, _ in r["introduced"]}
-        prior = set(week[-1]["course"]["focus"]) if p["kind"] == "assessment" else set()
-        # One target per skill, then fill by urgency. Keep the test distinct from practice.
+        lessons = [r for r in week if r["course"]["kind"] == "learn"]
+        # A week of its own for repetition draws on the whole course.
+        available = {z: mem[z] for r in lessons for z, _, _ in r["introduced"]} if lessons else mem
+        prior = set(week[-1]["course"]["focus"]) if week else set()
+        if entry:
+            # The words of the two lessons whose goals come back, then the most urgent ones.
+            made = {x["record"]["course"]["step"]: x["record"] for x in history if x["record"].get("course")}
+            groups = [(made[step], 3) for step in entry["sources"]]
+        else:
+            # One target per skill, then fill by urgency. Keep the test distinct from practice.
+            groups = [(r, 1) for r in lessons]
         core = tuple(
-            select_due(n, {z: mem[z] for z, _, _ in r["introduced"]}, 1, prior)[0]
-            for r in week[:5]
+            x for r, count in groups for x in select_due(n, {z: mem[z] for z, _, _ in r["introduced"]}, count, prior)
         )
-        focus = core + select_due(n, available, 3, prior | {x.hanzi for x in core})
+        focus = core + select_due(n, available, 8 - len(core), prior | {x.hanzi for x in core})
         if len(focus) < 6:
             raise ValueError("review capacity")
-        rules = [r["course"]["grammar"] for r in week if r["course"]["kind"] == "learn"]
-        p["anchor"] = rules[0 if p["kind"] == "practice" else -1]
+        taught = [
+            r["course"]["grammar"]
+            for r in (week if lessons else [x["record"] for x in history[-56:]])
+            if r["course"]["kind"] == "learn" or r["course"].get("rule")
+        ]
+        p["anchor"] = taught[p["step"] % len(taught) if not lessons else 0 if p["kind"] == "practice" else -1]
     recent = [x["record"].get("course", {}) for x in history[-14:]]
     tones = Counter()
     for r in recent:
@@ -207,14 +225,27 @@ def select_material(p, history, mem):
     if tones:
         p["tone_focus"] = min(range(1, 5), key=lambda k: tones[str(k)])
     if p["kind"] == "learn":
-        backlog = sum(not r["active"] for r in mem.values())
+        backlog = sum(not r["active"] for r in mem.values() if not r.get("form"))
         p["preferred"] = (
             6 if backlog > 14 or p["level"] == 1 else 7 if p["level"] <= 3 else 8
         )
     p["meanings"] = {x.hanzi: x.gloss for x in focus}
     p["focus"] = [x.hanzi for x in focus]
+    if entry:
+        # Kept with the released lesson. A later edit of the map does not change what it was made for.
+        p["goals"] = entry["goals"]
+        if entry["rule"]:
+            p["rule"] = entry["rule"]
+            p["anchor"] = f"{p['rule']['pattern']}, {p['rule']['fact']}"
+        if p["kind"] == "learn":
+            p["hsk"] = hsk.ceiling(p["level"], mem)
     starter.extend(p, history)
     return p, select_due(n, mem, 7, set(p["focus"]))
+
+
+def known(mem, p):
+    """The words this lesson may use. The rule of a grammar lesson brings its own: 比, 因为 and 所以."""
+    return mem | {z: mem.get(z) or {"form": True} for z in course_map.pieces(p.get("rule"))}
 
 
 def signature(text):
@@ -284,6 +315,7 @@ def check(u, p, history):
 
 def evidence(u, p):
     following = target(p["step"] + 1)
+    entry = course_map.lesson(p["step"] + 1) or {}
     sounds = Counter(str(tone(s)) for x in u.words for s in x.pinyin.split())
     return dict(
         p,
@@ -300,7 +332,9 @@ def evidence(u, p):
                 "form",
                 "lens",
             )
-        },
+        }
+        | ({"goals": entry["goals"]} if entry else {})
+        | ({"rule": entry["rule"]["pattern"]} if entry.get("rule") else {}),
         tones=dict(sounds),
         sentences=fingerprints(u),
         characters="".join(sorted(set("".join(x.hanzi for x in u.words)))),
@@ -348,6 +382,13 @@ def brief(p, history, candidate=None):
         # The writer gets the earlier titles as earlier_topics, the other steps do not need them.
         return f"Lesson {p['starter']['number']} of a course that began from zero, {LEVELS[p['level'] - 1]}. "
     rule = p.get("anchor") or p["form"]
+    if "goals" in p:
+        # The map gives every lesson its goals, so nothing else has to keep the lessons apart.
+        return (
+            f"Lesson {p['step'] + 1} of a course that began from zero, {LEVELS[p['level'] - 1]}. "
+            + ("One rule to teach" if "rule" in p else "The learner uses again what was taught")
+            + f", no new words. Grammar focus: {rule}. "
+        )
     return (
         f"Stage {p['level']}: {LEVELS[p['level'] - 1]}. {p['kind']} {skill}, "
         f"{p['domain']}, {p['lens']}. Grammar focus: {rule}. {task} "
