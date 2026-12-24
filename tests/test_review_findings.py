@@ -123,9 +123,9 @@ def test_words_of_a_review_lesson_cannot_be_refused():
     row = lambda k, i: [k, i, "P1", "translation", "REVISE"]  # noqa: E731
     groups = {"words": [row("words", 1), row("scene", None)], "dialogs": [row("dialogs", 2)]}
     notices = []
-    assert staged.possible(groups, {"focus": ["你"]}, notices) == {"words": [row("scene", None)], "dialogs": [row("dialogs", 2)]}
-    assert notices and staged.possible({"words": [row("words", 1)]}, {"focus": ["你"]}, []) == {}
-    assert staged.possible(groups, {"focus": []}, []) == groups
+    assert staged.possible(groups, {"kind": "practice"}, notices) == {"words": [row("scene", None)], "dialogs": [row("dialogs", 2)]}
+    assert notices and staged.possible({"words": [row("words", 1)]}, {"kind": "practice"}, []) == {}
+    assert staged.possible(groups, {"kind": "learn"}, []) == groups
 
 
 # 3. A comma is no unknown word.

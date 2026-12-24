@@ -136,12 +136,15 @@ def fetch(path, token=None, body=None):
 
 def record(body, history):
     """What a released lesson would add to the course, so the next trial can build on it."""
-    plan, review = course_engine.prepare(history, memory.index(history))
+    known = memory.index(history)
+    plan, review = course_engine.prepare(history, known)
+    if plan["kind"] != "learn":
+        review = course_engine.select_due(len(history) + 1, known, 7, {z for z, _ in body["words"]})
     unit = agents.parse(json.dumps(body), review, plan | {"policy": 152})
     fresh = unit.words if plan["kind"] == "learn" else ()  # a repetition brings no new words
     return {"record": {"introduced": [[w.hanzi, w.pinyin, w.gloss] for w in fresh],
                        "review": [r.hanzi for r in review], "active": [w.hanzi for w in unit.words],
-                       "topic": unit.scene, "course": course_engine.evidence(unit, plan)}}
+                       "topic": unit.scene, "course": course_engine.evidence(unit, unit.plan)}}
 
 
 def usable(models, busy):

@@ -7,7 +7,7 @@ In the answer English comes first, then the Chinese, then the words of that Chin
 
 import re
 
-from . import agents, course_map, dialogue_generation, hsk, model_routing, readings, section_repair, starter, story, talk
+from . import agents, course_engine, course_map, dialogue_generation, hsk, model_routing, readings, section_repair, starter, story, talk
 from .repair import compact
 
 LEAST, ASKED, MOST, UNSAID = starter.LEAST, starter.ASKED, starter.MOST, starter.UNSAID
@@ -28,7 +28,7 @@ def wanted(s, api):
     p = api.course_plan
     return bool(
         p.get("closed")
-        and ("starter" in p or p["focus"])
+        and ("starter" in p or starter.recalls(p))
         and not getattr(api, "correction", None)
         and not {"words", "dialogs"} & {*s["body"], *s.get("slots", {}).get("words", {})}
         and s.get("drafts", 0) < TRIES
@@ -63,11 +63,10 @@ def prompt(s, api, base):
             words += f"then more new everyday words that the other talk needs, {LEAST} to {ASKED} in all, "
         words += talk.NEW
     else:
-        context["required"] = p["meanings"]
         # The map brings the goals of earlier lessons back, and their titles are taken.
         same = [x["record"]["topic"] for x in api.verified if {*(aims or ())} & {*x["record"].get("course", {}).get("goals", ())}]
         context["earlier_topics"] = same[-4:] + s.get("dropped", [])
-        words = "Build every turn from known, required and the names only. Use about half of required, the other talk brings the rest. " + starter.rule_note(p)
+        words = "Build every turn from known and the names only. " + starter.rule_note(p)
     defects = [a[:2] for a in s["fix"].get("words", []) if isinstance(a, (list, tuple))]
     if defects:
         context["defects"] = defects[:4]
@@ -102,16 +101,15 @@ def prompt(s, api, base):
         )
 
     # The reasons of a second try and the known words need room too. The sample gives way first, never the answer.
-    asked = p.get("meanings") or ()  # these stand in required
-    suited = [z for z in starter.near(p, api.verified) if z not in asked]
-    recalled = min(len(starter.recall(api.history, asked, first=suited).encode()), RECALL)
+    suited = starter.near(p, api.verified)
+    recalled = min(len(starter.recall(api.history, first=suited).encode()), RECALL)
     for sample in (True, False):
         full = whole(sample)
         room = model_routing.INPUT - ANSWER - len(full.encode())
         if room >= recalled:
             break
     # A known word that is not shown costs nothing: the code still knows it.
-    known = starter.recall(api.history, asked, max(0, min(room, starter.SHOWN)), suited)
+    known = starter.recall(api.history, (), max(0, min(room, starter.SHOWN)), suited)
     return full.replace('"known":""', '"known":' + compact(known), 1)
 
 
@@ -369,7 +367,7 @@ def take(data, s, api, review, model, apply, normalize):
         if hard and (why or 2 * sum(any(z in line for z in hard) for line in filter(None, lines)) >= sum(map(bool, lines))):
             why = "; ".join(x for x in (starter.TOO_HARD.format(" ".join(hard), p["hsk"]), why) if x)
     else:
-        words = [[z, g] for z, g in p["meanings"].items()]
+        words = recall(lines, api)
         if not any(lines):
             why = "no usable turns, write real Chinese in every turn"
         elif p.get("rule") and not course_map.shown(p["rule"], lines):
@@ -401,6 +399,24 @@ def said(s, lines, known):
         found = pieces(line, have, have, known)
         out |= {w for w in have if w in line} if found is None else {*found}
     return [w for w in have if w in out]
+
+
+def recall(lines, api):
+    """The words of a repetition: known ones that these lines say."""
+    heard = [z for line in lines if line for z in pieces(line, api.history, (), api.history) or () if z not in starter.NAMES]
+    return course_engine.recalled(len(api.verified) + 1, api.history, heard)
+
+
+def recollect(s, api, rows):
+    """Both talks are ready, and with them the words of a repetition. The reason, if they say too few."""
+    lines = [r[0] for r in rows]
+    # The lesson plays single words too, and a word that is a whole turn was heard alone already.
+    inside = recall([z for z in lines if z not in api.history], api)
+    words = inside if len(inside) in course_engine.RECALLED else recall(lines, api)
+    if len(words) not in course_engine.RECALLED:
+        return f"both talks together say only {len(words)} known words, say more with different ones"
+    s["body"]["words"] = words
+    return None
 
 
 HELLO = ("你", "好", "你好")

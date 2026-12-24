@@ -202,5 +202,6 @@ def test_the_free_words_of_a_rule_include_those_of_its_pattern():
 def test_a_lesson_about_a_small_word_can_be_finished(tool, step, title, talk1, talk2, grammar, examples):  # noqa: F811
     answers = [{"title": title, "dialogs": talk1}, {"dialogs": talk2}, {"grammar": grammar, "homework": "Tell a friend about your day", "examples": examples}, FINE, OK, OK]
     data, sent, passed, plan, _ = run(tool, answers, step)
-    assert passed and len(sent) == (6 if step == 438 else 5), sent[-1]  # the reviewer reads a long lesson in two parts
-    assert dict(data["body"]["words"]) == plan["meanings"] and data["body"]["grammar"] == grammar
+    assert passed and len(sent) == 5, sent[-1]
+    said = "".join(z for z, _ in data["body"]["dialogs"])
+    assert len(data["body"]["words"]) == 8 and all(z in said for z, _ in data["body"]["words"]) and data["body"]["grammar"] == grammar

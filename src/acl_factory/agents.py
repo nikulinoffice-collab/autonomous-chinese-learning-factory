@@ -207,6 +207,11 @@ def parse(raw, review, plan=None, marks=None):
 
     from .punctuation import marked, voiced
 
+    if plan and isinstance(obj["words"], list) and all(isinstance(r, list) and len(r) == 2 for r in obj["words"]):
+        from .course_engine import with_words
+
+        plan = with_words(plan, obj["words"])
+
     def rows(items, count, word=False):
         if not isinstance(items, list) or len(items) not in count:
             raise ValueError("row count")

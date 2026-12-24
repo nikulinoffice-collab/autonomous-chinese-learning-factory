@@ -43,6 +43,7 @@ def normalize(body, p, review, known, history=(), read=False):
     valid = {}
     errors = {}
     seen = {q.hanzi for q in review}
+    recalls = starter.recalls(p)
     for key, lo, hi in (("scene", 2, 5), ("grammar", 4, 14), ("homework", 3, 9)):
         if key not in body:
             continue
@@ -68,7 +69,7 @@ def normalize(body, p, review, known, history=(), read=False):
         except ValueError:
             errors[key] = f"unique English {lo}-{hi} words"
     for key, counts in (
-        ("words", (len(p["focus"]),) if p["focus"] else starter.WORDS),
+        ("words", (course.RECALLED if "dialogs" in body else range(course.RECALLED[-1] + 1)) if recalls else starter.WORDS),
         ("dialogs", (8,)),
         ("examples", (2,)),
     ):
@@ -88,25 +89,21 @@ def normalize(body, p, review, known, history=(), read=False):
                     raise ValueError("pair")
                 text = row[0] if key == "words" else a.join_clauses(row[0])
                 z = a.normalize_hanzi(text, *bounds(key, p))
-                if z in local or (z in seen and key != "dialogs"):
+                if z in local or (z in seen and key != "dialogs" and not (recalls and key == "words")):
                     raise ValueError("duplicate")
                 if key == "words":
-                    if p["focus"] and z not in p["focus"]:
-                        raise ValueError("focus")
-                    if not p["focus"] and z in known:
+                    if not recalls and z in known:
                         raise ValueError("already taught")
                 a.reading(z)
-                if p.get("closed") and not settled(z) and not (key == "words" and p["focus"]):
+                if p.get("closed") and not settled(z) and not (key == "words" and recalls):
                     taught = [] if key == "words" else [r[0] for r in valid.get("words", []) if r]
-                    unclear = readings.unclear(z, (*taught, *known), () if p["focus"] else taught)
+                    unclear = readings.unclear(z, (*taught, *known), () if recalls else taught)
                     if unclear:
                         raise ValueError(readings.UNCLEAR % unclear)
                 g = a.english(
                     clean(row[1]),
-                    {"words": 5, "dialogs": story.ENGLISH_WORDS}.get(key, 8),
+                    5 if key == "words" else story.ENGLISH_WORDS,
                 )
-                if key == "words" and p["focus"]:
-                    g = p["meanings"][z]
                 fixed.append([z, g])
                 local.add(z)
             except ValueError as exc:
@@ -125,7 +122,7 @@ def normalize(body, p, review, known, history=(), read=False):
                 words = {x[0] for x in valid["words"]}
                 if len(words - local) < 3:
                     errors["dialogs"] = "use targets inside longer sentences"
-                if not any(w in z and w != z for w in words for z, g in fixed[:4]):
+                if not recalls and not any(w in z and w != z for w in words for z, g in fixed[:4]):
                     errors["dialogs[0]"] = "embed target"
                 missing = [
                     w for w in sorted(words) if not any(w in z for z, g in fixed)
@@ -166,7 +163,7 @@ def validate_complete(body, p, review, known, history=(), read=False):
 
 def possible(groups, plan, notices):
     """Words of a review lesson and their translations come from released lessons. A wish to change them is only noted."""
-    if not plan["focus"]:
+    if not starter.recalls(plan):
         return groups
     out = {part: [x for x in actions if x[0] != "words"] for part, actions in groups.items()}
     notices += ["P3"] * (sum(map(len, groups.values())) - sum(map(len, out.values())))
@@ -230,8 +227,11 @@ def compose(n, state, api, review):
 
     p = api.course_plan
     body = validate_complete(state["body"], p, review, api.history, api.verified, section_repair.settled(api))
+    if starter.recalls(p):
+        # The talks chose the words of the lesson, so the warm-up takes others.
+        review = course.select_due(n, api.history, 7, {z for z, _ in body["words"]})
     u = a.parse(compact(body), review, p, state.get("marks"))
-    course.check(u, p, api.verified)
+    course.check(u, u.plan, api.verified)
     blocks = lesson_script(n, u)
     estimate(blocks)
     register(u)

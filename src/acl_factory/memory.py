@@ -222,6 +222,7 @@ def approved(job):
     if api.correction and rewrites(api.correction["issue"]):
         api.correction = None
     u, source, trace = generate(n, api, review)
+    plan = u.plan or plan  # with the words that the talks of a repetition brought back
     value = {
         "version": version,
         "plan": plan,
@@ -229,7 +230,7 @@ def approved(job):
         "source": source,
         "trace": trace,
         # What the lesson was reviewed with. A later version may choose other words to repeat.
-        "review": [[p.hanzi, p.pinyin, p.gloss] for p in review],
+        "review": [[p.hanzi, p.pinyin, p.gloss] for p in u.review],
         "marks": {p.hanzi: p.author for p in u.sentences if p.author},
     }
     value["binding17"] = binding(n, job.history, plan, value["body"], trace, source, sealed(value))

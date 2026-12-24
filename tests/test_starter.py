@@ -237,6 +237,8 @@ ALONE = [
 
 
 def test_factory_continues_alone_after_the_word_list(tool, onedraft, nomap):
+    from test_map_lessons import repeated
+
     from acl_factory import memory
 
     history = []
@@ -248,6 +250,7 @@ def test_factory_continues_alone_after_the_word_list(tool, onedraft, nomap):
                 break
             first = plan["starter"]["grammar"][:1]
             fresh = (first + [z for z in plan["starter"]["open"] if z not in first])[:7]
+        plan = repeated(plan, history, memory.index(history))
         history.append({"record": {
             "introduced": [[z, agents.reading(z), starter.GLOSS[z]] for z in fresh], "review": [r.hanzi for r in review],
             "active": fresh or plan["focus"], "topic": f"Topic {len(history)}",
@@ -468,7 +471,7 @@ def test_a_line_nobody_can_read_for_sure_is_replaced_at_once():
     assert staged.normalize(words, p, (), {})[1] == {"words[0]": readings.UNCLEAR % "朝"}
     assert staged.normalize(words, {**p, "closed": False}, (), {})[1] == {}
     # Words that are repeated were accepted long ago.
-    again = {**p, "focus": [z for z, _ in words["words"]], "meanings": dict(words["words"])}
+    again = {**p, "kind": "practice"}
     assert staged.normalize(words, again, (), {})[1] == {}
     # A turn: 谁家 may be shuí jiā or shéi jiā.
     s, api = scene_state()
@@ -560,7 +563,7 @@ def test_review_lesson_has_a_limit_too(tool, nomap):
             "active": fresh, "topic": f"Topic {len(history)}",
             "course": plan | {"grammar": f"Rule number {len(history)}", "reviewed": True}}})
     assert len(history) == 5 and "starter" not in plan
-    words = {"scene": "How to Order Coffee", "words": [[z, g] for z, g in plan["meanings"].items()]}
+    words = {"title": "How to Order Coffee"}
     one = {"dialogs": [["你们是哪里人", "Where are you from?"], ["我是中国人", "I'm Chinese."],
                        ["他也是中国人吗", "Is he Chinese too?"], ["他是美国人", "He's American."]]}
     two = {"dialogs": [["你们喝什么", "What are you drinking?"], ["我们喝茶谢谢", "We're having tea, thanks."],
@@ -576,7 +579,7 @@ def test_review_lesson_has_a_limit_too(tool, nomap):
             answer = FINE
         elif "Write one short talk" in text:
             answer = two if '"earlier"' in text else one
-        elif '"required"' in text:
+        elif '{"title":"English"}' in text:
             answer = words
         else:
             answer = {"homework": ["Greet two people", "Say hello to two friends", "Ask two friends about lunch"][next(tasks) % 3]}
@@ -589,7 +592,7 @@ def test_review_lesson_has_a_limit_too(tool, nomap):
     job, used, passed = tool.trial(80, send, [f"test/{c}:free" for c in "abcdefgh"], history=history)
     data = job.state["work152"][0]["data"]
     assert not passed and data["wait_reason"] == "circles" and data["turned"]["grammar"] == 6
-    assert used < 40 and sum('"required"' in x for x in sent) == 2
+    assert used < 40 and sum('{"title":"English"}' in x for x in sent) == 2
 
 
 def test_length_edit_stops_for_the_day_and_keeps_the_lesson(tool, monkeypatch):
@@ -812,7 +815,7 @@ def test_limits_of_short_talks():
 
 def test_review_lesson_hears_which_topics_were_dropped():
     s = {"body": {}, "fix": {}, "dropped": ["How to Order Tea"]}
-    api = type("Api", (), {"course_plan": {"focus": ["茶"], "meanings": {"茶": "tea"}, "limit": 8, "form": "x"},
+    api = type("Api", (), {"course_plan": {"kind": "practice", "limit": 8, "form": "x"},
                            "history": {}, "verified": [], "correction": None})()
     assert "How to Order Tea" in section_repair.prompt(s, "words", api, "")
 

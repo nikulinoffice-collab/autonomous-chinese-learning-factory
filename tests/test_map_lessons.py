@@ -15,6 +15,11 @@ WEEK_ONE = [["你好", "你", "叫", "什么", "名字", "我", "呢"], ["很", 
             ["老师", "学生", "她", "也", "不", "忙", "累"], ["中国人", "美国人", "高兴", "认识", "朋友", "人", "哪里"]]
 
 
+def repeated(plan, history, mem):
+    """The plan of a released repetition. Its talks brought some known words back, here simply the most urgent ones."""
+    return course_engine.with_words(plan, course_engine.recalled(len(history) + 1, mem, list(mem)))
+
+
 def course(steps, chosen=()):
     """Released lessons up to this step. The words come from the start list and the syllabus, or as chosen."""
     chosen = list(chosen)
@@ -22,7 +27,7 @@ def course(steps, chosen=()):
     history, mem = [], {}
     for step in range(steps):
         plan, review = course_engine.select_material(course_engine.target(step), history, mem)
-        words = []
+        words, plan = [], repeated(plan, history, mem)
         if plan["kind"] == "learn":
             words = chosen.pop(0) if chosen else [z for z in dict.fromkeys(pool) if z not in mem and hsk.level(z) <= plan["hsk"]][: 6 + (plan["level"] > 1) + (plan["level"] > 3)]
         history.append({"record": {
@@ -121,10 +126,11 @@ def test_a_grammar_lesson_teaches_the_rule_of_the_map(tool):  # noqa: F811
     assert plan["kind"] == "practice" and plan["goals"] == ["learn each other's names", "thank the other and answer the thanks"]
     # Its word may be used, though nobody taught it, and the words of both goals come back with them.
     assert "是" not in dict(data["body"]["words"]) and "是" in shown(sent[0]) and "show the rule, its words 是 are free" in sent[0] and "show the rule, its words 是 are free" in sent[1]
-    assert {"你", "你好", "什么", "不客气", "再见", "他"} <= {*plan["focus"]} and dict(data["body"]["words"]) == plan["meanings"]
+    assert plan["focus"] == [] and len(data["body"]["words"]) == 8
+    assert {z for z, _ in data["body"]["words"]} <= {"你好", "你", "叫", "什么", "我", "呢", "他", "吗", "不", "谢谢", "不客气", "再见", "中国人"}, data["body"]["words"]
     assert "A 是 B, 是 links two nouns" in sent[2] and "name 是 in it" in sent[2]
     assert "show the rule in the sentence" in sent[3]
-    assert '"may_add"' not in sent[1] and "Build every turn from vocab and known" in sent[1]  # no new words here
+    assert '"may_add"' not in sent[1] and "Build every turn from known and the two names only" in sent[1]  # no new words here
     # The next lessons know the word, but nobody repeats it as vocabulary.
     history.append(tool.record(data["body"], history))
     mem = memory.index(history)

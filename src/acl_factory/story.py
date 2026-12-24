@@ -482,6 +482,17 @@ def introduced(rows):
     return all(names) and names[0][1] != names[1][1] and any("高兴" in z for z, _ in rows[2:])
 
 
+def drill(rows):
+    """水在商店吗 / 商店有水 / 咖啡在学校吗 / 学校有咖啡: two questions of an exercise. Nobody says 你 or 我, and no answer tells more than was asked."""
+    from .course_map import words
+
+    lines = ["".join(re.findall("[一-鿿]", z)) for z, _ in rows]
+    if any(re.search(f"[我你您他她]|{PEOPLE}", z) for z in lines) or not (asks(lines[0]) and asks(lines[2])):
+        return False
+    # 不冷 and 没下雨 do tell something.
+    return all(not re.search("[不没]", lines[k]) and {*words(lines[k])} <= {*words(lines[k - 1])} | SMALL for k in (1, 3))
+
+
 def scene(rows, least=MIN_HANZI):
     """Return defects of one four-turn scene. Key "scene" means rebuild all of it."""
     if len(rows) != 4 or not all(rows):
@@ -503,6 +514,8 @@ def scene(rows, least=MIN_HANZI):
     silent = [q and not ASKS_BACK.search(z) for q, (z, _) in zip(questions, rows, strict=True)]
     if not introduced(rows) and not any((a or o) and not b for a, o, b in zip(questions, offers, silent[1:], strict=False)):
         return {"scene": "NO_REPLY one person must ask and the other must answer"}
+    if drill(rows):
+        return {"scene": "EXERCISE the answers only repeat the questions, let two people talk about themselves and tell something new"}
     errors = {}
     if len(loose) == 2:
         errors = {str(i + 1): "FRAGMENT say it the way a person would" for i in loose}

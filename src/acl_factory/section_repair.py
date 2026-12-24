@@ -79,7 +79,7 @@ def row_fault(why, row, p):
         "pair": "give two texts, the Chinese sentence and its English translation",
         "hanzi characters": story.foreign(row[0] if isinstance(row, list) and row else "?a").split(" ", 1)[1] + " in the Chinese sentence",
         "hanzi length": f"2-{p.get('turn_max') or bounds('examples', p)[1]} Hanzi",
-        "English field": "plain English sentence, 1-8 words, only letters and ,.!?'-",
+        "English field": f"plain English sentence, at most {story.ENGLISH_WORDS} words, only letters and ,.!?'-",
     }.get(why, why)
 
 
@@ -138,23 +138,21 @@ def settled(api):
     return frozenset(x for v in prior.values() for x in ([v] if isinstance(v, str) else [r[0] for r in v]))
 
 
-def taught(s, p):
+def taught(s):
     """Words that finished talks use. Only their translation may change."""
-    if s.get("talk_words") or p["focus"]:
-        return s.get("talk_words")
-    return [z for z, _ in s["body"]["words"]] if {"words", "dialogs"} <= {*s["body"]} else None
+    return s.get("talk_words") or ([z for z, _ in s["body"]["words"]] if {"words", "dialogs"} <= {*s["body"]} else None)
 
 
 def layout(role, p, n=0):
     if role == "grammar":
         return "examples", 2
-    return "words", len(p["focus"]) or (
-        n if n in starter.WORDS else max(starter.LEAST, min(starter.ASKED, p.get("preferred") or 6))
-    )
+    if starter.recalls(p):
+        return "words", n  # its talks bring them, nobody is asked for a list
+    return "words", n if n in starter.WORDS else max(starter.LEAST, min(starter.ASKED, p.get("preferred") or 6))
 
 
 def reopen(s, role, actions):
-    field, _ = layout(role, {"focus": []})
+    field, _ = layout(role, {})
     fields = {x[0] for x in actions}
     if role == "words":
         # The checked translation was refused, or it is too long. Now the writer may bring another.
@@ -259,6 +257,8 @@ def restart(s, day):
 
 def request(s, role, api):
     prepared(s, role, api)
+    if role == "words" and starter.recalls(api.course_plan):
+        s.setdefault("slots", {}).setdefault(role, {}).setdefault("words", s["body"].get("words", []))
     fixed = s.get("slots", {}).get(role, {})
     field, count = layout(role, api.course_plan, len(fixed.get("words", [])))
     rows = fixed.get(field, [None] * count)
@@ -332,9 +332,9 @@ def prompt(s, role, api, base):
         )
         if starter.newcomer(p, api.history):
             requirements["scene"] += ". Topic: " + starter.FIRST_TOPIC
-        if taught(s, p):
+        if taught(s):
             requirements["scene"] = f"a lesson title people would search for that fits talk, 2-5 words <=36 chars, {starter.TITLE_RULE}"
-    if role == "words" and taught(s, p):
+    if role == "words" and taught(s):
         requirements["words"] = "the words of replace, unchanged and in this order, each with a better US gloss 1-5 words than the one shown"
     context = {"fixed": fixed}
     if role == "grammar":
@@ -372,14 +372,13 @@ def prompt(s, role, api, base):
             forbidden=lines,
             uncovered=[z for z, _ in b["words"] if not any(z in x for x in lines)],
         )
-    elif p["focus"]:
-        context["required"] = p["meanings"]
+    elif starter.recalls(p) and not taught(s):
         if s.get("dropped"):
             context["earlier_topics"] = s["dropped"]
-    elif "starter" in p or taught(s, p):
+    elif "starter" in p or taught(s):
         plan = p.get("starter") or {"done": []}
         context["earlier_topics"] = plan["done"] + s.get("dropped", [])
-        if words := taught(s, p):
+        if words := taught(s):
             talk = s["body"].get("dialogs") or [*s.get("draft", {}).get("dialog1", []), *s.get("draft", {}).get("dialog2", [])]
             context["talk"] = [r[0] for r in talk if isinstance(r, list) and r and isinstance(r[0], str)]
             have = dict(s["body"].get("words", ()))
@@ -477,7 +476,7 @@ def accept(raw, role, s, api, review, model, apply, normalize):
     merged = {k: old.get(k, data.get(k)) for k in FIELDS[role]}
     merged[field] = rows
     beginner = role == "words" and "starter" in api.course_plan
-    spoken = taught(s, api.course_plan) if role == "words" else None
+    spoken = taught(s) if role == "words" else None
     if beginner:
         # Checked translations replace whatever the model wrote.
         for i, row in enumerate(rows):

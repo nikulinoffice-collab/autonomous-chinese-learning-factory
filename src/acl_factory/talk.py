@@ -109,6 +109,9 @@ def again(s, p, key, prior, goal, known, room, said, near=()):
         words += f"Step 3, words: every {'' if first and not prior else 'new '}word of the talk except names, " + NEW
         shape["words"] = [["ZH", "EN"], ["ZH", "EN"]]
         front = [*said, *near]
+    elif starter.recalls(p):
+        context["known"], vocab, front = "", {}, near
+        words = "Build every turn from known and the two names only, any other word is refused. "
     else:
         context["vocab"] = list(vocab.items())
         if known:

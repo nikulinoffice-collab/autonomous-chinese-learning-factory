@@ -102,6 +102,11 @@ TOLD = re.compile("(?:叫|是)(?:" + "|".join(NAMES) + ")")
 STATE = re.compile("(好|忙|累|高兴|开心|舒服|饿|渴)(?:吗|不\\1)|怎么样")
 
 
+def recalls(p):
+    """A lesson of repetition: no new words. The goal leads the talk, and the words of the lesson are those the talk uses."""
+    return p.get("kind") in ("practice", "assessment")
+
+
 def newcomer(p, known):
     """Nobody has taught this learner a word."""
     return "starter" in p and not known

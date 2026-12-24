@@ -62,17 +62,18 @@ def prompt(s, p, learned=(), near=()):
         return talk.again(s, p, key, prior, aim, learned, (least, free), said, near)
     known = [z for z, _ in prior] + [r[0] for r in c["rows"] if r]
     words = s["body"]["words"]
+    recalls = starter.recalls(p)
     needed = [w for w, _ in words if not any(w in z for z in known)]
     part = int(key == "dialog2")
     aims = starter.aims(p, s)
     aim = aims[part] if aims else None
-    context = {"scene": s["body"]["scene"], "goal": aim or p["goal"], "vocab": words}
-    if p.get("closed"):
+    context = {"scene": s["body"]["scene"], "goal": aim or p["goal"]} | ({} if recalls else {"vocab": words})
+    if p.get("closed") or recalls:
         context["known"] = ""
         context["names"] = starter.NAMES
     if prior:
         context["forbidden_lines"] = [z for z, _ in prior]
-        if needed:
+        if needed and not recalls:
             context["uncovered"] = needed
     if len(missing) < 4:
         context["fixed_turns"] = {str(i + 1): r for i, r in enumerate(c["rows"]) if r}
@@ -89,7 +90,9 @@ def prompt(s, p, learned=(), near=()):
         if not starter.newcomer(p, learned):  # there the second goal is fixed, and 你好吗 may come again
             action += "Ask nothing that forbidden_lines ask or tell."
         action += (
-            " Cover missing targets."
+            ""
+            if recalls
+            else " Cover missing targets."
             if needed
             else " Coverage complete. Reuse only what fits."
         )
@@ -113,7 +116,7 @@ def prompt(s, p, learned=(), near=()):
             else ""
         )
         + (
-            " The learner knows ONLY vocab and known. Build every turn from exactly these words, no others. "
+            f" The learner knows ONLY {'known' if recalls else 'vocab and known'}. Build every turn from exactly these words, no others. "
             "If somebody needs a name, take it from names. "
             "Very simple is right: 我叫安娜 or 我很好 is a full turn. "
             if p.get("closed")
@@ -125,7 +128,8 @@ def prompt(s, p, learned=(), near=()):
         + repair.compact(schema)
     )
     # Known words that find no place are still accepted.
-    return starter.recite(text, learned, dict(words), [z for z in near if z not in dict(words)])
+    fixed = () if recalls else dict(words)
+    return starter.recite(text, learned, fixed, [z for z in near if z not in fixed])
 
 
 def prefix(raw, limit):
@@ -271,7 +275,7 @@ def accept(data, s, api, review, apply, author, partial=False):
             refused.append(row[0])
             draft.restore(s, api, words)
             continue
-        explained = () if api.course_plan.get("focus") else [z for z, _ in s["body"]["words"]]
+        explained = () if starter.recalls(api.course_plan) else [z for z, _ in s["body"]["words"]]
         unclear = api.course_plan.get("closed") and readings.unclear(row[0], vocabulary(s, api), explained)
         if unclear:
             errors[str(i + 1)] = readings.UNCLEAR % unclear
@@ -344,9 +348,12 @@ def accept(data, s, api, review, apply, author, partial=False):
             anew(s, key, defects)
         draft.restore(s, api, base, s["candidates"][key]["rows"])
         return False
-    if prior:
-        draft.trim(s, api, [*prior, *c["rows"]])
     try:
+        if prior and starter.recalls(plan_):
+            if few := draft.recollect(s, api, [*prior, *c["rows"], *s["body"].get("examples", ())]):
+                raise ValueError(few)
+        elif prior:
+            draft.trim(s, api, [*prior, *c["rows"]])
         ok = script_state.accept({"dialogs": c["rows"]}, s, api, review, apply)
         why = "" if ok else "; ".join(dict.fromkeys(str(x[1]) for x in s["fix"].get("dialogs", []) if len(x) == 2))
     except ValueError as exc:

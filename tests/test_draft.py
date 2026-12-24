@@ -230,7 +230,9 @@ def test_review_lessons_ask_once_too(tool, nomap):  # noqa: F811
 
     job, _, _ = tool.trial(6, send, [f"test/{c}:free" for c in "abcdefgh"], history=history)
     body = job.state["work152"][0]["data"]["body"]
-    assert dict(body["words"]) == plan["meanings"] and len(body["dialogs"]) == 8 and '"required"' in sent[0]
+    assert len(body["words"]) == 8 and len(body["dialogs"]) == 8 and '"required"' not in sent[0]
+    known = {z for x in history for z, *_ in x["record"]["introduced"]}
+    assert all(z in known and any(z in line for line, _ in body["dialogs"]) for z, _ in body["words"])
 
 
 def test_a_draft_survives_a_break(tool, tmp_path):  # noqa: F811

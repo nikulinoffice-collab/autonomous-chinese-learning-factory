@@ -72,6 +72,7 @@ FORMS = (
     "discourse structure",
 )
 INTERVALS = (1, 3, 7, 14, 30, 60, 90, 180)
+RECALLED = range(6, 9)  # words of a lesson that repeats, the database counts them too
 MAXLEN = (8, 9, 10, 11, 12, 13, 14, 15, 16)
 
 
@@ -116,7 +117,6 @@ def target(step):
 def progression(history):
     step = 0
     known = set()
-    weekly = set()
     for item in history:
         rec = item["record"]
         p = rec.get("course")
@@ -128,8 +128,6 @@ def progression(history):
             raise ValueError("curriculum prerequisite")
         fresh = [x[0] for x in rec["introduced"]]
         focus = set(p["focus"])
-        if step % 7 == 0:
-            weekly.clear()
         if not p.get("grammar"):
             raise ValueError("curriculum coverage")
         if t["kind"] == "learn":
@@ -139,14 +137,9 @@ def progression(history):
                 or known.intersection(fresh)
             ):
                 raise ValueError("curriculum coverage")
-            weekly.update(fresh)
             known.update(fresh)
-        elif (
-            fresh
-            or not 6 <= len(focus) <= 8
-            or not focus <= (weekly or known).intersection(rec["active"])
-        ):
-            raise ValueError("weekly coverage")
+        elif fresh or len(focus) not in RECALLED or not focus <= known.intersection(rec["active"]):
+            raise ValueError("review coverage")
         step += 1
     return target(step)
 
@@ -192,26 +185,8 @@ def select_material(p, history, mem):
     n = len(history) + 1
     entry = course_map.lesson(p["step"])
     week = [x["record"] for x in history[-(p["step"] % 7) :]] if p["step"] % 7 else []
-    focus = ()
     if p["kind"] != "learn":
-        # Draw across this week's verified lessons without inventing replacements.
         lessons = [r for r in week if r["course"]["kind"] == "learn"]
-        # A week of its own for repetition draws on the whole course.
-        available = {z: mem[z] for r in lessons for z, _, _ in r["introduced"]} if lessons else mem
-        prior = set(week[-1]["course"]["focus"]) if week else set()
-        if entry:
-            # The words of the two lessons whose goals come back, then the most urgent ones.
-            made = {x["record"]["course"]["step"]: x["record"] for x in history if x["record"].get("course")}
-            groups = [(made[step], 3) for step in entry["sources"]]
-        else:
-            # One target per skill, then fill by urgency. Keep the test distinct from practice.
-            groups = [(r, 1) for r in lessons]
-        core = tuple(
-            x for r, count in groups for x in select_due(n, {z: mem[z] for z, _, _ in r["introduced"]}, count, prior)
-        )
-        focus = core + select_due(n, available, 8 - len(core), prior | {x.hanzi for x in core})
-        if len(focus) < 6:
-            raise ValueError("review capacity")
         taught = [
             r["course"]["grammar"]
             for r in (week if lessons else [x["record"] for x in history[-56:]])
@@ -229,8 +204,8 @@ def select_material(p, history, mem):
         p["preferred"] = (
             6 if backlog > 14 or p["level"] == 1 else 7 if p["level"] <= 3 else 8
         )
-    p["meanings"] = {x.hanzi: x.gloss for x in focus}
-    p["focus"] = [x.hanzi for x in focus]
+    # The words of a repetition are known when its talks are written, see recalled().
+    p["meanings"], p["focus"] = {}, []
     if entry:
         # Kept with the released lesson. A later edit of the map does not change what it was made for.
         p["goals"] = entry["goals"]
@@ -240,7 +215,18 @@ def select_material(p, history, mem):
         if p["kind"] == "learn":
             p["hsk"] = hsk.ceiling(p["level"], mem)
     starter.extend(p, history)
-    return p, select_due(n, mem, 7, set(p["focus"]))
+    return p, select_due(n, mem, 7)
+
+
+def recalled(n, mem, said):
+    """The words of a repetition: of the known ones its talks say, those that are due first. In the order they are heard."""
+    urgent = {x.hanzi: x.gloss for x in select_due(n, {z: mem[z] for z in said if z in mem}, RECALLED[-1])}
+    return [[z, urgent[z]] for z in dict.fromkeys(said) if z in urgent]
+
+
+def with_words(p, words):
+    """The plan of a repetition, complete with the words its talks brought back."""
+    return p if p["focus"] or not starter.recalls(p) else p | {"focus": [z for z, _ in words], "meanings": {z: g for z, g in words}}
 
 
 def known(mem, p):

@@ -17,16 +17,15 @@ def test_decade():
     for step in range(3650):
         n = step + 1
         p, review = ce.select_material(ce.target(step), history, mem)
+        # The talks of a repetition bring its words back, here the most urgent ones that the warm-up left.
+        warmup = {x.hanzi for x in review}
+        p = ce.with_words(p, ce.recalled(n, mem, [z for z in mem if z not in warmup]))
         assert p["goal"] not in goals
         goals.add(p["goal"])
         levels.add(p["level"])
         assert p["requires"] == (step - 1 if step else None)
         active = [x.hanzi for x in review] + p["focus"]
         assert len(active) == len(set(active))
-        if step % 7 == 6:
-            assert not set(p["focus"]).intersection(
-                history[-1]["record"]["course"]["focus"]
-            )
         assert not (set(active) - mem.keys())
         for z in active:
             mem[z]["active"].append(n)
