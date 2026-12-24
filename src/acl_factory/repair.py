@@ -28,7 +28,9 @@ def straight(z):
 def simplify(value):
     """什麼 becomes 什么 everywhere in an answer. Free models mix both scripts, and the words of the course are simplified."""
     if isinstance(value, str):
-        return straight(value.translate(_SIMPLER))
+        from .story import unlabelled
+
+        return straight(unlabelled(value.translate(_SIMPLER)))
     if isinstance(value, list):
         return [simplify(x) for x in value]
     if isinstance(value, dict):

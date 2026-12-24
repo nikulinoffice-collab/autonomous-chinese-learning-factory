@@ -105,4 +105,4 @@ def test_typing_habits_do_not_spoil_a_draft(tool):  # noqa: F811
 def test_a_refused_line_names_the_limit(tool, wordsfirst):  # noqa: F811
     bad = {"dialogs": [*ONE[1]["dialogs"][:2], ["I am fine", "I'm fine."], ["谢谢你", "Thank you @ all."]]}
     _, sent, _ = run(tool, [ONE[0], bad, {"dialogs": ONE[1]["dialogs"][2:]}, *ONE[2:], FINE, BLIND, OK], 1)
-    assert "only simplified Hanzi, 2-6 of them" in sent[2] and "ENGLISH only letters" in sent[2]
+    assert "NOT_HANZI only simplified Hanzi" in sent[2] and "ENGLISH only letters" in sent[2]

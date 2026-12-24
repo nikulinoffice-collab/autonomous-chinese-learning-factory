@@ -15,6 +15,7 @@ from . import course_map, hsk
 # New words of one lesson. The writer is asked for LEAST to ASKED and tends to take a few more,
 # so up to MOST are accepted instead of writing both talks again.
 LEAST, ASKED, MOST = 6, 8, 12
+UNSAID = 2  # words that no line of the talks has. The check of the lesson allows as many, the examples of the rule bring them.
 WORDS = range(LEAST, MOST + 1)
 
 # Everyday beginner words, easiest first. A lesson may choose from the first open ones,
@@ -177,28 +178,53 @@ ROOM = 800  # tokens for the answer to a request that is no draft, 400 of them f
 SHOWN = 1150  # bytes of known words in a request. More would cut the room for the answer.
 
 
-def recall(known, new=(), shown=SHOWN):
-    """The known words for the writer: the start list, then the latest that fit, as one line."""
-    known = [z for z in known if z not in new]
-    basics = [z for z in GLOSS if z in known]
-    while basics and len(" ".join(basics).encode()) > shown:
-        basics.pop()
-    room = shown - len(" ".join(basics).encode())
-    latest = []
-    for z in reversed([z for z in known if z not in GLOSS]):
-        room -= len(z.encode()) + 1
-        if room < 0:
-            break
-        latest.append(z)
-    return " ".join(basics + latest[::-1])
+UNTAUGHT = "UNKNOWN_WORDS {} was never taught, say it in easier words"
 
 
-def recite(text, known, new=()):
+def recall(known, new=(), shown=SHOWN, first=()):
+    """The known words for the writer as one line: those that suit this lesson, then the start list, then the latest that fit."""
+    first = list(dict.fromkeys(first))
+    left = [z for z in known if z not in new and z not in first]
+    room = shown + 1
+
+    def fit(words):
+        nonlocal room
+        out = []
+        for z in words:
+            room -= len(z.encode()) + 1
+            if room < 0:
+                break
+            out.append(z)
+        return out
+
+    latest = [z for z in left if z not in GLOSS]
+    return " ".join([*fit(first), *fit(z for z in GLOSS if z in left), *fit(latest[::-1])[::-1]])
+
+
+SMALL = re.compile("[a-z]{3,}")
+PLAIN = {*"the that this what who whom where when how and for one two are his her not with from about other someone something each does do say ask tell find out give use names you your they them their there have has had will would can was were did been word words".split()}
+NEAR = 24  # more would push out 我 and 吗
+
+
+def near(p, history):
+    """Known words for the goals of this lesson. Late in the course a request cannot show every word, and 商店 was missing in a talk about the shop."""
+    goals = p.get("goals") or ()
+    about = {w.rstrip("s") for goal in goals for w in SMALL.findall(goal.lower())} - PLAIN
+    same, told = [], []
+    for x in history:
+        rows = x["record"].get("introduced", ())
+        if {*goals} & {*x["record"].get("course", {}).get("goals", ())}:
+            same += [r[0] for r in rows]
+        told += [r[0] for r in rows if about & {w.rstrip("s") for w in SMALL.findall(r[-1].lower())}]
+    return [*dict.fromkeys([*course_map.pieces(p.get("rule")), *same, *told])][:NEAR]
+
+
+def recite(text, known, new=(), first=()):
     """Fill the empty "known" of a request with as many words as the answer leaves room for."""
     from .model_routing import INPUT
 
     room = max(0, min(SHOWN, INPUT - ROOM - len(text.encode())))
-    return text.replace('"known":""', '"known":"' + recall(known, new, room) + '"', 1)
+    return text.replace('"known":""', '"known":"' + recall(known, new, room, first) + '"', 1)
 
 
 def lineage(history):
@@ -359,11 +385,16 @@ def defect(sentence, p, known):
     if not p.get("closed"):
         return None
     extra = unknown(sentence, known)
+    if long := too_long(sentence, p["turn_max"]):
+        return long + (f"; {extra} was never taught" if extra else "")
     if extra:
-        return "UNKNOWN_WORDS " + extra + " was never taught, use only the words listed here"
-    if length(sentence) > p["turn_max"]:
-        return f"TOO_LONG at most {p['turn_max']} Hanzi, names not counted"
+        return UNTAUGHT.format(extra)
     return None
+
+
+def too_long(sentence, most):
+    n = length(sentence)
+    return f"TOO_LONG at most {most} Hanzi, this has {n}, names not counted" if n > most else None
 
 
 def misnamed(sentence, english):

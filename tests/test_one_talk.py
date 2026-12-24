@@ -52,7 +52,7 @@ def test_a_lesson_is_made_of_two_separate_talks(tool):  # noqa: F811
     assert passed and len(sent) == 6
     assert "ZH5" not in sent[0].text and GOALS[0] in sent[0].text and '"words"' in sent[0].text
     second = sent[1].text
-    assert "later the same day" in second and f"Goal of the talk: {GOALS[1]}" in second and '"words"' not in second
+    assert "later the same day" in second and f"Goal of the talk: {GOALS[1]}" in second and "new everyday words" in second
     assert '["Anna","我叫安娜你呢"]' in second or '["安娜","我叫安娜你呢"]' in second or "我叫安娜" in second
     assert [z for z, _ in data["body"]["dialogs"]] == ["你好你叫什么", "我叫安娜你呢", "我叫汤姆", "你好汤姆", "安娜你好吗", "我很好李明呢", "李明很好", "好"]
     taught = [z for z, _ in data["body"]["words"]]
@@ -76,12 +76,15 @@ def test_later_lessons_work_the_same_way(tool):  # noqa: F811
     assert data["body"]["dialogs"][:4] == [[*r] for r in THREE[1]["dialogs"]]
 
 
-def test_the_sample_obeys_the_rules():
-    rows = [["".join(c for c in z if c not in "，。？"), e] for z, e in talk.SAMPLE["dialogs"]]
-    assert {k: v for k, v in story.scene(rows, story.MIN_FIRST).items() if "COPIED" not in v} == {}
+@pytest.mark.parametrize("sample", [talk.TEA, talk.PETS])
+def test_the_sample_obeys_the_rules(sample, monkeypatch):
+    rows = [["".join(c for c in z if c not in "，。？"), e] for z, e in sample["dialogs"]]
     assert not any(story.unsaid(z, e) for z, e in rows) and all(2 <= len(z) <= 6 for z, _ in rows)
     assert "COPIED_SAMPLE" in story.scene(rows, story.MIN_FIRST)["scene"]
-    assert [x.split(": ")[1] for x in talk.SAMPLE["english"]] == [e for _, e in rows]
+    assert [x.split(": ")[1] for x in sample["english"]] == [e for _, e in rows]
+    monkeypatch.setattr(story, "TALK_EXAMPLE", ())
+    monkeypatch.setattr(story, "PET_EXAMPLE", ())
+    assert story.scene(rows, story.MIN_FIRST) == {}
 
 
 # Another writer.
@@ -259,7 +262,6 @@ def test_a_name_does_not_make_a_turn_too_long(tool):  # noqa: F811
     plan = {"closed": True, "turn_max": 6}
     known = set("很 高兴 认识 你 我 叫".split())
     assert starter.defect("很高兴认识你王芳", plan, known) is None and starter.defect("我很高兴认识你", plan, known).startswith("TOO_LONG")
-    assert "names not counted" in sent[0].text and "names not counted" in sent[1].text
 
 
 def test_the_writer_hears_that_nobody_said_hello(tool):  # noqa: F811

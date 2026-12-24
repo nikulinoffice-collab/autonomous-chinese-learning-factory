@@ -123,7 +123,7 @@ def test_a_second_talk_asks_something_new():
 
 def test_the_goals_of_the_first_lesson_are_given(tool):  # noqa: F811
     data, sent, passed = run(tool, [whole(NAMES, HOW), SAYS, FINE, ASK, OK], 1)
-    assert passed and len(sent) == 5 and all(x in sent[0] for x in FIRST) and '"goals"' not in sent[0]
+    assert passed and len(sent) == 5 and FIRST[0] in sent[0] and FIRST[1] not in sent[0] and '"goals"' not in sent[0]
     assert [z for z, _ in data["body"]["words"]] == ["你好", "你", "叫", "什么", "我", "呢", "好", "吗", "很"]
 
 

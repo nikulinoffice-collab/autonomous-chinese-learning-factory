@@ -24,7 +24,7 @@ def test_a_draft_with_twelve_words_becomes_a_lesson(tool):  # noqa: F811
     data, sent, passed = lesson(tool)
     assert passed and len(sent) == 5, sent[1][:900]
     assert {z for z, _ in data["body"]["words"]} == {*TWELVE}
-    assert "6 to 8 in all" in sent[0]  # still the aim
+    assert "at most 7 different everyday words" in sent[0]  # still the aim
 
 
 def test_its_video_has_room_for_every_word(tool):  # noqa: F811

@@ -140,7 +140,7 @@ def test_in_a_grammar_lesson_the_rule_comes_first(tool):  # noqa: F811
     talk1 = [["你好，你叫什么？", "Hello, what's your name?"], ["我叫李明，你呢？", "I'm Li Ming. And you?"], ["我叫安娜。", "I'm Anna."], ["你好，安娜。", "Hello, Anna."]]
     _, sent, _, plan, _ = run(tool, [{"title": "How to Say Your Name", "dialogs": talk1}, {}], 4, WEEK_ONE)
     aim = "use A 是 B where people really need it, for example when they learn each other's names"
-    assert "One rule to teach, no new words. Grammar focus: A 是 B, " in sent[0] and f"Goal of the talk: {aim.replace('A 是 B', 'it')}." in sent[0] and "names what the rule lets them say" in sent[0]
+    assert "One rule to teach, no new words. Grammar focus: A 是 B, " in sent[0] and f"Goal of the talk: {aim.replace('A 是 B', 'it')}." in sent[0]
     assert "nobody shows the rule A 是 B" in sent[1].split('"defects"')[1]
     state = {"body": {"scene": "How to Say Your Job", "dialogs": [["x", "y"]] * 8, "examples": [], "grammar": ""}, "owners": {}, "checked": {}}
     assert f"Goal of the first talk: {aim}. " in script_review.single(state, plan, lambda x: "d", {"茶": 1})
@@ -157,7 +157,7 @@ def test_words_that_are_known_already_are_named(tool):  # noqa: F811
 def test_the_goals_of_the_map_reach_every_request(tool):  # noqa: F811
     _, sent, _, plan, _ = run(tool, [{}] * 3, 2, WEEK_ONE)
     a, b = plan["goals"]
-    assert f"The lesson has two talks, 1: {a}, 2: {b}. Write only talk 1 now." in sent[0] and "HSK level 1 or easier" in sent[0]
+    assert f"Goal of the talk: {a}. " in sent[0] and f"its other talk is to {b}, " in sent[0] and "HSK level 1 or easier" in sent[0]
     assert '"ideas"' not in sent[0] and '"goals"' not in sent[0]
     api = type("Api", (), {"course_plan": plan, "history": {"你": 1}, "correction": None, "verified": []})()
     text = section_repair.prompt({"body": {}, "fix": {}, "drafts": draft.TRIES}, "words", api, "")  # the words first, after three useless answers

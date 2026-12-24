@@ -132,7 +132,7 @@ def test_factory_invents_the_topic_within_the_level(tool, onedraft):
     fix = {"scene": "How to Greet People", "words": [["谢谢", "thank you"]]}
     data, sent, passed = run(tool, [odd, odd, fix, *ONE[1:], FINE, BLIND, OK], 1)
     assert passed and data["body"]["scene"] == "How to Greet People"
-    assert starter.FIRST_TOPIC in sent[0] and all(starter.TITLE_RULE in x for x in sent[:3])
+    assert starter.FIRST_TOPIC in sent[1] and all(starter.TITLE_RULE in x for x in sent[:3])
     assert data["body"]["words"][0] == ["你好", "hello"]  # the checked translation
 
 
@@ -862,6 +862,7 @@ def test_one_useless_repair_starts_the_talk_again():
     assert not put(*first) and s["candidates"]["dialog1"]["rows"][0] and "rebuilt" not in s  # one bad line is repaired
     # A cut answer is not the writer's mistake.
     assert not put(("他很忙", "He is busy."), partial=True) and "failed" not in s["candidates"]["dialog1"]
+    assert not put(("他累吗", "Is he tired?")) and s["candidates"]["dialog1"]["rows"][0]  # one line of four gets another writer
     assert not put(("他好吗", "How is he?"))
     talk = s["candidates"]["dialog1"]
     assert talk["rows"] == [None] * 4 and s["rebuilt"] == 1

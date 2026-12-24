@@ -64,8 +64,8 @@ def test_a_writer_who_takes_what_is_offered_is_never_refused(eight):
     text = dialogue_generation.prompt(s, plan, {})
     assert "Cover missing targets" not in text and '"uncovered"' not in text  # it cannot do both
     free = draft.free_places(s)
-    assert free == 3 and f"take at most {free} different ones" in text and '"said":"你 好 吗 我 很"' in text
-    offered = text.split('"may_add":"')[1].split('"')[0].split()
+    assert free == 3 and f"at most {free} new everyday words" in text and '"known":"你 好 吗 我 很"' in text
+    offered = [z for z in starter.GLOSS if z not in "你 好 吗 我 很 叫 什么 名字 你好".split()]
     # Any three words outside the first talk, from either list, in any order.
     for pick in (["叫", "什么", "名字"], ["叫", *offered[:2]], offered[:3], [offered[5], "名字", offered[9]]):
         s, plan, api = talk_state("你 好 吗 我 很 叫 什么 名字", first)
@@ -91,33 +91,19 @@ def test_hello_counts_once(eight):
 def test_hello_gives_its_place_away(eight):
     s, *_ = talk_state("你 好 你好 吗 我 很 叫 他", ["你好", "你好吗", "我很好", "你叫王芳"])
     assert draft.said(s, draft.spoken(s), ()) == ["你", "好", "你好", "吗", "我", "很", "叫"] and draft.free_places(s) == 2
-    assert "你好" not in draft.offer(talk_state("你 好 吗", [""])[0], {})
 
 
 def test_missing_words_are_still_asked_for_when_nothing_else_may_join():
     s, plan, _ = talk_state("你 好 吗 我 很 叫 什么 名字", ["你好吗", "我很好"] * 2)
     s["body"]["examples"] = []  # the grammar is built on these words
     text = dialogue_generation.prompt(s, plan, {})
-    assert "Nobody has said 叫 什么 名字 yet, use these." in text and "may_add" not in text
-
-
-# 3. The reason names a word, but does not refuse it.
-def test_the_reason_does_not_hide_the_words_it_asks_for():
-    s, plan, _ = talk_state("你 我 吗 是 老师 不", ["你是老师吗", "我是老师"] * 2)
-    offer = lambda why: draft.offer(s, {}, [why])  # noqa: E731
-    assert {"你好", "好"} <= {*offer("REBUILD_CONTEXT write another talk about something else, " + starter.FIRST_TOPIC)}
-    assert "名字" in offer("DUPLICATE_LOCAL 你叫什么名字 is already in this talk, write a different line")
-    assert not {"咖啡", "茶"} & {*offer("REBUILD_CONTEXT write another talk without 咖啡 喝茶, use only the words listed here")}
-    assert not {"咖啡"} & {*offer("these lines failed: UNKNOWN_WORDS 咖啡 was never taught, use only the words listed here")}
-    assert "喝" in offer("without 打包, x")
-    assert "吃" in offer("without 好吃, x") and "好吃" not in offer("without 好吃, x")  # only the word itself
+    assert "Nobody has said 叫 什么 名字 yet, use at least 1 of these." in text and "may_add" not in text
 
 
 def test_a_talk_about_drinks_comes_back_with_hello(tool):  # noqa: F811
     first = [["你是老师吗", "Are you a teacher?"], ["我不是老师", "I'm not a teacher."], ["你是学生吗", "Are you a student?"], ["我是学生", "I'm a student."]]
     _, sent, _ = run(tool, [whole(first, DRINKS), {}], 1)
-    offered = sent[1].split('"may_add":"')[1].split('"')[0].split()
-    assert starter.FIRST_TOPIC in sent[1] and "你好" in offered
+    assert starter.FIRST_TOPIC in sent[1] and "你好" in starter.FIRST_TOPIC
 
 
 # 4. The mark of the writer.

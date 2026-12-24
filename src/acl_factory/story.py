@@ -58,6 +58,13 @@ TALK_EXAMPLE = (
     ("喝，谢谢。", "Yes, thank you."),
     ("不客气。", "You're welcome."),
 )
+# The same for a lesson that is about tea itself.
+PET_EXAMPLE = (
+    ("你有狗吗？", "Do you have a dog?"),
+    ("没有，我有猫。", "No, I have a cat."),
+    ("猫大吗？", "Is it big?"),
+    ("不大，很小。", "No, it's small."),
+)
 
 
 def sample(p):
@@ -200,6 +207,23 @@ def settled(z, text):
     return text
 
 
+LABEL = re.compile(r"\s*(?:" + "|".join([*NAMES, *NAMES.values()]) + r"|[AB])\s*[：:]\s*")
+
+
+def unlabelled(line):
+    """安娜：你好. The request asks for the speaker in the English draft, and the writer goes on with it in Chinese."""
+    m = LABEL.match(line)
+    return line[m.end() :] if m else line
+
+
+def foreign(line):
+    """What is wrong with a Chinese line that is not Hanzi alone."""
+    if not re.search(r"\w", str(line)):
+        return "EMPTY write this line"
+    named = ", ".join(f"{e} is {z}" for z, e in NAMES.items() if e in str(line))
+    return "NOT_HANZI only simplified Hanzi" + (f", names too: {named}" if named else "")
+
+
 def polish(z, english):
     """Restore the capital and the end mark. They also set the voice's intonation."""
     text = english.strip()
@@ -209,7 +233,8 @@ def polish(z, english):
     z = "".join(re.findall("[一-鿿]", z))
     # "Tom, I'm good." The writer put the speaker into the translation.
     label = re.match(r"(" + "|".join(NAMES.values()) + r")[,:] (?=\S)", text)
-    if label and not any(e == label[1] and n in z for n, e in NAMES.items()):
+    own = SELF.search(z)
+    if label and (not any(e == label[1] and n in z for n, e in NAMES.items()) or (own and NAMES[own[1]] == label[1])):
         text = text[label.end() :]
     text = settled(z, text)
     if "你好吗" in z:
@@ -315,6 +340,8 @@ def unsaid(z, english):
         return "NO_QUESTION the English asks, the Chinese does not: end with 吗 or 你呢, or use a question word"
     if re.search(f"我(?:{PEOPLE})", z):
         return "NOT_CHINESE say 我叫 before a name"
+    if len(SELF.findall(z)) > 1:
+        return "SAID_TWICE the name comes twice in one turn, say it once"
     if re.fullmatch(f"(?:你好)?(?:{PEOPLE})?怎么样", z) and HOW.search(english):
         return "NOT_CHINESE ask 你怎么样 or 你好吗, say who"
     if PLAIN_GOOD.search(z):
@@ -393,8 +420,8 @@ def scene(rows, least=MIN_HANZI):
     if any(z in copied for z, _ in rows):
         return {"scene": "COPIED_SAMPLE"}
     simple = {re.sub("，", "", z) for z, _ in FIRST_EXAMPLE + FIRST_AGAIN}
-    tea = {"".join(re.findall("[一-鿿]", z)) for z, _ in TALK_EXAMPLE}
-    if sum(z in simple for z, _ in rows) > 2 or sum(z in tea for z, _ in rows) > 2:
+    samples = [simple, *({"".join(re.findall("[一-鿿]", z)) for z, _ in e} for e in (TALK_EXAMPLE, PET_EXAMPLE))]
+    if any(sum(z in lines for z, _ in rows) > 2 for lines in samples):
         return {"scene": "COPIED_SAMPLE write about something else"}
     loose = [i for i, (z, _) in enumerate(rows) if not SPOKEN.search(z)]
     if len(loose) > 2:

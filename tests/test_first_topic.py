@@ -57,7 +57,7 @@ def test_the_title_of_the_first_lesson(title, ok):
 
 def test_the_request_says_what_comes_first(tool):  # noqa: F811
     _, sent, _ = run(tool, [{}], 1)
-    assert "this is the first lesson" in sent[0] and '"title"' in sent[0] and '"scene"' not in sent[0]
+    assert "Lesson 1 for Americans who know no Chinese yet" in sent[0] and '"title"' in sent[0] and '"scene"' not in sent[0]
     # The sample of the measured request is about tea. Told not to copy it, the models did not (36 first talks).
     task = sent[0].replace(sent[0].split("Sample of the method")[1].split("Fill JSON")[0], "")
     assert not any(w in task for w in ("茶", "咖啡", "coffee", "drink", "shop"))
@@ -80,8 +80,8 @@ def test_a_draft_about_drinks_comes_back_with_the_reason(tool):  # noqa: F811
 @pytest.mark.parametrize("first,second", [(MEET, DRINKS), (DRINKS, MEET)])
 def test_the_talk_about_people_stays(tool, first, second, eight):  # noqa: F811
     data, sent, passed = run(tool, [whole(first, second), {"dialogs": DRINKS}, {"dialogs": AGAIN}, GRAMMAR, FINE, ASK, OK], 1)
-    assert "write another talk about something else, this is the first lesson" in sent[1] and "Topic: this is the first lesson" in sent[1]
-    assert "FIRST_LESSON" in sent[2] or "UNKNOWN_WORDS" in sent[2]
+    assert "write another talk about something else, this is the first lesson" in sent[1]
+    assert "FIRST_LESSON" in sent[2] or "UNKNOWN_WORDS" in sent[2] or "NO_ROOM" in sent[2]
     lines = [z for z, _ in data["body"]["dialogs"]]
     assert passed and MEET[2][0].strip("？") in lines and not any("茶" in z for z in lines) and len(sent) == 7
 
@@ -118,8 +118,8 @@ def test_the_sample_is_a_good_talk(monkeypatch):
 def test_the_sample_gets_short_when_much_is_known(tool):  # noqa: F811
     _, sent, _ = run(tool, [{}], 1)
     assert "Sample of the method" in sent[0]
-    long = {"fix": {"words": [["dialogs", "x" * 900]]}, "body": {}}
-    api = SimpleNamespace(course_plan=PLAN | {"turn_max": 6}, history={})
+    long = {"fix": {"words": [["dialogs", "x" * 1500]]}, "body": {}}
+    api = SimpleNamespace(course_plan=PLAN | {"turn_max": 6}, history={}, verified=[])
     assert "Sample of the method" not in draft.prompt(long, api, "") and '"english"' in draft.prompt(long, api, "")
 
 

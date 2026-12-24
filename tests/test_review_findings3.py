@@ -248,7 +248,7 @@ def test_words_come_back_when_repairs_do_not_help():
     words, first, own = OWN
     s, before, _ = second([["安娜你好吗", "Anna, how are you?"], ["我是老师", "I'm a teacher."], ["", ""], ["你好安娜", "Hello, Anna."]], words, first, own)
     assert "老师" in s["talk_words"]
-    for _ in range(dialogue_generation.REPAIRS):
+    for _ in range(dialogue_generation.REPAIRS + 1):
         again(s, [["", ""]])
     assert s["candidates"]["dialog2"]["rows"] == [None] * 4 and s["body"]["words"] == before
 

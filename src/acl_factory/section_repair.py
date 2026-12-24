@@ -77,7 +77,7 @@ def row_fault(why, row, p):
     return {
         "duplicate": f"{z} is already in the lesson, write a new sentence about another person or thing",
         "pair": "give two texts, the Chinese sentence and its English translation",
-        "hanzi characters": "only simplified Hanzi in the Chinese sentence",
+        "hanzi characters": story.foreign(row[0] if isinstance(row, list) and row else "?a").split(" ", 1)[1] + " in the Chinese sentence",
         "hanzi length": f"2-{p.get('turn_max') or bounds('examples', p)[1]} Hanzi",
         "English field": "plain English sentence, 1-8 words, only letters and ,.!?'-",
     }.get(why, why)

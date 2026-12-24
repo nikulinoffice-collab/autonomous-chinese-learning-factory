@@ -7,7 +7,7 @@ import time
 from . import agents, course_map, readings, repair, script_state, starter, story
 
 VERSION = "161.1"
-REPAIRS = 1  # that brought nothing. Then the talk itself is wrong, not one line of it.
+REPAIRS = 1  # that brought nothing. Then the talk itself is wrong, not one line of it. A single line gets another model first.
 PATCHED = 1  # wrong lines of a new talk that are written again. With more of them another model writes the whole talk.
 
 
@@ -41,7 +41,8 @@ def vocabulary(s, api):
     return {w for w, _ in s["body"]["words"]} | set(api.history)
 
 
-def prompt(s, p, learned=()):
+def prompt(s, p, learned=(), near=()):
+    """near: known words that suit the goals. The request cannot show every word of a long course."""
     from . import draft, talk
 
     key, c, missing = plan(s)
@@ -54,10 +55,11 @@ def prompt(s, p, learned=()):
     if p.get("closed") and len(missing) == 4:
         part = int(key == "dialog2")
         aims = starter.aims(p, s)
-        aim = aims[part] if aims else f"what the title promises, part {part + 1}"
-        free = draft.free_places(s, learned)
-        more = draft.offer(s, learned, c["errors"].values()) if free > 0 else []
-        return talk.again(s, p, key, prior, aim, learned, free, more, draft.said(s, draft.spoken(s), learned))
+        aim = aims[part] if aims else f"{talk.PROMISED}, part {part + 1}"
+        said = draft.said(s, draft.spoken(s), learned)
+        free = draft.free_places(s, learned, starter.goal_words(part, said) if starter.newcomer(p, learned) else ())
+        least = min(free, draft.LEAST - draft.UNSAID - len(said))  # else the lesson is refused at the very end
+        return talk.again(s, p, key, prior, aim, learned, (least, free), said, near)
     known = [z for z, _ in prior] + [r[0] for r in c["rows"] if r]
     words = s["body"]["words"]
     needed = [w for w, _ in words if not any(w in z for z in known)]
@@ -123,7 +125,7 @@ def prompt(s, p, learned=()):
         + repair.compact(schema)
     )
     # Known words that find no place are still accepted.
-    return starter.recite(text, learned, dict(words))
+    return starter.recite(text, learned, dict(words), [z for z in near if z not in dict(words)])
 
 
 def prefix(raw, limit):
@@ -172,11 +174,20 @@ def row_value(row, p):
 
 
 def rebuild(s, key, c, errors, again=False):
-    """After a useless repair the lines that stayed are dropped too."""
-    c["failed"] = REPAIRS if again else c.get("failed", 0) + 1
-    if c["failed"] < REPAIRS:
+    """After a useless repair the lines that stayed are dropped too. The last bad one of four goes to one more model."""
+    c["failed"] = c.get("failed", 0) + 1
+    if not again and c["failed"] < REPAIRS + (c["rows"].count(None) == 1):
         return
     anew(s, key, errors)
+
+
+def remember(c, errors):
+    """The next writer of a line hears every reason, or it repeats the first mistake."""
+    told = c.setdefault("told", {})
+    for i, why in errors.items():
+        told[i] = list(dict.fromkeys([why, *told.get(i, [])]))[:2]
+        errors[i] = "; ".join(told[i])
+    return errors
 
 
 def anew(s, key, errors):
@@ -200,10 +211,26 @@ def ruleless(rule, s, key, prior, rows, edited=()):
     return {} if missed[key] > 2 and course_map.shown(rule, other) else {"scene": why}
 
 
+def misread(exc, raw, p):
+    """Why a row cannot be taken at all."""
+    if str(exc) == "pair":
+        return "PAIR two texts, Chinese and English"
+    if str(exc) == "English field":
+        return f"ENGLISH only letters and ,.!?'-, at most {story.ENGLISH_WORDS} words"
+    if str(exc) == "hanzi length":
+        z = agents.normalize_hanzi(agents.join_clauses(raw[0]), 0, 999)
+        most = p.get("turn_max", p["limit"])
+        return starter.too_long(z, most) or f"TOO_LONG at most {most} Hanzi with one name"
+    if str(exc) == "pinyin":
+        return "RARE_HANZI use common words"
+    return story.foreign(raw[0] if isinstance(raw, list) and raw else "")
+
+
 def accept(data, s, api, review, apply, author, partial=False):
     from . import draft
 
     key, c, missing = plan(s)
+    listed = data.get("words")
     data = {k: v for k, v in data.items() if k not in ("plan", "english", "words")}
     rows = data.get("dialogs")
     if (
@@ -223,6 +250,7 @@ def accept(data, s, api, review, apply, author, partial=False):
     base = c.setdefault("words", s["body"]["words"])
     if len(missing) == 4:
         c["new"] = True  # written as a whole, in a length edit too
+        draft.bring(listed, c, s, api)
     forbidden = {z for z, _ in prior}
     used = {row[0] for row in c["rows"] if row}
     errors, refused = {}, []
@@ -231,15 +259,11 @@ def accept(data, s, api, review, apply, author, partial=False):
         try:
             row = row_value(raw, api.course_plan)
         except (TypeError, ValueError, KeyError, IndexError) as exc:
-            most = api.course_plan.get("turn_max", api.course_plan["limit"])
-            errors[str(i + 1)] = {
-                "pair": "PAIR two texts, Chinese and English",
-                "English field": f"ENGLISH only letters and ,.!?'-, at most {story.ENGLISH_WORDS} words",
-            }.get(str(exc), f"HANZI_OR_LENGTH only simplified Hanzi, 2-{most} of them")
+            errors[str(i + 1)] = misread(exc, raw, api.course_plan)
             continue
         words = s["body"]["words"]
         draft.admit(row[0], s, api)
-        why = starter.defect(row[0], api.course_plan, vocabulary(s, api)) or (
+        why = draft.refusal(row[0], s, api) or (
             starter.misnamed(*row) if api.course_plan.get("closed") else None
         )
         if why:
@@ -264,7 +288,7 @@ def accept(data, s, api, review, apply, author, partial=False):
         used.add(row[0])
         c["rows"][i] = row
         c["by"][i] = author
-    c["errors"] = errors
+    c["errors"] = remember(c, errors)
     c["refused"] = refused
     api.measurements.update(
         received_rows=len(rows),
@@ -309,7 +333,7 @@ def accept(data, s, api, review, apply, author, partial=False):
         else:
             for i in defects:
                 c["rows"][int(i) - 1] = c["by"][int(i) - 1] = None
-        c["errors"] = defects
+        c["errors"] = remember(c, defects)
         api.measurements["error_codes"] = sorted(
             {x.split()[0] for x in defects.values()}
         )
