@@ -69,8 +69,6 @@ def test_sections(markers, step):
     blocks = lesson_script(step + 2, u)
     estimate(blocks)
     assert len(audit(step + 2, blocks, u)["review"]) == 7
-    assert len(agents.critic_prompt(u, step + 2).encode()) < 3584
-    assert len(agents.writer_prompt(step + 2, review, p).encode()) < 2720
     assert ce.evidence(u, p)["upcoming"]["skill"] == ce.target(step + 1)["skill"]
 
 

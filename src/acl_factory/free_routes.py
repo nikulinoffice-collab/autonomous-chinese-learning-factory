@@ -171,10 +171,10 @@ def check_router(api):
 def prepare(api, pool, routes):
     from .lesson_budget import RemoteLedger
 
-    if not isinstance(api.ledger, RemoteLedger):
-        return pool
     api.smart = True
     api.probes = {}
+    if not isinstance(api.ledger, RemoteLedger):
+        return pool
     api.resources = {k: dict(v) for k, v in (api.resources or {}).items()}
     output = []
     for route in pool:

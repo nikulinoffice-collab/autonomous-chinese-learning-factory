@@ -10,7 +10,6 @@ from .agents import identity
 from .gateway import ROUTES, Denied
 
 OR = "openrouter/free"
-WEIGHTS = (35, 25, 20, 10, 10)
 
 
 class Catalogue(list):
@@ -70,24 +69,6 @@ def fetch_free():
     return []
 
 
-def score(events, role, model):
-    rows = [e for e in events if e["role"] == role and e["model"] == model][-30:]
-
-    def quality(k):
-        vals = [x[k] for x in rows if x.get(k) is not None]
-        return (sum(vals) + 1) / (len(vals) + 2)
-
-    return round(
-        sum(
-            w * quality(k)
-            for w, k in zip(
-                WEIGHTS, ("ok", "language", "format", "economy", "speed"), strict=True
-            )
-        ),
-        2,
-    )
-
-
 def remaining(api, route):
     name = ROUTES[route][0]
     r = (api.resources or {}).get(name, {})
@@ -99,11 +80,10 @@ def remaining(api, route):
 TALKS = ("words", "dialog1", "dialog2")
 
 
-def choose(api, pool, role, authors, events, avoid):
+def choose(api, pool, role, authors, events):
     from .free_routes import GROQ, TRIED, WRITERS, groq_targets, last_reviewer, weak_reviewer
 
     review = role == "review"
-    smart = getattr(api, "smart", False)
     choices = []
     for route in pool:
         slots = remaining(api, route)
@@ -117,8 +97,7 @@ def choose(api, pool, role, authors, events, avoid):
                 and (
                     r == OR
                     or (
-                        smart
-                        and r == GROQ
+                        r == GROQ
                         and any(
                             identity(m) not in authors and (route != GROQ or m != GROQ)
                             for m in groq_targets(api)
@@ -132,13 +111,13 @@ def choose(api, pool, role, authors, events, avoid):
             continue
         targets = (
             groq_targets(api)
-            if smart and route == GROQ
+            if route == GROQ
             else [ROUTES[route][-1]]
         )
-        if route == OR and (review or avoid or events or getattr(api, "smart", False)):
+        if route == OR:
             if not hasattr(api, "free_ids"):
                 api.free_ids = fetch_free()
-            targets = api.free_ids + ([] if getattr(api, "smart", False) else [OR])
+            targets = list(api.free_ids)
         for key in targets:
             params = getattr(getattr(api, "free_ids", None), "params", {})
             if key in params and "max_tokens" not in params[key]:
@@ -146,7 +125,7 @@ def choose(api, pool, role, authors, events, avoid):
             if (
                 route == OR
                 and key in getattr(getattr(api, "free_ids", None), "review_only", ())
-                and not (smart and review)
+                and not review
             ):
                 continue
             if key in getattr(api, "quarantined", ()):
@@ -154,99 +133,51 @@ def choose(api, pool, role, authors, events, avoid):
             name = identity(key)
             if review and (name in authors or weak_reviewer(name)):
                 continue
-            if key != OR and name in avoid:
-                continue
             if key in api.unavailable:
                 continue
-            if getattr(api, "smart", False):
-                from .free_routes import weight
+            from .free_routes import weight
 
-                if not review and last_reviewer(api, authors, name):
-                    continue
-                provider = ROUTES[route][0]
-                rank = weight(events, role, name, provider)
-                if rank is None:
-                    continue
-                if role in TALKS and name in WRITERS:
-                    rank += WRITERS[name] - TRIED * getattr(api, "tried", {}).get(name, 0)
-                    if provider == "openrouter" and api.rate_state.get(provider, 0) >= 2:
-                        rank -= 12
-                    choices.append((rank, slots, route, key))
-                    continue
-                if role in TALKS:
-                    rank -= TRIED * getattr(api, "tried", {}).get(name, 0)
-                if key in params and "reasoning" in params[key]:
-                    # Thinking that cannot be switched off uses up our short answers.
-                    rank -= 28 if key in getattr(api.free_ids, "thinking", ()) else 14
-                if route == OR and not review:
-                    rank -= 3
-                if route != OR and review:
-                    rank += 4
-                if provider == "cloudflare" and role in ("dialog1", "dialog2"):
-                    rank += 6
-                if provider == "groq" and review:
-                    rank += 24 if key.startswith("qwen/") else 4 if key == GROQ else 14
-                if provider == "groq" and not review:
-                    # The larger model writes first and Qwen reviews.
-                    if key != GROQ:
-                        rank += 10 if key.startswith("qwen/") else 12
-                    else:
-                        rank += 8 if role == "grammar" else -4
+            if not review and last_reviewer(api, authors, name):
+                continue
+            provider = ROUTES[route][0]
+            rank = weight(events, role, name, provider)
+            if rank is None:
+                continue
+            if role in TALKS and name in WRITERS:
+                rank += WRITERS[name] - TRIED * getattr(api, "tried", {}).get(name, 0)
                 if provider == "openrouter" and api.rate_state.get(provider, 0) >= 2:
                     rank -= 12
-            else:
-                # Prefer independent providers for review, keep the router as fallback.
-                rank = score(events, role, name)
-                if getattr(api, "v161", False):
-                    from .dialogue_generation import quality
-
-                    rank = quality(events, role, name)
-                    rank -= 12 * api.profile.get("routes", {}).get(key, {}).get(
-                        "zeros", 0
-                    )
-                if getattr(api, "split", False):
-                    # Short structured tasks favour routes without reasoning. Never
-                    # send a rejected optional parameter again on the same model.
-                    if key in params and "reasoning" in params[key]:
-                        options = (
-                            getattr(api, "profile", {}).get("routes", {}).get(key, {})
-                        )
-                        if not options.get("omit_reasoning"):
-                            rank -= 10
-                    recent = [
-                        e
-                        for e in events
-                        if e["role"] == role
-                        and e["model"] == name
-                        and "code" in e
-                        and e.get("sent", True)
-                    ][-5:]
-                    rank -= 12 * sum(
-                        e["code"] in ("length", "schema", "fields", "400_output")
-                        for e in recent
-                    )
-                    if key == OR and len(targets) > 1:
-                        rank -= 12
-                if key == OR and (review or avoid):
-                    rank -= 25
-                if review and route != OR:
-                    rank += 8
-                if not review and route == OR:
-                    rank += 5
+                choices.append((rank, slots, route, key))
+                continue
+            if role in TALKS:
+                rank -= TRIED * getattr(api, "tried", {}).get(name, 0)
+            if key in params and "reasoning" in params[key]:
+                # Thinking that cannot be switched off uses up our short answers.
+                rank -= 28 if key in getattr(api.free_ids, "thinking", ()) else 14
+            if route == OR and not review:
+                rank -= 3
+            if route != OR and review:
+                rank += 4
+            if provider == "cloudflare" and role in ("dialog1", "dialog2"):
+                rank += 6
+            if provider == "groq" and review:
+                rank += 24 if key.startswith("qwen/") else 4 if key == GROQ else 14
+            if provider == "groq" and not review:
+                # The larger model writes first and Qwen reviews.
+                if key != GROQ:
+                    rank += 10 if key.startswith("qwen/") else 12
+                else:
+                    rank += 8 if role == "grammar" else -4
+            if provider == "openrouter" and api.rate_state.get(provider, 0) >= 2:
+                rank -= 12
             choices.append((rank, slots, route, key))
     if not choices:
         return None
     route, key = max(choices)[2:]
-    if getattr(api, "split", False):
-        # A new model must not repeat a known bad toggle on this task.
-        api.skip_reasoning_toggle = any(
-            e.get("code") == "400_reasoning"
-            and (
-                (e["role"] == role and not getattr(api, "v161", False))
-                or e["model"] == identity(key)
-            )
-            for e in events
-        )
+    # A new model must not repeat a known bad toggle on this task.
+    api.skip_reasoning_toggle = any(
+        e.get("code") == "400_reasoning" and e["model"] == identity(key) for e in events
+    )
     return route, key
 
 
@@ -306,11 +237,10 @@ def invoke(api, route, key, text, role):
     api.direct_free = key if route == OR and key != OR else None
     api.structured_review = role == "review"
     api.groq_model = None
-    if getattr(api, "smart", False):
-        if api.structured_review:
-            api.profile["review_model"] = key
-        if ROUTES[route][0] == "groq":
-            api.groq_model = key
+    if api.structured_review:
+        api.profile["review_model"] = key
+    if ROUTES[route][0] == "groq":
+        api.groq_model = key
     limit = output_limit(role, getattr(api, "profile", {}), text)
     api.roomy = roomy(api, key)
     if (role == "words" or getattr(api, "talking", False)) and api.groq_model and "gpt-oss" in key:
@@ -351,11 +281,7 @@ def invoke(api, route, key, text, role):
             raw = api.generate(route, text, limit)
     except Denied as exc:
         api.unavailable.add(key)
-        if (
-            getattr(api, "split", False)
-            and str(exc) == "incomplete"
-            and api.models.get(route)
-        ):
+        if str(exc) == "incomplete" and api.models.get(route):
             api.failed_identity = identity(api.models[route])
         if (
             str(exc)
@@ -374,11 +300,7 @@ def invoke(api, route, key, text, role):
     actual = identity(api.models[route])
     if actual in ("", "auto", "free", "unknown", "default", "router"):
         raise Denied("anonymous")
-    if (
-        getattr(api, "smart", False)
-        and route != OR
-        and actual != identity(api.groq_model or ROUTES[route][-1])
-    ):
+    if route != OR and actual != identity(api.groq_model or ROUTES[route][-1]):
         raise Denied("model mismatch")
     if key != OR and route == OR and actual != identity(key):
         raise Denied("model mismatch")

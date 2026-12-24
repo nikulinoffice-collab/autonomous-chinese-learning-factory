@@ -26,11 +26,3 @@ def lesson_at(n):
         phrases=(),
         review=(),
     )
-
-
-def objective(n):
-    if n <= len(CATALOG):
-        return ""
-    from .course_engine import target, brief
-
-    return brief(target(n - 1), ())

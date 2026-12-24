@@ -144,7 +144,7 @@ def test_a_word_nobody_said_leaves_the_lesson():
 def words(talk, listed=(), known=()):
     api = SimpleNamespace(history=dict.fromkeys(known))
     lines = talk.split("|")
-    return [z for z, _ in draft.words_of(lines, draft.listed_words(listed, api), api.history)]
+    return [z for z, _ in draft.survey(lines, draft.listed_words(listed, api), api.history)[0]]
 
 
 def test_words_are_cut_the_way_they_are_said():

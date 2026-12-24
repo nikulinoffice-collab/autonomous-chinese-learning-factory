@@ -3,26 +3,12 @@ import pytest
 from acl_factory import agents, directed, memory, recovery, gateway
 
 
-def test_quota_gate():
-    r = {"openrouter": {"ready": False, "used": 7}, "zai": {"ready": True, "used": 5}}
-    with pytest.raises(ValueError, match="capacity"):
-        agents.eligible(agents.ROUTES, r)
-    r["openrouter"] = {"ready": True, "used": 5}
-    assert agents.eligible(agents.ROUTES, r)[0] == "openrouter/free"
-    r["zai"]["ready"] = False
-    assert agents.eligible(agents.ROUTES, r) == ["openrouter/free"]
-    r["openrouter"]["used"] = 6
-    with pytest.raises(ValueError):
-        agents.eligible(agents.ROUTES, r)
-
-
 def test_repair_field(markers):
     request = dict(issue="section overflow 7 -14", prior=memory.payload(markers))
-    prompt, (_, field, pos) = agents.acoustic_prompt(request, 2)
-    assert "shorten" in prompt and field == "dialogs" and 4 <= pos <= 7
+    field, pos = agents.longest(request)
+    assert field == "dialogs" and 4 <= pos <= 7
     request.update(issue="section underfill 11 8")
-    prompt, (_, field, pos) = agents.acoustic_prompt(request, 2)
-    assert "expand" in prompt and field == "homework" and pos is None
+    assert agents.longest(request) == ("homework", None)
 
 
 @pytest.mark.parametrize("tries", [0, 1, 2])

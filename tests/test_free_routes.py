@@ -130,9 +130,9 @@ def test_independent_route(monkeypatch):
     api.rate_state = {"openrouter": 2}
     api.free_ids = ["demo/model:free"]
     pool = f.prepare(api, [f.OR, f.CF], gateway.ROUTES)
-    assert routing.choose(api, pool, "dialog2", set(), [], set())[0] == f.CF
+    assert routing.choose(api, pool, "dialog2", set(), [])[0] == f.CF
     assert (
-        routing.choose(api, pool, "review", {identity(f.CF_MODEL)}, [], set())[0]
+        routing.choose(api, pool, "review", {identity(f.CF_MODEL)}, [])[0]
         == f.OR
     )
 
@@ -157,7 +157,7 @@ def test_cloudflare_body(monkeypatch):
         }
 
     api = gateway.Budget(tx, ledger=l)
-    api.lesson_mode = api.v161 = api.smart = True
+    api.lesson_mode = api.smart = True
     api.rate_state = {}
     api.probes = {"cloudflare": {"listed": True}}
     assert api.generate(f.CF, "x", 800) == "{}"
@@ -182,7 +182,7 @@ def test_rejection_observed(monkeypatch):
         ledger=ledger,
     )
     api.rate_state = {}
-    api.lesson_mode = api.v161 = True
+    api.lesson_mode = api.smart = True
     api.direct_free = "demo/model:free"
     api.free_ids = [api.direct_free]
     with pytest.raises(gateway.Denied):

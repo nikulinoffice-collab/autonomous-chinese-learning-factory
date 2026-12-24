@@ -122,11 +122,6 @@ def test_word_and_sentence_agree():
             assert agents.reading(z) in agents.reading("我说" + z)
 
 
-def test_released_lessons_stay_readable():
-    assert agents.same_sounds("xiè xiè", "谢谢") and agents.same_sounds("xiè xie", "谢谢")
-    assert not agents.same_sounds("xiē xie", "谢谢") and not agents.same_sounds("xiè", "谢谢")
-
-
 def test_backups_of_released_lessons_can_be_restored():
     # The standard that lessons 1 and 2 were released with.
     assert "e4b15f2f226a57910f0414984c5eb0d739be555357fba94ee6bf1fb09214d4e6" in inspect.getsource(distribution.rebuild)

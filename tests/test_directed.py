@@ -5,10 +5,10 @@ from uuid import uuid4
 import pytest
 
 from acl_factory import agents
-from acl_factory.directed import ENDS, fit, key
+from acl_factory.directed import fit, key
 from acl_factory.gateway import Budget, Denied
 from acl_factory.lesson_budget import RemoteLedger
-from acl_factory.lesson_v2 import generate, lesson_script
+from acl_factory.lesson_v2 import ENDS, lesson_script
 from acl_factory.script_qa import audit, evidence, preflight
 
 
@@ -90,87 +90,27 @@ def answer(model, text):
     )
 
 
-@pytest.fixture
-def stub(monkeypatch, markers):
-    monkeypatch.setattr(agents, "parse", lambda raw, review: markers)
-    return markers
-
-
-def test_price_and_critic(accounts, stub):
+def test_price(accounts):
     def respond(host, path, token, body):
-        if host == "openrouter.ai":
-            assert body["provider"]["max_price"] == {"prompt": 0, "completion": 0}
-            assert body["model"] == "openrouter/free"
-            assert "Independently" in body["messages"][0]["content"]
-            return answer("other/critic", "PASS")
-        assert body["model"] == "glm-4.7-flash"
+        assert body["provider"]["max_price"] == {"prompt": 0, "completion": 0}
         return answer(body["model"], "{}")
 
     api = Budget(transport=respond, ledger=accounts)
-    data, source, trace = generate(1, api)
-    assert source == "glm-4.7-flash" and trace[-1] == "reviewed by openrouter/free"
-    blocks = lesson_script(1, data)
-    for group in blocks:
-        assert group
-    assert data.rule in [line.text for line in blocks[5]]
-    assert data.examples[0].hanzi in [line.text for line in blocks[9]]
-    assert accounts.request.call_count == 4
+    api.lesson_mode = True
+    assert api.generate("openrouter/free", "abc", 10) == "{}"
+    assert accounts.request.call_count == 2  # reserved before, reported after
     with pytest.raises(Denied, match="not_free"):
         api.generate("cf/gpt-oss-20b", "abc", 10)
 
 
-def test_failover(accounts, stub):
-    transport = Mock(
-        side_effect=[
-            (429, {}, {"Retry-After": "120"}),
-            (503, {}, {}),
-            answer("openai/gpt-oss-20b", "{}"),
-            answer("@cf/openai/gpt-oss-120b", "PASS"),
-        ]
-    )
-    api = Budget(transport=transport, ledger=accounts)
-    _, source, trace = generate(1, api)
-    assert source == "openai/gpt-oss-20b" and trace[-1] == "reviewed by cf/gpt-oss-120b"
-    assert accounts.request.call_args_list[1].kwargs["wait"] == 120
-    assert "a" * 32 in transport.call_args.args[1]
-    assert sum(api.calls.values()) == 4
-
-
-def test_outage_and_quota(accounts):
-    transport = Mock(return_value=(429, {}, {}))
-    with pytest.raises(ValueError, match="defer"):
-        generate(2, Budget(transport, ledger=accounts))
-    assert transport.call_count <= 4
+def test_no_request_without_a_reservation(accounts):
     for reason in ("quota", "disabled", "broken"):
         accounts.request.side_effect = None
         accounts.request.return_value = reason
         api = Budget(transport=Mock(), ledger=accounts)
-        with pytest.raises(ValueError):
-            generate(1, api)
+        with pytest.raises(Denied):
+            api.generate("openrouter/free", "abc", 10)
         api.transport.assert_not_called()
-
-
-def test_no_self_review(accounts, monkeypatch, stub):
-    monkeypatch.delenv("GROQ_API_KEY")
-    monkeypatch.delenv("CLOUDFLARE_API_TOKEN")
-    for model, decision in [
-        ("z-ai/glm-4.7-flash:free", "PASS"),
-        ("other/critic", "FAIL"),
-    ]:
-        transport = Mock(
-            side_effect=[
-                answer("glm-4.7-flash", "{}"),
-                answer(model, decision),
-            ]
-            * 2
-        )
-        with pytest.raises(ValueError):
-            generate(1, Budget(transport, ledger=accounts))
-    monkeypatch.delenv("OPENROUTER_API_KEY")
-    api = Budget(transport=Mock(), ledger=accounts)
-    with pytest.raises(ValueError):
-        generate(1, api)
-    api.transport.assert_not_called()
 
 
 def test_overflow(tmp_path, markers):
@@ -184,57 +124,7 @@ def test_overflow(tmp_path, markers):
         fit(blocks, 1, tmp_path)
 
 
-def test_free_router_requires_distinct_models(accounts, monkeypatch, stub):
-    for k in ("GROQ_API_KEY", "CLOUDFLARE_API_TOKEN", "ZAI_API_KEY"):
-        monkeypatch.delenv(k)
-    for model, expected in [
-        ("example/author:free", "local"),
-        ("example/critic:free", "openrouter/free"),
-    ]:
-        api = Budget(
-            transport=Mock(
-                side_effect=[
-                    answer("example/author:free", "{}"),
-                    answer(model, "PASS"),
-                ]
-            ),
-            ledger=accounts,
-        )
-        if expected == "local":
-            with pytest.raises(ValueError):
-                generate(1, api)
-        else:
-            assert generate(1, api)[1] == expected
-        assert api.transport.call_args_list[0].args[3]["response_format"] == {
-            "type": "json_object"
-        }
-
-
 def test_no_generation_at_start(monkeypatch):
     monkeypatch.setattr(Budget, "generate", Mock(side_effect=AssertionError))
     assert preflight() == 30
-    assert agents.previous(1, Mock()) == ()
     Budget.generate.assert_not_called()
-
-
-def test_archive_gap():
-    import io
-    import zipfile
-
-    data = io.BytesIO()
-    with zipfile.ZipFile(data, "w") as archive:
-        archive.writestr("teaching.json", '{"lesson":-1}')
-    store = Mock()
-    store.request.return_value = data.getvalue()
-    with pytest.raises(ValueError, match="identity"):
-        agents.previous(2, store)
-    store.request.assert_called_once_with(
-        "GET", "authenticated/mandarin-private/01.zip"
-    )
-
-
-def test_refuse_invalid_without_fallback(accounts):
-    response = Mock(return_value=answer("writer", "{}"))
-    with pytest.raises(ValueError, match="invalid"):
-        generate(1, Budget(response, ledger=accounts))
-    assert response.call_count == 2

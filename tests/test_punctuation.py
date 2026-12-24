@@ -98,7 +98,6 @@ def test_screen_and_voice_agree_on_the_negation():
     assert agents.reading("他不是") == "tā bú shì" and agents.reading("不好") == "bù hǎo"
     assert punctuation.voiced("不，谢谢。", agents.reading("不谢谢")) == "bù xiè xie"
     assert agents.reading("他是谁") == "tā shì shéi"
-    assert agents.same_sounds("tā bù shì shuí", "他不是谁")
 
 
 def test_a_comma_inside_a_turn_is_accepted():

@@ -117,7 +117,7 @@ def catalogue(*ids):
 def line(role, tried):
     api = api_for(QWEN, LARGE, free_ids=catalogue(SUPER, "test/a:free"), tried=tried)
     api.resources = {k: {"ready": True, "used": 0, "cap": 45} for k in ("openrouter", "groq")}
-    return agents.identity(model_routing.choose(api, [model_routing.OR, SMALL], role, set(), [], set())[1])
+    return agents.identity(model_routing.choose(api, [model_routing.OR, SMALL], role, set(), [])[1])
 
 
 @pytest.mark.parametrize("role", model_routing.TALKS)
@@ -144,9 +144,9 @@ def test_a_bare_word_list_is_no_failed_talk(tool):  # noqa: F811
 def test_the_weak_reviewer_is_never_asked():
     api = api_for(free_ids=catalogue(NANO))
     api.resources = {"openrouter": {"ready": True, "used": 0, "cap": 45}}
-    assert model_routing.choose(api, [model_routing.OR], "review", {"gptoss120b"}, [], set()) is None
+    assert model_routing.choose(api, [model_routing.OR], "review", {"gptoss120b"}, []) is None
     api.free_ids = catalogue(NANO, "test/a:free")
-    assert model_routing.choose(api, [model_routing.OR], "review", {"gptoss120b"}, [], set())[1] == "test/a:free"
+    assert model_routing.choose(api, [model_routing.OR], "review", {"gptoss120b"}, [])[1] == "test/a:free"
 
 
 def test_a_lesson_never_ends_with_the_weak_reviewer(tool):  # noqa: F811

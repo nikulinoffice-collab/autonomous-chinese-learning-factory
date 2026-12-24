@@ -2,6 +2,7 @@
 
 import json
 from copy import deepcopy
+from types import SimpleNamespace
 
 import pytest
 
@@ -29,7 +30,7 @@ FAIL = {
 class Job:
     def __init__(self):
         self.n = 2
-        self.state = {"work152": [], "performance": []}
+        self.state = {"work152": [], "performance": [], "step16": True, "gate": {"policy": 161, "partial": True}}
         self.marks = []
 
     def mark(self, x):
@@ -63,7 +64,7 @@ def data(monkeypatch, markers, ordinary):
     monkeypatch.setattr("acl_factory.story.scene", lambda *_: {})
     monkeypatch.setattr("acl_factory.story.full_sentence", lambda z: True)
     monkeypatch.setattr("acl_factory.story.polish", lambda z, english: english)
-    monkeypatch.setattr(routing, "fetch_free", list)
+    monkeypatch.setattr(routing, "fetch_free", lambda: [f"test/{x}:free" for x in "abcdef"])
     monkeypatch.setenv("OPENROUTER_API_KEY", "stub")
     for k in ("GROQ_API_KEY", "ZAI_API_KEY", "CLOUDFLARE_API_TOKEN"):
         monkeypatch.delenv(k, raising=False)
@@ -74,23 +75,36 @@ def data(monkeypatch, markers, ordinary):
     return [{k: d[k] for k in keys} for keys in s.FIELDS.values()]
 
 
+def answers(data):
+    """The five answers of a lesson: words, two talks, grammar, review. The names only help to read a test."""
+    return [
+        ("writer", data[0]),
+        ("first", {"dialogs": data[1]["dialogs"][:4]}),
+        ("second", {"dialogs": data[1]["dialogs"][4:]}),
+        ("grammar", data[2]),
+        ("critic", PASS),
+    ]
+
+
 def execute(job, answers, left=12, requests=None):
     def tx(host, path, token, body):
         assert host == "openrouter.ai" and body["provider"]["max_price"] == {
             "prompt": 0,
             "completion": 0,
         }
-        assert body["model"] == "openrouter/free" or body["model"].endswith(":free")
+        assert body["model"].endswith(":free")
         if requests is not None:
             requests.append(body)
-        model, raw = answers.pop(0)
+        _, raw = answers.pop(0)
         if isinstance(raw, tuple):
+            if "model" in raw[1]:
+                raw[1]["model"] = body["model"]
             return raw
         if type(raw) == int:
             return raw, {}
         text = raw if isinstance(raw, str) else json.dumps(raw)
         return 200, {
-            "model": model,
+            "model": body["model"],
             "choices": [{"finish_reason": "stop", "message": {"content": text}}],
             "usage": {"total_tokens": 500},
         }
@@ -106,10 +120,17 @@ def execute(job, answers, left=12, requests=None):
     return a.generate(job.n, api, ())
 
 
+def later(job):
+    """The waiting time is over."""
+    job.state_now["retry_at"] = 0
+    job.state["work152"][0]["hash"] = s.digest(job.state_now)
+
+
 def test_complete_and_resume(data):
     j = Job()
-    result = execute(j, [("writer", d) for d in data] + [("critic", PASS)])
-    assert result[2][-1] == "reviewed by openrouter/free"
+    result = execute(j, answers(data), 5)
+    assert result[2][-1] == "reviewed by test/" + j.state_now["reviewer"] + ":free"
+    assert j.state_now["progress"]["dialog1"] == ["APPROVED"] * 4
     assert memory.payload(result[0]) == j.state_now["body"]
     assert j.state_now["stage"] == "CP08"
     assert execute(j, [])[0] == result[0]
@@ -124,60 +145,35 @@ def test_nine_and_natural(data):
     assert "words[2]" in errors and len(errors) >= 8
     old["dialogs"][0] = old["words"][0]
     s.validate_complete(old, p, (), {})
-    j = Job()
-    execute(
-        j,
-        [
-            ("writer", data[0]),
-            ("writer", {"dialogs": old["dialogs"]}),
-            ("writer", data[2]),
-            ("critic", PASS),
-        ],
-    )
 
 
 def test_independent_repair(data):
     j = Job()
     with pytest.raises(ValueError, match="capacity"):
-        execute(j, [("author", d) for d in data] + [("reviewer", FAIL)])
+        execute(j, answers(data)[:4] + [("reviewer", FAIL)])
     assert j.state_now["next"] == "grammar"
-    answers = [
-        ("author", data[2]),
-        ("replacement", data[2]),
-        ("author", PASS),
-        ("independent", PASS),
-    ]
-    execute(j, answers)
-    assert not answers and j.state_now["reviewer"] == "independent"
+    left = [("replacement", {"homework": data[2]["homework"]}), ("independent", PASS)]
+    execute(j, left)
+    assert not left and j.state_now["reviewer"] not in {m for v in j.state_now["owners"].values() for m in v}
 
 
 def test_bad_json_and_partial(data):
     j = Job()
-    bad = deepcopy(data[1])
-    bad["dialogs"][5] = []
+    first = deepcopy(data[1]["dialogs"][:4])
+    first[1] = []
     with pytest.raises(ValueError, match="capacity"):
-        execute(j, [("bad", "{"), ("author", data[0]), ("other", bad)])
-    assert j.state_now["dialogue_ok"] == 0
-    corrected = deepcopy(data[1])
-    corrected["dialogs"][0] = None
-    execute(
-        j,
-        [
-            ("fixed", corrected),
-            ("author", data[2]),
-            ("other", PASS),
-            ("independent", PASS),
-        ],
-    )
+        execute(j, [("bad", "{"), ("author", data[0]), ("other", {"dialogs": first}), ("", 503)])
+    assert j.state_now["next"] == "dialog1" and j.state_now["progress"]["dialog1"].count("LOCAL_VALID") == 3
+    execute(j, [("fixed", {"dialogs": [data[1]["dialogs"][1]]}), *answers(data)[2:]])
     assert j.state_now["body"]["dialogs"] == data[1]["dialogs"]
 
 
 def test_corrupt_latest(data):
     j = Job()
     with pytest.raises(ValueError):
-        execute(j, [("author", data[0])], 2)
+        execute(j, [("author", data[0]), ("", {}), ("", 429)])
     j.state_now["body"]["scene"] = "corrupt"
-    execute(j, [("author", d) for d in data[1:]] + [("critic", PASS)])
+    execute(j, answers(data)[1:])
     assert j.state_now["body"]["scene"] == data[0]["scene"]
 
 
@@ -203,7 +199,8 @@ def test_retry_provider(status, data):
     with pytest.raises(ValueError, match="capacity"):
         execute(j, [("a", status)])
     assert j.state_now["stage"] == "waiting"
-    execute(j, [("writer", d) for d in data] + [("critic", PASS)])
+    later(j)
+    execute(j, answers(data))
 
 
 def test_free_only():
@@ -220,16 +217,6 @@ def test_free_only():
             row | {"pricing": {"prompt": "0", "completion": "1"}, "id": "test/no:free"},
         ]
     ) == [row["id"]]
-    assert routing.score([{"role": "words", "ok": 0, "model": "a"}], "words", "a") < 50
-
-
-def test_rotation_and_reserve(data, monkeypatch):
-    j = Job()
-    with pytest.raises(ValueError, match="capacity"):
-        execute(j, [], 1)
-    monkeypatch.setattr(routing, "fetch_free", lambda: ["a/one:free", "a/two:free"])
-    execute(j, [("a/two:free", d) for d in data] + [("a/one:free", PASS)])
-    assert j.state_now["reviewer"] == "one"
 
 
 def test_year(data, monkeypatch):
@@ -248,12 +235,13 @@ def test_year(data, monkeypatch):
                 j = Job()
                 if day % 9 == 0:
                     with pytest.raises(ValueError):
-                        execute(j, [("writer", data[0])], 2)
-                    calls += 1
+                        execute(j, [("writer", data[0]), ("", 429)])
+                    calls += 2
+                    later(j)
                 start = 1 if j.state["work152"] else 0
-                execute(j, [("writer", d) for d in data[start:]] + [("critic", PASS)])
+                execute(j, answers(data)[start:])
                 assert j.state_now["verdict"] == "PASS"
-                calls += 4 - start
+                calls += 5 - start
                 made += 1
                 reserve.append(made)
                 assert len(reserve) <= 5
@@ -287,17 +275,15 @@ def test_review_multiple_sections(data):
         )
 
 
-def test_dependency_rebuild(data):
+def test_new_words_do_not_throw_the_talks_away(data):
     j = Job()
     problem = deepcopy(FAIL)
-    problem["issues"][0]["section"] = "words"
+    problem["issues"][0].update(section="words", index=0)
     with pytest.raises(ValueError, match="capacity"):
-        execute(j, [("writer", part) for part in data] + [("critic", problem)])
-    with pytest.raises(ValueError, match="capacity"):
-        execute(j, [("new", data[0])], 2)
-    assert j.state_now["next"] == "dialogs"
-    assert set(j.state_now["body"]) == {"words", "scene"}
-    assert j.state_now["owners"]["words"] == ["new", "writer"]
+        execute(j, answers(data)[:4] + [("critic", problem)])
+    assert j.state_now["next"] == "words"
+    execute(j, [("new", {"words": [data[0]["words"][0]]}), ("independent", PASS)])
+    assert j.state_now["body"]["dialogs"] == data[1]["dialogs"]
 
 
 def test_production_entry(data, monkeypatch):
@@ -318,12 +304,12 @@ def test_production_entry(data, monkeypatch):
         return original(op, **kwargs)
 
     j.call = call
-    replies = [*data, PASS]
+    replies = [x for _, x in answers(data)]
 
-    def tx(*args):
+    def tx(_host, _path, _token, body):
         raw = replies.pop(0)
         return 200, {
-            "model": "author" if replies else "critic",
+            "model": body["model"],
             "choices": [
                 {"finish_reason": "stop", "message": {"content": json.dumps(raw)}}
             ],
@@ -379,102 +365,69 @@ def test_error_transport(monkeypatch, message, reason):
 )
 def test_adapt_without_losing_progress(data, monkeypatch, param, capsys):
     j = Job()
-    ids = routing.Catalogue(["z/one:free", "z/two:free", "z/three:free"])
+    ids = routing.Catalogue(["z/only:free"])
     ids.params = {k: {"max_tokens", "response_format", "reasoning"} for k in ids}
     monkeypatch.setattr(routing, "fetch_free", lambda: ids)
     requests = []
     error = (400, {"error": {"message": param + " PRIVATE"}})
     with pytest.raises(ValueError, match="capacity"):
-        execute(
-            j,
-            [("writer", data[0]), ("", error), ("z/three:free", data[1])],
-            requests=requests,
-        )
-    assert requests[1]["model"] != requests[2]["model"]
-    assert "reasoning" not in requests[0]
-    if param.startswith("max_tokens"):
-        assert requests[2]["max_tokens"] == (384 if param == "max_tokens" else 2000)
+        execute(j, [("writer", data[0]), ("", error), *answers(data)[1:2], ("", 503)], requests=requests)
+    if len(requests) == 2:
+        later(j)  # the only model rests for a minute first
+        with pytest.raises(ValueError, match="capacity"):
+            execute(j, [*answers(data)[1:2], ("", 503)], requests=requests)
+    before, after = requests[1:3]
+    if param == "max_tokens":
+        assert (before["max_tokens"], after["max_tokens"]) == (800, 384)
+    elif param == "max_tokens_exceeded":
+        assert (before["max_tokens"], after["max_tokens"]) == (800, 1200)
     else:
-        assert param in requests[1] and param not in requests[2]
+        assert param in before and param not in after
     assert "PRIVATE" not in str(j.state) + capsys.readouterr().out
-    assert j.state_now["body"] == data[0] | data[1]
-    execute(j, [("z/two:free", data[2]), ("z/one:free", PASS)])
-    assert j.state_now["stage"] == "CP08"
+    assert j.state_now["body"] == data[0] and j.state_now["dialogue_ok"] == 0
 
 
-def test_persist_profile_and_unknown_hold(data):
+def test_persist_profile_and_unknown_hold(data, monkeypatch):
+    monkeypatch.setattr(routing, "fetch_free", lambda: ["z/only:free"])
     j = Job()
+    refused = ("", (400, {"error": {"param": "response_format"}}))
     with pytest.raises(ValueError, match="capacity"):
-        execute(
-            j,
-            [("writer", data[0]), ("", (400, {"error": {"param": "response_format"}}))],
-        )
+        execute(j, [("writer", data[0]), refused, ("", 503)])
+    later(j)
     requests = []
     with pytest.raises(ValueError, match="capacity"):
         execute(j, [("", 400)], requests=requests)
     assert "response_format" not in requests[0]
+    assert j.state["performance"][-1]["code"] == "400_bad_request"
+    later(j)
     with pytest.raises(ValueError, match="capacity"):
-        execute(j, [])
+        execute(j, [])  # held for an hour
     assert j.state_now["body"] == data[0]
     assert not j.state_now["fails"].get("dialogs")
-    assert j.state["performance"][-1]["code"] == "400_bad_request"
-
-
-def test_migrate_only_verified_draft(data, monkeypatch):
-    j = Job()
-    with pytest.raises(ValueError, match="capacity"):
-        execute(j, [("writer", data[0]), ("", 400)])
-    old = j.state_now
-    old.update(version="prior", fails={"dialogs": 2}, avoid={"dialogs": ["old"]})
-    record = j.state["work152"][0]
-    record["hash"] = s.digest(old)
-    monkeypatch.setattr(s, "LEGACY_CP02", record["hash"])
-    j.state["work152"] = [record]
-    with pytest.raises(ValueError, match="capacity"):
-        execute(j, [], 0)
-    assert j.state_now["version"] == "test" and not j.state_now["fails"]
-    assert j.state_now["body"] == data[0]
-    assert j.state_now["next"] == "dialogs"
-    old["body"] = {}
-    j.state["work152"] = [record]
-    with pytest.raises(ValueError, match="capacity"):
-        execute(j, [], 0)
-    assert j.state_now["body"] == {}
 
 
 def test_no_rewrite_after_six_outages(data):
     j = Job()
     for i in range(6):
-        answers = [("writer", data[0])] if i == 0 else []
+        seq = answers(data)[:1] if i == 0 else []
         with pytest.raises(ValueError, match="capacity"):
-            execute(j, answers + [("", 503)])
+            execute(j, seq + [("", 503)] * 6)
+        later(j)
     assert j.state_now["body"] == data[0]
-    assert j.state_now["next"] == "dialogs"
-    execute(j, [("writer", data[1]), ("writer", data[2]), ("critic", PASS)])
+    assert j.state_now["next"] == "dialog1"
+    execute(j, answers(data)[1:])
 
 
 def test_catalogue_preflight_and_embedded_error(data, monkeypatch):
     j = Job()
-    ids = routing.Catalogue(["z/unsupported:free"])
+    ids = routing.Catalogue(["z/unsupported:free", "z/good:free"])
     ids.params = {ids[0]: {"response_format"}}
     monkeypatch.setattr(routing, "fetch_free", lambda: ids)
     requests = []
+    embedded = (200, {"error": {"code": 400, "message": "context_length_exceeded"}})
     with pytest.raises(ValueError, match="capacity"):
-        execute(
-            j,
-            [
-                ("writer", data[0]),
-                (
-                    "",
-                    (
-                        200,
-                        {"error": {"code": 400, "message": "context_length_exceeded"}},
-                    ),
-                ),
-            ],
-            requests=requests,
-        )
-    assert requests[-1]["model"] == "openrouter/free"
+        execute(j, [("writer", data[0]), ("", embedded)], requests=requests)
+    assert {r["model"] for r in requests} == {"z/good:free"}
     assert j.state["performance"][-1]["code"] == "400_context"
 
 
@@ -492,36 +445,21 @@ def truncated(reason="length", used=0):
     )
 
 
-def test_adaptive_restart_and_approval(data):
+def test_adaptive_restart_and_approval(data, monkeypatch):
+    monkeypatch.setattr(routing, "fetch_free", lambda: ["z/only:free"])
     j = Job()
     requests = []
-    with pytest.raises(ValueError, match="capacity"):
-        execute(j, [("writer", data[0]), truncated()], requests=requests)
-    assert j.state_now["profiles"]["dialogs"]["level"] == 1
-    assert j.state["performance"][-1]["next_limit"] == 2000
-    with pytest.raises(ValueError, match="capacity"):
-        execute(j, [truncated(None, 2000)], requests=requests)
+    limits = []
+    for used in (0, 1200, 1600):
+        with pytest.raises(ValueError, match="capacity"):
+            seq = ([("writer", data[0])] if not requests else []) + [truncated(None if used else "length", used)]
+            execute(j, seq, requests=requests)
+        limits.append(j.state["performance"][-1]["next_limit"])
+        later(j)
+    assert limits == [1200, 1600, 1600]
+    assert [r["max_tokens"] for r in requests] == [800, 800, 1200]  # the third was refused, the ceiling rests an hour
     assert j.state_now["body"] == data[0]
     assert not j.state_now["fails"].get("dialogs")
-    with pytest.raises(ValueError, match="capacity"):
-        execute(
-            j,
-            [("writer", data[1]), ("writer", data[2]), truncated()],
-            requests=requests,
-        )
-    assert "verdict" not in j.state_now
-    assert j.state_now["next"] == "review"
-    execute(j, [("critic", PASS)], requests=requests)
-    assert [r["max_tokens"] for r in requests] == [
-        800,
-        1500,
-        2000,
-        2500,
-        1000,
-        800,
-        1200,
-    ]
-    assert j.state_now["stage"] == "CP08"
 
 
 def test_no_growth_on_policy_or_unknown(data):
@@ -551,22 +489,53 @@ def test_adaptive_ceiling_and_request_budget(data, monkeypatch):
     assert not api.calls
 
 
-def test_previous_version_preserves_compatibility(data, monkeypatch):
+def test_an_author_never_approves_its_own_lesson(data):
+    """The asked model may be another one than the model that answers."""
+    j = Job()
+    own = (200, {"model": "test/f:free", "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(PASS)}}]})
+
+    def tx(host, path, token, body):
+        if len(sent) == 4:
+            sent.append(body["model"])
+            return own
+        if len(sent) > 4:
+            return 503, {}
+        sent.append(body["model"])
+        text = json.dumps(answers(data)[len(sent) - 1][1])
+        return 200, {"model": "test/f:free", "choices": [{"finish_reason": "stop", "message": {"content": text}}], "usage": {}}
+
+    sent = []
+    api = gateway.Budget(tx)
+    api.job, api.version, api.history, api.verified, api.correction = j, "test", {}, [], None
+    api.course_plan = ce.prepare([], {})[0] | {"policy": 152}
+    api.resources = {"openrouter": {"ready": True, "used": 0, "cap": 12}}
+    with pytest.raises(ValueError, match="capacity"):
+        a.generate(j.n, api, ())
+    assert len(sent) == 5 and "verdict" not in j.state_now
+    assert j.state["performance"][-1]["code"] != "pass"
+
+
+@pytest.mark.parametrize("error, reason", [(FileNotFoundError("x"), "assets"), (ValueError("shorten review"), "review_input")])
+def test_a_lesson_that_cannot_be_put_together_waits(data, monkeypatch, error, reason):
     j = Job()
     with pytest.raises(ValueError, match="capacity"):
-        execute(
-            j,
-            [("writer", data[0]), ("", (400, {"error": {"param": "response_format"}}))],
-        )
-    old = j.state_now
-    old["version"] = s.PREVIOUS_VERSION
-    j.state["work152"][0]["hash"] = s.digest(old)
-    j.state["work152"] = j.state["work152"][:1]
-    requests = []
-    execute(
-        j,
-        [("writer", data[1]), ("writer", data[2]), ("critic", PASS)],
-        requests=requests,
-    )
-    assert requests[0]["max_tokens"] == 1500 and "response_format" not in requests[0]
-    assert j.state_now["version"] == "test"
+        execute(j, answers(data)[:4] + [("", 503)])
+    later(j)
+
+    def broken(*_):
+        raise error
+
+    monkeypatch.setattr(s, "compose", broken)
+    with pytest.raises(ValueError, match="capacity"):
+        execute(j, [])
+    assert j.state_now["wait_reason"] == reason and j.state_now["body"]["dialogs"] == data[1]["dialogs"]
+
+
+def test_one_wrong_talk_of_two_leaves_the_other(data):
+    rows = deepcopy(data[1]["dialogs"])
+    rows[5] = ["bad", ""]
+    state = {"body": deepcopy(data[0]), "pending": {}, "fix": {}}
+    api = SimpleNamespace(course_plan=ce.prepare([], {})[0] | {"policy": 152}, history={}, verified=[], correction=None)
+    assert not s.apply_section({"dialogs": rows}, "dialogs", state, api, ())
+    assert state["dialogue_ok"] == 0 and state["pending"]["dialogs"]["dialogs"][:4] == rows[:4]
+

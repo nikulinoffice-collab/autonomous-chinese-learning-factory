@@ -27,9 +27,7 @@ GREETING = re.compile("你好(?=$|[我你您请]|" + "|".join(starter.NAMES) + "
 def wanted(s, api):
     p = api.course_plan
     return bool(
-        getattr(api, "smart", False)
-        and getattr(api, "v161", False)
-        and p.get("closed")
+        p.get("closed")
         and ("starter" in p or p["focus"])
         and not getattr(api, "correction", None)
         and not {"words", "dialogs"} & {*s["body"], *s.get("slots", {}).get("words", {})}
@@ -217,10 +215,6 @@ def survey(lines, own, known, good=(True, True), first=False):
         why = f"no room is left for {' '.join(gone)}, use fewer other words"
     order = [*basic, *(z for row in heard for z in row or ())]
     return [[z, table[z]] for z in dict.fromkeys([*order, *own]) if z in chosen], why
-
-
-def words_of(lines, own, known):
-    return survey(lines, own, known)[0]
 
 
 # How to Meet and How to Introduce break off. Half of the measured first lessons were called like this.

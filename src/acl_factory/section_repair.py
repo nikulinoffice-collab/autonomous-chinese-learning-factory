@@ -246,7 +246,7 @@ def exhausted(s, role, api):
 def restart(s, day):
     """Begin the lesson again, with other words unless it repeats old ones. Keep what was refused, and the model statistics."""
     s.setdefault("dropped", []).append(s["body"].get("scene", ""))
-    s.update(body={}, owners={}, fix={}, pending={}, fails={}, avoid={}, rejections={}, turned={}, spent=0, stalled=0, restarted=day)
+    s.update(body={}, owners={}, fix={}, pending={}, fails={}, rejections={}, turned={}, spent=0, stalled=0, restarted=day)
     for k in (
         "slots locked contributors candidates row_authors dialogue_ok rule rule_fails checked "
         "review_step ordered review165 local_qa verdict reviewer route source units rebuilt tried draft drafts talk_words goals fitting regloss"

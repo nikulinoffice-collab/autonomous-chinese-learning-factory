@@ -12,7 +12,7 @@ from test_review_findings2 import talk_state
 from test_starter import FINE, OK, run, tool  # noqa: F401
 from test_talk_goals import HOW, NAMES, SAYS, talk_goals_plan
 
-from acl_factory import agents, dialogue_generation, directed, draft, lesson_v2, motion, punctuation, script_review, staged, starter, timing
+from acl_factory import agents, dialogue_generation, directed, draft, lesson_v2, motion, punctuation, staged, starter, timing
 from acl_factory.curriculum import Phrase
 
 

@@ -1,17 +1,14 @@
 """Existing synthetic fixtures only. No live generation."""
 
 # ruff: noqa: F811
-import json
 from copy import deepcopy
 from types import SimpleNamespace
 
 import pytest
-from test_staged import FAIL, PASS, data  # noqa: F401
-from test_step16 import answers
+from test_staged import FAIL, PASS, answers, data, execute  # noqa: F401
 from test_step161 import job
 
 from acl_factory import (
-    agents,
     course_engine,
     free_routes,
     gateway,
@@ -23,44 +20,7 @@ from acl_factory import model_routing as routing
 
 
 def run(j, seq, monkeypatch, requests):
-    def tx(host, path, token, body):
-        requests.append(body)
-        key = body["model"]
-        assert key.endswith(":free")
-        raw = seq.pop(0)
-        if isinstance(raw, int):
-            return raw, {}
-        return 200, {
-            "model": key,
-            "choices": [
-                {"finish_reason": "stop", "message": {"content": json.dumps(raw)}}
-            ],
-            "usage": {"total_tokens": 90},
-        }
-
-    api = gateway.Budget(tx)
-    api.job = j
-    api.version = "v"
-    api.history = {}
-    api.verified = []
-    api.correction = None
-    api.course_plan = course_engine.prepare([], {})[0] | {"policy": 152}
-    api.resources = {"openrouter": {"ready": True, "used": 0, "cap": len(seq)}}
-    api.free_ids = [
-        "test/a:free",
-        "test/b:free",
-        "test/c:free",
-        "test/d:free",
-        "test/e:free",
-    ]
-
-    def prepare(api, pool, routes):
-        api.smart = True
-        api.probes = {}
-        return pool
-
-    monkeypatch.setattr(free_routes, "prepare", prepare)
-    return agents.generate(2, api, ())
+    return execute(j, [("", x) for x in seq], len(seq), requests)
 
 
 def test_checkpoint_and_patch(data, monkeypatch):
@@ -163,9 +123,9 @@ def test_independent_later():
         blocked=set(),
         unavailable=set(),
     )
-    assert routing.choose(api, [free_routes.GROQ], "grammar", set(), [], set())
+    assert routing.choose(api, [free_routes.GROQ], "grammar", set(), [])
     assert not routing.choose(
-        api, [free_routes.GROQ], "review", {"gptoss20b"}, [], set()
+        api, [free_routes.GROQ], "review", {"gptoss20b"}, []
     )
 
 
@@ -194,7 +154,7 @@ def test_groq_structured_and_headers(monkeypatch):
         )
 
     api = gateway.Budget(tx, ledger=ledger)
-    api.smart = api.lesson_mode = api.v161 = True
+    api.smart = api.lesson_mode = True
     api.profile = {}
     api.rate_state = {}
     api.shape = {"examples": [["ZH", "EN"]]}

@@ -7,7 +7,7 @@ from pathlib import Path
 from .agents import OFFSETS, ROUTES
 from .directed import render_directed
 from .pathway import lesson_at
-from .lesson_v2 import ENDS, TITLES, write_copy
+from .lesson_v2 import ENDS, TITLES
 from .roles import ORDER
 from .starter import WORDS
 
@@ -20,7 +20,7 @@ def produce(out: Path, n: int, day: str):
     job = current.get()
     if n < 1:
         raise ValueError("course range")
-    u, source, trace = approved(job) if job else write_copy(n, day)
+    u, source, trace = approved(job)
     lesson = lesson_at(n)
     topic = u.scene if u.plan else lesson.topic
     state["director"] = {"day": day, "lesson": lesson.lesson_id, "duration": ENDS[-1]}

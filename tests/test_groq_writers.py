@@ -31,34 +31,34 @@ def budget(tx, monkeypatch, *listed):
     for k, v in vars(api_for(*listed)).items():
         if k not in ("calls", "blocked"):
             setattr(api, k, v)
-    api.lesson_mode = api.v161 = True
+    api.lesson_mode = api.smart = True
     return api
 
 
 @pytest.mark.parametrize("role", WRITING)
 def test_the_larger_model_writes_and_qwen_reviews(role):
     api = api_for(QWEN, LARGE)
-    assert routing.choose(api, [f.GROQ], role, set(), [], set()) == (f.GROQ, LARGE)
-    assert routing.choose(api, [f.GROQ], "review", {"gptoss120b"}, [], set()) == (f.GROQ, QWEN)
+    assert routing.choose(api, [f.GROQ], role, set(), []) == (f.GROQ, LARGE)
+    assert routing.choose(api, [f.GROQ], "review", {"gptoss120b"}, []) == (f.GROQ, QWEN)
     # The other large model never becomes an author of the same lesson.
     # No model is indispensable: without the larger one another writes (owner's decision, December 23).
     api.unavailable = {LARGE}
-    assert routing.choose(api, [f.GROQ], role, {"gptoss120b"}, [], set()) == (f.GROQ, f.GROQ)
-    assert routing.choose(api, [f.GROQ], role, set(), [], set()) == (f.GROQ, QWEN if role == "grammar" else f.GROQ)
+    assert routing.choose(api, [f.GROQ], role, {"gptoss120b"}, []) == (f.GROQ, f.GROQ)
+    assert routing.choose(api, [f.GROQ], role, set(), []) == (f.GROQ, QWEN if role == "grammar" else f.GROQ)
 
 
 def test_unfinished_lines_count_as_authorship():
     api = api_for(QWEN, LARGE, drafting={"gptoss120b"})
-    assert routing.choose(api, [f.GROQ], "dialog1", set(), [], set()) == (f.GROQ, LARGE)
+    assert routing.choose(api, [f.GROQ], "dialog1", set(), []) == (f.GROQ, LARGE)
     api.unavailable = {LARGE}
-    assert routing.choose(api, [f.GROQ], "grammar", set(), [], set()) == (f.GROQ, f.GROQ)
+    assert routing.choose(api, [f.GROQ], "grammar", set(), []) == (f.GROQ, f.GROQ)
 
 
 @pytest.mark.parametrize("only", [QWEN, LARGE])
 def test_a_single_large_model_only_reviews(only):
     api = api_for(only)
-    assert routing.choose(api, [f.GROQ], "words", set(), [], set()) == (f.GROQ, f.GROQ)
-    assert routing.choose(api, [f.GROQ], "review", {"gptoss20b"}, [], set()) == (f.GROQ, only)
+    assert routing.choose(api, [f.GROQ], "words", set(), []) == (f.GROQ, f.GROQ)
+    assert routing.choose(api, [f.GROQ], "review", {"gptoss20b"}, []) == (f.GROQ, only)
 
 
 def test_same_model_from_another_provider_keeps_the_reviewer():
@@ -66,23 +66,23 @@ def test_same_model_from_another_provider_keeps_the_reviewer():
            "architecture": {"output_modalities": ["text"]}, "supported_parameters": ["max_tokens", "response_format"]}
     api = api_for(QWEN, LARGE, free_ids=routing.catalogue([row]))
     api.resources = {"openrouter": {"ready": True, "used": 0, "cap": 45}, "groq": {"ready": True, "used": 0, "cap": 60}}
-    assert routing.choose(api, [routing.OR], "words", set(), [], set()) == (routing.OR, row["id"])
-    assert routing.choose(api, [routing.OR, f.GROQ], "words", {"qwen3827b"}, [], set())[1] in (QWEN, f.GROQ)
-    assert routing.choose(api, [routing.OR], "words", {"qwen3827b"}, [], set()) is None
+    assert routing.choose(api, [routing.OR], "words", set(), []) == (routing.OR, row["id"])
+    assert routing.choose(api, [routing.OR, f.GROQ], "words", {"qwen3827b"}, [])[1] in (QWEN, f.GROQ)
+    assert routing.choose(api, [routing.OR], "words", {"qwen3827b"}, []) is None
 
 
 def test_results_outweigh_the_first_try():
     bad = lambda role: [{"sent": True, "model": "gptoss120b", "role": role, "provider": "groq", "code": "fields", "issues": [i],  # noqa: E731
                          "http_status": 200, "tokens": 600, "epoch": 1} for i in range(6)]
-    assert routing.choose(api_for(QWEN, LARGE), [f.GROQ], "grammar", set(), bad("grammar"), set()) == (f.GROQ, QWEN)
+    assert routing.choose(api_for(QWEN, LARGE), [f.GROQ], "grammar", set(), bad("grammar")) == (f.GROQ, QWEN)
     # Six bad talks in a row, and another model takes the pen.
     for role in ("words", "dialog1", "dialog2"):
-        assert routing.choose(api_for(QWEN, LARGE), [f.GROQ], role, set(), bad(role), set())[1] != LARGE
+        assert routing.choose(api_for(QWEN, LARGE), [f.GROQ], role, set(), bad(role))[1] != LARGE
     # A model of another provider may take over after bad results.
     api = api_for(QWEN, LARGE, free_ids=routing.catalogue([{"id": "vendor/other-model:free", "pricing": {"prompt": 0, "completion": 0},
                   "architecture": {"output_modalities": ["text"]}, "supported_parameters": ["max_tokens", "response_format"]}]))
     api.resources["openrouter"] = {"ready": True, "used": 0, "cap": 45}
-    assert routing.choose(api, [routing.OR, f.GROQ], "words", set(), bad("words"), set())[1] != LARGE
+    assert routing.choose(api, [routing.OR, f.GROQ], "words", set(), bad("words"))[1] != LARGE
 
 
 @pytest.mark.parametrize("model,effort,schema", [(QWEN, "none", False), (LARGE, "low", True), (f.GROQ, "low", True)])
@@ -191,7 +191,7 @@ def test_a_busy_model_does_not_close_the_others(monkeypatch):
     assert api.rate_state == {QWEN: 1}
     # The next run skips only this model.
     later = api_for(QWEN, LARGE, quarantined={QWEN})
-    assert routing.choose(later, [f.GROQ], "review", {"gptoss20b"}, [], set()) == (f.GROQ, LARGE)
+    assert routing.choose(later, [f.GROQ], "review", {"gptoss20b"}, []) == (f.GROQ, LARGE)
 
 
 def test_a_model_that_answers_again_forgets_its_refusals(monkeypatch):
@@ -227,7 +227,7 @@ def test_a_model_that_must_think_is_never_told_not_to(monkeypatch):
     # Their thinking uses up a short answer, so they write only when nobody else can.
     api = api_for(free_ids=free, resources={"openrouter": {"ready": True, "used": 0, "cap": 45}})
     order = []
-    while (found := routing.choose(api, [routing.OR], "words", set(), [], set())):
+    while (found := routing.choose(api, [routing.OR], "words", set(), [])):
         order.append(found[1])
         api.unavailable = {*api.unavailable, found[1]}
     assert set(order[:2]) == {"a/quiet:free", "a/old:free"} and len(order) == 4

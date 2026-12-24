@@ -7,7 +7,7 @@ from pathlib import Path
 
 from . import aura
 from .audio_qc import contour_error, inspect_clip, mastering, verify
-from .lesson_v2 import CHANNEL, ENDS, TITLES, lesson_script
+from .lesson_v2 import CHANNEL, TITLES, lesson_script
 from .pathway import lesson_at
 from .script_qa import evidence
 from .studio import RATE

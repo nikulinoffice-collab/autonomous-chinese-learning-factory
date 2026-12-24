@@ -39,7 +39,6 @@ EXAMPLE = (
 # For lessons with very short turns. A sample longer than the lesson allows teaches the wrong length.
 # It shows how eight words carry two talks. Models copy a sample rather than a rule: one with ten words in a
 # single talk about tea brought twelve words and drinks in nearly every first lesson.
-FIRST_WORDS = ("你", "有", "猫", "吗", "我", "没有", "狗", "呢")
 FIRST_EXAMPLE = (
     ("你有猫吗", "Do you have a cat?"),
     ("我没有猫", "I don't have a cat."),

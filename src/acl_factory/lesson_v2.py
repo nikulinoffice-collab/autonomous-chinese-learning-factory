@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass, replace
 
-from .agents import generate
 from .curriculum import Phrase
 from .starter import groups
 from .pathway import lesson_at
@@ -36,15 +35,6 @@ class Line:
     optional: bool = False
     speaker: str = "orpheus"
     echo: int = 0
-
-
-def write_copy(n, day):
-    from .agents import previous
-    from .autonomous import Store
-    from .gateway import Budget
-    from .lesson_budget import lesson_ledger
-
-    return generate(n, Budget(ledger=lesson_ledger()), previous(n, Store()))
 
 
 SAME = "Match the same tone on this new sound."

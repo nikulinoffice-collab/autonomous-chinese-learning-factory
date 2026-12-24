@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 from test_staged import PASS, data  # noqa: F401
-from test_step16 import answers
+from test_staged import answers
 from test_step161 import job
 from test_step163 import run
 
@@ -58,7 +58,7 @@ def test_independent():
     authors = {"gptoss20b"}
 
     def choose():
-        return routing.choose(a, [f.GROQ], "review", authors, [], set())
+        return routing.choose(a, [f.GROQ], "review", authors, [])
 
     assert choose() == (f.GROQ, f.REVIEWERS[0])
     authors.add("qwen3827b")
@@ -91,7 +91,7 @@ def test_request(monkeypatch, target, effort, budget):
         }
 
     a = gateway.Budget(tx, ledger=ledger)
-    a.smart = a.lesson_mode = a.v161 = True
+    a.smart = a.lesson_mode = True
     a.profile = {}
     a.rate_state = {}
     a.probes = {"groq": {"reviewers": [target]}}
@@ -115,11 +115,11 @@ def test_free_text_only():
     a.free_ids = routing.catalogue(
         [row, row | {"id": "stub/b:free", "pricing": {"prompt": 1, "completion": 0}}]
     )
-    assert routing.choose(a, [routing.OR], "review", set(), [], set()) == (
+    assert routing.choose(a, [routing.OR], "review", set(), []) == (
         routing.OR,
         row["id"],
     )
-    assert routing.choose(a, [routing.OR], "words", set(), [], set()) is None
+    assert routing.choose(a, [routing.OR], "words", set(), []) is None
 
 
 def test_scope(monkeypatch):

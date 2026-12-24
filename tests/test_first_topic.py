@@ -88,14 +88,17 @@ def test_a_rewritten_talk_is_judged_too(tool):  # noqa: F811
     assert "FIRST_LESSON this is the first lesson" in sent[2]
 
 
+FIRST_WORDS = ("你", "有", "猫", "吗", "我", "没有", "狗", "呢")  # of the sample
+
+
 def test_the_sample_shows_what_is_asked():
     """The old one had ten words in one talk while eight were asked for two."""
     rows = [list(r) for r in story.FIRST_EXAMPLE + story.FIRST_AGAIN]
     lines = [z.replace("，", "") for z, _ in rows]
     said = {w for z in lines for w in draft.pieces(z, starter.GLOSS, (), ())}
-    assert said - {*starter.NAMES} == set(story.FIRST_WORDS) and len(story.FIRST_WORDS) == draft.ASKED and len(set(lines)) == 8
+    assert said - {*starter.NAMES} == set(FIRST_WORDS) and len(FIRST_WORDS) == draft.ASKED and len(set(lines)) == 8
     assert all(len(z) <= PLAN["turn_max"] and not starter.misnamed(z, e) and not story.unsaid(z, e) for z, (_, e) in zip(lines, rows, strict=True))
-    assert not draft.missing(story.FIRST_WORDS, ())
+    assert not draft.missing(FIRST_WORDS, ())
     for k in (0, 4):
         assert "COPIED_SAMPLE" in story.scene([[lines[i], rows[i][1]] for i in range(k, k + 4)], story.MIN_FIRST)["scene"]
 

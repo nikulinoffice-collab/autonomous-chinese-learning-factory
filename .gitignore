@@ -6,8 +6,6 @@ build/
 dist/
 *.egg-info/
 data/*.db
-artifacts/*
-!artifacts/.gitkeep
 .env
 work/
 .claude-flow/

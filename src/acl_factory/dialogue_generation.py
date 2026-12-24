@@ -12,14 +12,6 @@ PATCHED = 1  # wrong lines of a new talk that are written again. With more of th
 
 
 def init(s):
-    upgrading = s.get("prompt_version") != VERSION
-    s["prompt_version"] = VERSION
-    for part in ("dialog1", "dialog2"):
-        if upgrading and part in s.get("profiles", {}):
-            profile = s["profiles"][part]
-            profile["isolated"] = True
-            for opts in profile.get("routes", {}).values():
-                opts["level"] = 0
     if "dialogue_ok" in s:
         i = s["dialogue_ok"] * 4
         prior = s["pending"]["dialogs"]["dialogs"][i : i + 4]
@@ -390,36 +382,6 @@ def progress(s):
                 for j, r in enumerate(c["rows"])
             ]
     return out
-
-
-def quality(events, task, model):
-    rows = [e for e in events if e.get("model") == model and e.get("role") == task]
-    sent = [e for e in rows if e.get("sent") and e.get("code")][-20:]
-    scored = [
-        e
-        for e in sent
-        if e["code"]
-        in ("valid", "pass", "rejected", "schema", "fields", "length", "incomplete")
-    ]
-
-    def rate(seq, field):
-        vals = [x[field] for x in seq if x.get(field) is not None]
-        return (sum(vals) + 1) / (len(vals) + 2)
-
-    accepted = sum(e["code"] in ("valid", "pass") for e in scored)
-    known = [e["tokens"] for e in scored if type(e.get("tokens")) == int]
-    expense = sum(known) / (accepted + 1)
-    return round(
-        30 * rate(scored, "ok")
-        + 20 * rate(rows, "language")
-        + 10 * rate(scored, "format")
-        + 10 * rate(scored, "useful")
-        + 10 * rate(sent, "available")
-        + 5 * rate(sent, "speed")
-        + 5 * rate([e for e in scored if e.get("method") == "repair"], "ok")
-        + 10 * (1 / (1 + expense / 1000) if known else 0.5),
-        2,
-    )
 
 
 def telemetry(api, s, event, task, started):

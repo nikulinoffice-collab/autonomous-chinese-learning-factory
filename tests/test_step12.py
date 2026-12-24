@@ -6,7 +6,6 @@ from dataclasses import replace
 import pytest
 from acl_factory import (
     recovery as r,
-    agents,
     memory,
     directed,
     production_team,
@@ -132,40 +131,6 @@ def test_finish(monkeypatch, reason):
     b.lesson_mode = True
     with pytest.raises(Denied, match="incomplete"):
         b.generate("openrouter/free", "X", 160)
-
-
-def test_critic_and_repair(markers, monkeypatch):
-    for k in ("ZAI_API_KEY", "GROQ_API_KEY", "CLOUDFLARE_API_TOKEN"):
-        monkeypatch.delenv(k, raising=False)
-    monkeypatch.setenv("OPENROUTER_API_KEY", "fake")
-
-    def reply(m, v):
-        return (
-            200,
-            {
-                "model": m,
-                "choices": [{"finish_reason": "stop", "message": {"content": v}}],
-            },
-            {},
-        )
-
-    parse = Mock(return_value=markers)
-    monkeypatch.setattr(agents, "parse", parse)
-    tx = Mock(
-        side_effect=[
-            reply("w", "{}"),
-            reply("r", "FAIL grammar: X"),
-            reply("w", '{"replacement":"Y"}'),
-            reply("r", "PASS"),
-        ]
-    )
-    agents.generate(2, Budget(tx))
-    assert json.loads(parse.call_args.args[0])["grammar"] == "Y"
-    assert course()[1].topic in tx.call_args.args[3]["messages"][0]["content"]
-    with pytest.raises(ValueError):
-        agents.generate(
-            2, Budget(Mock(side_effect=[reply("w", "{}"), reply("r", "PASS...")] * 2))
-        )
 
 
 def test_rotation(markers):

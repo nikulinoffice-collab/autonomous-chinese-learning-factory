@@ -189,7 +189,7 @@ class Budget:
         if (
             reserve > most
             or self.reserved + reserve > 16000
-            or sum(self.calls.values()) >= (5 if getattr(self, "split", False) else 4)
+            or sum(self.calls.values()) >= (5 if getattr(self, "lesson_mode", False) else 4)
         ):
             raise Denied("run_budget")
         # A second Groq request can cover the writer. Two reservations fit 8K TPM.
@@ -209,7 +209,7 @@ class Budget:
                 self.ledger, RemoteLedger
             ):
                 raise Denied("not_free")
-            limit_calls = 5 if getattr(self, "split", False) else 4
+            limit_calls = 5
         if self.calls.get(name, 0) >= limit_calls:
             raise Denied("provider_budget")
         token = os.getenv(key, "").strip()
@@ -430,7 +430,7 @@ class Budget:
                         },
                     )
             observed = headers[0] if headers else {}
-            if getattr(self, "v161", False):
+            if getattr(self, "smart", False):
                 from .lesson_budget import throttle
 
                 direct = getattr(self, "direct_free", None)
@@ -539,7 +539,7 @@ class Budget:
                 )
                 if (
                     self.truncated
-                    and getattr(self, "v161", False)
+                    and getattr(self, "smart", False)
                     and isinstance(choice.get("message"), dict)
                 ):
                     self.fragment = choice["message"].get("content")
