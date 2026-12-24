@@ -543,10 +543,16 @@ def restore(s, api, words, rows=()):
             change(s, now)
 
 
+def examples(s):
+    """The sentences of the grammar part, when they are there already."""
+    rows = s["body"].get("examples") or s.get("slots", {}).get("grammar", {}).get("examples", ())
+    return [r[0] for r in rows if r]
+
+
 def trim(s, api, rows):
-    """Both talks are ready. A word nobody said is no word of this lesson."""
-    if movable(s, api):
-        lines = [r[0] for r in rows]
+    """Both talks are ready. A word nobody said is no word of this lesson, also when a talk is written again after the grammar."""
+    if s.get("talk_words") and not getattr(api, "correction", None):
+        lines = [r[0] for r in rows] + examples(s)
         words = s["body"]["words"]
         said = [w for w in words if any(w[0] in z for z in lines)]
         rest = [w for w in words if w not in said][: max(0, LEAST - len(said))]

@@ -825,6 +825,9 @@ def produce(n, api, review, pool):
                         invalidate(s, "dialogs")
                         s.pop("candidates", None)
                         s.pop("row_authors", None)
+                        if "starter" in api.course_plan and not api.correction:
+                            # A list written before the talks is an offer too. What nobody says gives way.
+                            s["talk_words"] = [z for z, _ in s["body"]["words"]]
                         draft.settle(s, api, review, apply_section)
                     elif role == "dialogs":
                         draft.settle(s, api, review, apply_section)

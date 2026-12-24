@@ -114,15 +114,17 @@ def test_a_repaired_line_may_bring_a_common_word(eight):
     assert len(now(s)) == 8 and "他" not in now(s)
 
 
-def test_words_never_change_under_the_grammar_or_in_other_courses():
+def test_no_word_joins_under_the_grammar_or_in_other_courses():
     for block in ({"body": {"examples": [["你好吗", "x"]]}}, {"slots": {"grammar": {"grammar": "x"}}}, {"talk_words": None}):
         s, api = state("你 好 吗 我 很 叫 累", "你好吗")
         before_ = [*s["body"]["words"]]
         s["body"].update(block.pop("body", {}))
         s.update(block)
         draft.admit("他忙", s, api)
-        draft.trim(s, api, [["你好吗", "x"]])
         assert s["body"]["words"] == before_
+        draft.trim(s, api, [["你好吗", "x"]])
+        # What nobody says any more may go, down to six words.
+        assert s["body"]["words"] == (before_[:6] if s["talk_words"] else before_)
 
 
 def test_a_word_of_the_waiting_talk_is_not_given_away(eight):

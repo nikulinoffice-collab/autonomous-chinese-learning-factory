@@ -193,3 +193,14 @@ def test_a_length_edit_of_a_repetition(tool, monkeypatch):  # noqa: F811
     # A shorter translation of the same word, never another word.
     data, sent, passed = edited(tool, monkeypatch, body, "section overflow 3 -8", [{"words": [["会", "can"]]}, {"words": [["哪里", "where"]]}])
     assert [z for z, _ in data["body"]["words"]] == [z for z, _ in body["words"]], sent[0]
+
+
+def test_a_talk_written_after_the_grammar_needs_no_old_words(tool):  # noqa: F811
+    """The reviewer reads the talks last. A new talk then had to say nearly every word of the refused one."""
+    no = {"scenes": [{"happens": "Names.", "bad": []}, {"happens": "Nothing.", "bad": [1, 2, 3, 4]}]}
+    new = [["王芳，你好吗？", "Wang Fang, how are you?"], ["我很好，你呢？", "I'm good. And you?"], ["我也很好。", "I'm good too."], ["好，李明。", "Good, Li Ming."]]
+    data, sent, passed = write(tool, 1, [*LESSONS[1], no, {"dialogs": new}], calls=20)[:3]
+    assert passed, (data["fix"], sent[-1])
+    words = {z for z, _ in data["body"]["words"]}
+    assert not {"休息", "吧"} & words and "累" in words  # an example still says 累
+    assert "Nobody has said" not in sent[4]

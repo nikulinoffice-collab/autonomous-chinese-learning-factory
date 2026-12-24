@@ -119,8 +119,8 @@ def again(s, p, key, prior, goal, known, room, said, near=()):
         words = f"Build every turn from vocab{' and known' * bool(known)} and the two names only, any other word is refused. "
         need = [z for z in vocab if not any(z in r[0] for r in prior)]
         # Four short turns cannot take six given words and stay a talk. The examples of the rule bring the last ones.
-        least = len(need) - starter.UNSAID
-        words += "Use about half of vocab. " if not prior else f"Nobody has said {' '.join(need)} yet, use at least {least} of these. " if least > 0 else ""
+        least = len(need) - starter.UNSAID if least is None else least
+        words += f"Nobody has said {' '.join(need)} yet, use at least {least} of these. " if prior and least > 0 else ""
         front = [z for z in near if z not in vocab]
     if errors := s.get("candidates", {}).get(key, {}).get("errors"):
         context["fix"] = errors

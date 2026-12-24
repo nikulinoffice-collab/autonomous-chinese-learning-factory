@@ -155,7 +155,7 @@ def test_unknown_words():
 def test_first_lesson_end_to_end(tool):
     data, sent, passed = run(tool, [*ONE, FINE, BLIND, OK], 1)
     assert passed and data["body"]["words"][0] == ["你好", "hello"]
-    assert "the two names only, any other word is refused" in sent[1] and "Talks:" in sent[4]
+    assert "Use at most 7 different everyday words" in sent[1] and "any other word is refused" not in sent[1] and "Talks:" in sent[4]
     assert "strict Mandarin teacher" in sent[5] and "on purpose" not in sent[5]
     assert "Independent Mandarin audit" in sent[6]
 
@@ -232,7 +232,7 @@ ALONE = [
     {"dialogs": [["你买火车票了吗", "Did you buy the train tickets?"], ["没有票了", "There are no tickets left."],
                  ["坐飞机去好吗", "Shall we go by plane?"], ["好我喜欢坐飞机", "Sure, I like flying."]]},
     {"point": "周末", "broken": "我去旅游周末", "grammar": "Put 周末 before the verb in Mandarin.", "homework": "Plan a weekend trip with a friend",
-     "examples": [["我周末去旅游", "I travel on the weekend."], ["他周末住酒店", "He stays at a hotel on the weekend."]]},
+     "examples": [["我周末去旅游", "I travel on the weekend."], ["他周末坐飞机", "He takes a plane on the weekend."]]},
 ]
 
 
@@ -517,7 +517,7 @@ def test_stubborn_reviewer_does_not_burn_the_whole_day(tool, onedraft):
 
     refuse_homework.n = 0
     data, sent, passed = run(tool, [ONE[0], *ONE, *[refuse_homework] * 13, ONE[0], *ONE, *[refuse_homework] * 60], 1, calls=80)
-    assert not passed and sum("Step 3, words:" in x for x in sent) == 2  # one new start
+    assert not passed and data["restarted"] and len(data["dropped"]) == 1  # one new start
     assert data["turned"]["grammar"] == section_repair.REFUSALS and data["wait_reason"] == "circles"
     assert len(sent) < 40
 
@@ -716,11 +716,6 @@ def test_writer_learns_why_a_whole_talk_was_refused(tool, anytopic):
     single = {"dialogs": [["你好", "Hello!"], ["你好吗他好吗", "Are you well? Is he?"], ["他", "Him."], ["谢谢", "Thanks."]]}
     data, sent, passed = run(tool, [ONE[0], single, *ONE[1:], FINE, BLIND, OK], 1)
     assert passed and "REBUILD_CONTEXT need two turns longer" in sent[2]
-    # Together the talks must use nearly all new words: here 我, 他, 很 and 谢谢 are missing.
-    first = {"dialogs": [["你好你好", "Hello, hello!"], ["你好吗", "How are you?"], ["你好好", "You are good."], ["好你好", "Good. Hello."]]}
-    left = {"dialogs": [["好你好你好", "Good. Hello, hello."], ["好吗好吗", "Is it good?"], ["好好好", "Good, good."], ["你好你", "Good, and you."]]}
-    data, sent, passed = run(tool, [ONE[0], first, left, *ONE[2:], FINE, BLIND, OK], 1)
-    assert passed and "REBUILD_CONTEXT cover targets" in sent[3] and "谢谢" in sent[3].split("REBUILD_CONTEXT")[1][:60]
 
 
 def test_new_word_is_shown_in_a_sentence_of_its_own():
@@ -791,7 +786,7 @@ def test_stubborn_writer_stops_early(tool):
         answer = ONE[0]
         if "Replace ONLY" in text:
             answer = {"dialogs": [stuck["dialogs"][1]]}
-        elif "Write one short talk" in text and '"vocab"' in text:
+        elif "Write one short talk" in text and "title:" not in text:
             answer = stuck
         return 200, {"model": body["model"], "usage": {"total_tokens": 9}, "choices": [
             {"finish_reason": "stop", "message": {"content": json.dumps(answer, ensure_ascii=False)}}]}

@@ -56,9 +56,10 @@ def prompt(s, p, learned=(), near=()):
         part = int(key == "dialog2")
         aims = starter.aims(p, s)
         aim = aims[part] if aims else f"{talk.PROMISED}, part {part + 1}"
-        said = draft.said(s, draft.spoken(s), learned)
+        said = draft.said(s, draft.spoken(s) + draft.examples(s), learned)
         free = draft.free_places(s, learned, starter.goal_words(part, said) if starter.newcomer(p, learned) else ())
-        least = min(free, draft.LEAST - draft.UNSAID - len(said))  # else the lesson is refused at the very end
+        # Else the lesson is refused at the very end. A lesson whose length is edited keeps all its words.
+        least = min(free, draft.LEAST - draft.UNSAID - len(said)) if free else draft.LEAST - len(said) if s.get("talk_words") else None
         return talk.again(s, p, key, prior, aim, learned, (least, free), said, near)
     known = [z for z, _ in prior] + [r[0] for r in c["rows"] if r]
     words = s["body"]["words"]
