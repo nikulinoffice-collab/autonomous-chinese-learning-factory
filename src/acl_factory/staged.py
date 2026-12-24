@@ -44,7 +44,10 @@ def clean(x):
 
 
 def normalize(body, p, review, known, history=(), read=False):
-    """Return canonical valid fields plus all locally actionable defects."""
+    """Return canonical valid fields plus all locally actionable defects.
+
+    read: True for a text approved earlier, or the approved lines of a lesson that is edited."""
+    settled = lambda text: read is True or bool(read) and text in read  # noqa: E731
     valid = {}
     errors = {}
     seen = {q.hanzi for q in review}
@@ -52,7 +55,7 @@ def normalize(body, p, review, known, history=(), read=False):
         if key not in body:
             continue
         try:
-            value = a.scalar(key, clean(body[key]), hi)
+            value = a.scalar(key, clean(body[key]), hi, settled(body[key]))
             if len(value.split()) < lo:
                 raise ValueError
             if key == "scene":
@@ -101,7 +104,7 @@ def normalize(body, p, review, known, history=(), read=False):
                     if not p["focus"] and z in known:
                         raise ValueError("already taught")
                 a.reading(z)
-                if p.get("closed") and not read and not (key == "words" and p["focus"]):
+                if p.get("closed") and not settled(z) and not (key == "words" and p["focus"]):
                     taught = [] if key == "words" else [r[0] for r in valid.get("words", []) if r]
                     unclear = readings.unclear(z, (*taught, *known))
                     if unclear:
@@ -234,7 +237,7 @@ def compose(n, state, api, review):
     from .lesson_v2 import lesson_script
 
     p = api.course_plan
-    body = validate_complete(state["body"], p, review, api.history, api.verified)
+    body = validate_complete(state["body"], p, review, api.history, api.verified, section_repair.settled(api))
     u = a.parse(compact(body), review, p, state.get("marks"))
     course.check(u, p, api.verified)
     blocks = lesson_script(n, u)
@@ -372,7 +375,7 @@ def apply_section(data, role, s, api, review):
         k: v for k, v in s["body"].items() if STEPS.index(ROLE[k]) < STEPS.index(role)
     }
     valid, issues = normalize(
-        {**upstream, **data}, api.course_plan, review, api.history, api.verified
+        {**upstream, **data}, api.course_plan, review, api.history, api.verified, section_repair.settled(api)
     )
     if issues:
         s["pending"][role] = data
@@ -418,6 +421,12 @@ LEGACY_CP02 = "c63019f9a255fd9257af327da0e9616d6d4a7cfa7d5f8ae0d70415d3d3830ba6"
 PREVIOUS_VERSION = "cb7af8fb784bafc558c78651c9201effb0953c3842b788f02bdf3fe549c8c8fe"
 
 
+def forget_review(s):
+    """The text stays, everything a reviewer said about it is asked again."""
+    for k in ("verdict", "reviewer", "route", "local_qa", "checked", "review165"):
+        s.pop(k, None)
+
+
 def load(api, review=()):
     ctx = api.job.state
     for record in ctx.get("work152", []) or []:
@@ -443,33 +452,36 @@ def load(api, review=()):
         "rejections": {},
     }
     if ctx.get("step16"):
+        stale = None
         for record in ctx.get("work152") or []:
             if not isinstance(record, dict):
                 continue
             old = record.get("data")
             if not isinstance(old, dict) or record.get("hash") != digest(old):
                 continue
-            if (
-                old.get("schema16") == 1
-                and old.get("stage") != "CP08"
-                and not api.correction
-            ):
+            stale = stale or old
+            if old.get("schema16") == 1 and not api.correction:
                 valid, errors = normalize(
                     old["body"], api.course_plan, review, api.history, api.verified
                 )
                 if errors or valid != old["body"]:
                     continue
                 migrated = deepcopy(old)
-                for k in ("verdict", "reviewer", "route"):
-                    migrated.pop(k, None)
-                migrated.pop("local_qa", None)
+                forget_review(migrated)
                 migrated.update(version=api.version, migrated=True)
                 return migrated
             restored = script_state.migrate(old, api, review, normalize, digest)
             if restored:
                 return restored
         if ctx.get("work152") and not api.correction:
-            raise ValueError("incompatible checkpoint")
+            if not stale:
+                raise ValueError("incompatible checkpoint")  # damaged, a person must look
+            # The rules of this version refuse the saved text. It would be refused on every later run too.
+            if stale.get("schema16") == 1:
+                s = deepcopy(stale)
+                section_repair.restart(s, s.get("restarted"))
+            s.update(version=api.version, migrated=True, attempt=max(1, stale.get("attempt") or 0))
+            return s
     if api.job.n == 2 and not api.correction:
         for record in ctx.get("work152") or []:
             if not isinstance(record, dict):
@@ -540,6 +552,8 @@ def load(api, review=()):
                 s["candidates"] = {key: c}
             else:
                 section_repair.reopen(s, part, actions)
+            # Who wrote which line is not known any more, but the reviewer may refuse one line of either talk.
+            s["row_authors"] = {k: [None] * 4 for k in ("dialog1", "dialog2")}
         else:
             s["fix"][part] = [[field, problem, section, delta]]
     return s
@@ -573,6 +587,8 @@ def produce(n, api, review, pool):
     ):
         verified = compose(n, s, api, review)
         return verified, s["source"], s["trace"] + ["reviewed by " + s["route"]]
+    if free_routes.weakly_approved(s):
+        forget_review(s)
 
     api.unavailable = set()
 

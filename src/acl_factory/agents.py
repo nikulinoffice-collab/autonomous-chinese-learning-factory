@@ -111,16 +111,18 @@ def names_pinyin(rule):
     return bool(re.search(alias, said))
 
 
-def scalar(field, value, limit):
-    """English text. A grammar rule may name one Chinese word."""
+def scalar(field, value, limit, read=False):
+    """English text. A grammar rule may name one Chinese word.
+
+    read: approved earlier. Rules could not hold Hanzi then, so pinyin was the only way to name a word."""
     if field != "grammar" or not isinstance(value, str) or not HANZI.search(value):
         value = english(value, limit)
-        if field in ("scene", "grammar", "homework") and has_pinyin(value):
+        if not read and field in ("scene", "grammar", "homework") and has_pinyin(value):
             raise ValueError("no pinyin, name the word in English")
         return value
     if len(set(HANZI.findall(value))) > 1 or len(rule_word(value)) > 4:
         raise ValueError("English field")
-    if names_pinyin(value):
+    if not read and names_pinyin(value):
         raise ValueError("write the Chinese word in Hanzi only, never in pinyin")
     english(spoken_rule(value), limit)
     return value.strip().replace("’", "'")
@@ -246,7 +248,7 @@ def parse(raw, review, plan=None, marks=None):
         words,
         (dialogs[:4], dialogs[4:]),
         rows(obj["examples"], (2,)),
-        scalar("grammar", obj["grammar"], 14),
+        scalar("grammar", obj["grammar"], 14, read=True),  # new text was checked by staged.normalize
         english(obj["homework"], 9),
         review,
         english(obj["scene"], 6),

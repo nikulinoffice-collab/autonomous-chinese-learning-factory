@@ -313,9 +313,7 @@ def invoke(api, route, key, text, role):
             api.groq_model = key
     limit = output_limit(role, getattr(api, "profile", {}), text)
     api.roomy = roomy(api, key)
-    if api.roomy:
-        limit = min(THINKING, ROOM - 256 - SHAPE - len(text.encode()))
-    elif (role == "words" or getattr(api, "talking", False)) and api.groq_model and "gpt-oss" in key:
+    if (role == "words" or getattr(api, "talking", False)) and api.groq_model and "gpt-oss" in key:
         # The thinking comes on top of the talk.
         limit = min(limit + THINKING_FLOOR, INPUT - len(text.encode()))
     if getattr(api, "edit_limit", 0):
@@ -338,11 +336,19 @@ def invoke(api, route, key, text, role):
     if profile.pop("lower_limit", False):
         profile["lower_used"] = True
         limit = min(limit, 384)
-    api.output_limit = limit
     start = time.monotonic()
     api.usage = {}
+    asked = sum(api.calls.values())
     try:
-        raw = api.generate(route, text, limit)
+        try:
+            api.output_limit = min(THINKING, ROOM - 256 - SHAPE - len(text.encode())) if api.roomy else limit
+            raw = api.generate(route, text, api.output_limit)
+        except Denied as exc:
+            if not api.roomy or str(exc) != "quota" or sum(api.calls.values()) > asked:
+                raise
+            # Nothing was sent. The minute of Groq has no place for a long request, a normal one may still fit.
+            api.roomy, api.output_limit = False, limit
+            raw = api.generate(route, text, limit)
     except Denied as exc:
         api.unavailable.add(key)
         if (

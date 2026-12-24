@@ -235,7 +235,7 @@ PRICED = re.compile("(?:" + "|".join(NAMES) + ")(?:多少钱|几块|怎么卖)")
 
 WHO = "|".join(NAMES)
 ASKS_BACK = re.compile(f"..(?:[你您他她]|{WHO})呢$")  # 我很好，你呢 answers before it asks
-SELF = re.compile(f"我(?:叫|是)({WHO})")
+SELF = re.compile(f"我(?:叫|是)({WHO})(?!的)")  # 我是安娜的老师 tells no name
 NAMELESS = re.compile("[我你您他她]叫(?=$|[吗呢吧]|你呢)")
 ASKS_NAME = re.compile(f"[你您](?:叫(?:什么|谁|(?:{WHO})吗)|是谁|是(?:{WHO})吗)|[你您]的?名字")
 
@@ -262,6 +262,10 @@ def repeated(prior, rows, questions=True):
     for i, (z, _) in enumerate(rows):
         now = SELF.search(z)
         before = [m for r in prior[i % 2 :: 2] for m in SELF.finditer(r[0])]
+        theirs = {m[1] for r in prior[1 - i % 2 :: 2] for m in SELF.finditer(r[0])}
+        if now and now[1] in theirs:
+            errors[str(i + 1)] = f"SAME_NAME in the other talk {now[1]} is the other person, two people need two names"
+            continue
         if now and before and now[1] not in {m[1] for m in before}:
             errors[str(i + 1)] = f"TWO_NAMES in the other talk this person said {before[0][0]}"
             if i and asks(rows[i - 1][0]):
@@ -276,6 +280,8 @@ def repeated(prior, rows, questions=True):
 
 # 你也去吧 and 几岁 ask too, though ASKS does not count them.
 ASKS_SOMEHOW = re.compile("吧$|没有?$|啥|几|多[大久远长高重]|(.)没\\1|是吗|对吗")
+# 真的？ "Really?" and 这个？ "This one?" ask by their tone alone, 你好？ and 你很忙？ do not.
+REACTION = re.compile("(?:真的|假的)[啊呀]?|这个|那个|这里|那里|现在|今天|明天|我")
 MEET = re.compile(r"(?i)\b(?:nice|good|great|pleased|glad|happy)\b.*\bmeet")
 HOW = re.compile(r"(?i)\bhow(?:'s it going|(?:'s| is| are| have) (?:you|things|everything))\b")
 # 我好 before the end, 谢谢 or 你呢. 我好累 is "I'm so tired" and fine.
@@ -284,7 +290,7 @@ PLAIN_GOOD = re.compile(f"我好(?=$|谢|你呢|{PEOPLE})")
 
 def unsaid(z, english):
     """Chinese that no native says and a free model still writes."""
-    if english.endswith("?") and not asks(z) and not ASKS_SOMEHOW.search(z):
+    if english.endswith("?") and not asks(z) and not ASKS_SOMEHOW.search(z) and not REACTION.fullmatch(z):
         return "NO_QUESTION the English asks, the Chinese does not: end with 吗 or 你呢, or use a question word"
     if re.search(f"我(?:{PEOPLE})", z):
         return "NOT_CHINESE say 我叫 before a name"
@@ -328,6 +334,9 @@ def crossed(rows):
     lines = [z for z, _ in rows]
     for i, z in enumerate(lines):
         own = SELF.search(z)
+        if own and any(own[1] == m[1] for x in lines[:i][::-1][::2] for m in SELF.finditer(x)):
+            errors[str(i + 1)] = f"SAME_NAME the other person is {own[1]}, two people need two names"
+            continue
         mine, theirs = lines[i - 2] if i > 1 else "", lines[:i][::-1][::2]
         if own and any(SELF.search(x) for x in lines[i % 2 : i : 2]):
             errors[str(i + 1)] = "SAID_TWICE this person already told the name, say something new"

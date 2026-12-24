@@ -332,14 +332,14 @@ class Job:
                 progression([*self.history, {"record": record}])
 
                 draft = self.state.get("draft") or {}
-                if "review" in draft:
+                expected, selected = prepare(self.history, index(self.history))
+                if "plan" in draft:
                     # An update may plan this lesson differently. It was made with its own plan.
+                    expected = {k: v for k, v in draft["plan"].items() if k != "policy"}
+                if "review" in draft:
                     from .curriculum import Phrase
 
-                    expected = {k: v for k, v in draft["plan"].items() if k != "policy"}
                     selected = [Phrase(*x) for x in draft["review"]]
-                else:
-                    expected, selected = prepare(self.history, index(self.history))
                 if any(record["course"].get(k) != v for k, v in expected.items()):
                     raise ValueError("curriculum prerequisite")
             backup["selected"] = [[p.hanzi, p.pinyin, p.gloss] for p in selected]

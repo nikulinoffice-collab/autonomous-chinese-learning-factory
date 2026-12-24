@@ -273,6 +273,10 @@ def complete(plan, rows, known):
     return rows
 
 
+def kept(spoken, rows):
+    return {f"words[{i}]": "keep the word " + z for i, (z, r) in enumerate(zip(spoken, rows, strict=False)) if r and r[0] != z}
+
+
 def topic_defects(p, scene, rows, refused=(), known=(), spoken=None):
     """Check the invented topic and its words against the level, not against taste.
 
@@ -282,7 +286,7 @@ def topic_defects(p, scene, rows, refused=(), known=(), spoken=None):
         errors["scene"] = why
     chosen = [r[0] for r in rows if r]
     if spoken:
-        return errors | {f"words[{i}]": "keep the word " + z for i, (z, r) in enumerate(zip(spoken, rows, strict=False)) if r and r[0] != z}
+        return errors | kept(spoken, rows)
     for i, row in enumerate(rows):
         if plan["open"] and row and row[0] not in plan["open"]:
             errors[f"words[{i}]"] = row[0] + " is not in open"

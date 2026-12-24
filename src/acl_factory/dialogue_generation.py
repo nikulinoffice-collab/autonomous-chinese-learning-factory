@@ -214,6 +214,8 @@ def accept(data, s, api, review, apply, author, partial=False):
     )
     s.setdefault("candidates", {})[key] = c  # its lines count as said from now on
     base = c.setdefault("words", s["body"]["words"])
+    if len(missing) == 4:
+        c["new"] = True  # written as a whole, in a length edit too
     forbidden = {z for z, _ in prior}
     used = {row[0] for row in c["rows"] if row}
     errors, refused = {}, []
@@ -262,8 +264,8 @@ def accept(data, s, api, review, apply, author, partial=False):
         invalid_rows=len(errors),
         error_codes=sorted({e.split()[0] for e in errors.values()}),
     )
-    # Timing edits touch one line of an already approved scene.
-    fixing = getattr(api, "correction", None)
+    # Timing edits touch one line of an already approved scene. A talk written anew is checked like any other.
+    fixing = getattr(api, "correction", None) and not c.get("new")
     repairing = len(missing) < 4 and not partial and not fixing
     whole = len(missing) == 4 and not partial and not fixing and api.course_plan.get("closed")
     if None in c["rows"]:
@@ -279,7 +281,11 @@ def accept(data, s, api, review, apply, author, partial=False):
     plan_ = api.course_plan
     brief = plan_.get("closed") and plan_["turn_max"] <= story.SHORT_TURNS
     least = story.MIN_FIRST if brief else story.MIN_HANZI
-    defects = {} if fixing else story.scene(c["rows"], least)
+    if fixing:
+        # The neighbours were approved long ago. Only the new lines are judged.
+        defects = {str(i + 1): why for i in missing if (why := story.unsaid(*c["rows"][i]))}
+    else:
+        defects = story.scene(c["rows"], least)
     talks = [[r[0] for r in x] for x in (prior, c["rows"]) if x]
     if not defects and not fixing:
         part = int(key == "dialog2")
@@ -357,6 +363,8 @@ def reopen(s, actions):
                     c["errors"][str(i + 1)] = "REVIEW_REWRITE the reviewer refused this line, say something else that fits here"
                 else:
                     c["rows"][i], c["by"][i] = row, by[i]
+        if all(by):
+            c["new"] = True  # nothing in this talk comes from an approved lesson
         s.setdefault("candidates", {})[key] = c
 
 

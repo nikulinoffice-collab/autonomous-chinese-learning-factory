@@ -99,6 +99,31 @@ def reviewed_checkpoint(state, d):
     )
 
 
+def unproven(job, d):
+    """The yes of a reviewer that approves everything says nothing, see free_routes.WEAK_REVIEWERS."""
+    from .agents import identity
+    from .free_routes import weak_reviewer, weakly_approved
+
+    data = ((job.state.get("work152") or [None])[0] or {}).get("data") or {}
+    # The trace of the free router names no model, the working copy does.
+    return weak_reviewer(identity(d["trace"][-1].removeprefix("reviewed by "))) or (
+        data.get("body") == d["body"] and weakly_approved(data)
+    )
+
+
+def withdraw(job):
+    """Take the approval back. The text stays in the working copy and gets a real reviewer."""
+    attempt = (job.state.get("correction") or {}).get("attempt", 0)
+    if attempt >= 2:
+        job.stage = "timing_hold"  # the database allows no third correction, a person must look
+        raise ValueError("weak review")
+    # The database keeps a draft from being changed. This request is the one that gives it back,
+    # and timing.rewrites() knows that such an issue asks for no edit of a line.
+    issue = "section overflow 0 -1"
+    job.call("timing", issue=issue)
+    job.state.update(draft=None, correction={"issue": issue, "attempt": attempt + 1})
+
+
 def approved(job):
     n = job.n
     mem = index(job.history)
@@ -164,9 +189,11 @@ def approved(job):
             or not d["trace"][-1].startswith("reviewed by ")
         ):
             raise ValueError("stale approval")
-        if "review" in d:
-            review = tuple(Phrase(*x) for x in d["review"])
-        return parse(json.dumps(d["body"]), review, d["plan"], d.get("marks")), d["source"], d["trace"]
+        if not unproven(job, d):
+            if "review" in d:
+                review = tuple(Phrase(*x) for x in d["review"])
+            return parse(json.dumps(d["body"]), review, d["plan"], d.get("marks")), d["source"], d["trace"]
+        withdraw(job)
     api = Budget(ledger=lesson_ledger())
     api.job = job
     api.version = version

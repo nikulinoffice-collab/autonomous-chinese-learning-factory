@@ -132,6 +132,19 @@ def project(data, keys, metrics):
     return out
 
 
+def settled(api):
+    """Every text of the approved lesson that a length edit starts from. New rules do not judge it again."""
+    prior = (getattr(api, "correction", None) or {}).get("prior") or {}
+    return frozenset(x for v in prior.values() for x in ([v] if isinstance(v, str) else [r[0] for r in v]))
+
+
+def taught(s, p):
+    """Words that finished talks use. Only their translation may change."""
+    if s.get("talk_words") or p["focus"]:
+        return s.get("talk_words")
+    return [z for z, _ in s["body"]["words"]] if {"words", "dialogs"} <= {*s["body"]} else None
+
+
 def layout(role, p, n=0):
     if role == "grammar":
         return "examples", 2
@@ -305,10 +318,10 @@ def prompt(s, role, api, base):
         )
         if starter.newcomer(p, api.history):
             requirements["scene"] += ". Topic: " + starter.FIRST_TOPIC
-        spoken = s.get("talk_words")
-        if spoken:
+        if taught(s, p):
             requirements["scene"] = f"a lesson title people would search for that fits talk, 2-5 words <=36 chars, {starter.TITLE_RULE}"
-            requirements["words"] = "the words of replace, unchanged and in this order, each with a better US gloss 1-5 words than the one shown"
+    if role == "words" and taught(s, p):
+        requirements["words"] = "the words of replace, unchanged and in this order, each with a better US gloss 1-5 words than the one shown"
     context = {"fixed": fixed}
     if role == "grammar":
         b = s["body"]
@@ -347,14 +360,14 @@ def prompt(s, role, api, base):
         context["required"] = p["meanings"]
         if s.get("dropped"):
             context["earlier_topics"] = s["dropped"]
-    elif "starter" in p:
-        plan = p["starter"]
+    elif "starter" in p or taught(s, p):
+        plan = p.get("starter") or {"done": []}
         context["earlier_topics"] = plan["done"] + s.get("dropped", [])
-        if s.get("talk_words"):
+        if words := taught(s, p):
             talk = s["body"].get("dialogs") or [*s.get("draft", {}).get("dialog1", []), *s.get("draft", {}).get("dialog2", [])]
             context["talk"] = [r[0] for r in talk if isinstance(r, list) and r and isinstance(r[0], str)]
             have = dict(s["body"].get("words", ()))
-            context["replace"] = {z: have.get(z, "") for z, r in zip(s["talk_words"], fixed.get("words", ()), strict=False) if not r}
+            context["replace"] = {z: have.get(z, "") for z, r in zip(words, fixed.get("words", ()), strict=False) if not r}
         else:
             context.update(
                 open=plan["open"],
@@ -448,13 +461,14 @@ def accept(raw, role, s, api, review, model, apply, normalize):
     merged = {k: old.get(k, data.get(k)) for k in FIELDS[role]}
     merged[field] = rows
     beginner = role == "words" and "starter" in api.course_plan
+    spoken = taught(s, api.course_plan) if role == "words" else None
     if beginner:
         # Checked translations replace whatever the model wrote.
         for i, row in enumerate(rows):
             if isinstance(row, list) and row and isinstance(row[0], str):
                 z = row[0].strip()
                 rows[i] = [z, row[-1] if z in s.get("regloss", ()) else starter.GLOSS.get(z, row[-1])]
-        if not s.get("talk_words"):
+        if not spoken:
             rows = merged[field] = starter.complete(api.course_plan["starter"], rows, api.history)
         n = len(rows)
     up = (
@@ -462,7 +476,7 @@ def accept(raw, role, s, api, review, model, apply, normalize):
         if role == "grammar"
         else {}
     )
-    args = (api.course_plan, review, api.history, api.verified)
+    args = (api.course_plan, review, api.history, api.verified, settled(api))
     valid, errors = normalize({**up, **merged}, *args)
     for k in ("grammar", "homework", "scene"):
         if k in errors and isinstance(merged.get(k), str):
@@ -493,12 +507,14 @@ def accept(raw, role, s, api, review, model, apply, normalize):
             [r if isinstance(r, list) and r else None for r in rows],
             s.get("refused_facts", ()),
             api.history,
-            s.get("talk_words"),
+            spoken,
         )
         for k, why in found.items():
             errors.setdefault(k, why)
         if "scene" in found:
             valid.pop("scene", None)
+    elif spoken:
+        errors |= starter.kept(spoken, [r if isinstance(r, list) and r else None for r in rows])
     refused = False
     if role == "grammar" and str(merged.get("grammar", "")).rstrip().endswith("?"):
         errors["grammar"] = "state the rule, not a question"

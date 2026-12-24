@@ -112,7 +112,10 @@ def test_timing_edit_of_an_approved_scene_is_not_blocked(monkeypatch):
     s, api = writer(WORDS)
     api.correction = {"issue": "x"}
     monkeypatch.setattr(script_state, "accept", lambda *_: True)
-    assert dialogue_generation.accept({"dialogs": LESSON1}, s, api, (), None, "author")
+    # One line of an old talk that the rules of today would refuse. The other three stay as they are.
+    s["candidates"] = {"dialog1": {"rows": [None, *LESSON1[1:4]], "by": [None] * 4, "errors": {}}}
+    assert story.scene(LESSON1)
+    assert dialogue_generation.accept({"dialogs": LESSON1[:1]}, s, api, (), None, "author")
 
 
 def test_grammar_is_a_statement():

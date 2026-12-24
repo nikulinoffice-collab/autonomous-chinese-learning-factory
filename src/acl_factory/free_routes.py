@@ -25,6 +25,11 @@ def weak_reviewer(name):
     return str(name or "").startswith(WEAK_REVIEWERS)
 
 
+def weakly_approved(s):
+    """Did this reviewer approve the lesson, or one half of it?"""
+    return any(map(weak_reviewer, [s.get("reviewer"), *s.get("review165", {}).get("passed", ())]))
+
+
 def groq_targets(api):
     """Models of the free Groq account that its own catalogue lists as active."""
     info = getattr(api, "probes", {}).get("groq", {})
