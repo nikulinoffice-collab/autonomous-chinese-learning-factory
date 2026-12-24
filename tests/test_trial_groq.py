@@ -87,7 +87,7 @@ def test_a_paid_account_is_left_after_the_first_answer(groq, capsys, limits, pai
     sent = []
     _, _, passed = groq.trial(12, answer(sent, **limits), FREE, thrifty=True, groq=[QWEN, LARGE, SMALL])
     asked = sum(path.startswith("/openai/") for path, _ in sent)
-    assert passed and asked == 1 and ("paid account" in capsys.readouterr().out) == paid
+    assert passed and asked == (1 if paid else 5) and ("paid account" in capsys.readouterr().out) == paid
 
 
 def test_a_broken_openrouter_list_does_not_stop_groq(groq, monkeypatch, capsys):

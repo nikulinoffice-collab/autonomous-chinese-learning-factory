@@ -17,6 +17,10 @@ REVIEWERS = ("qwen/qwen3.8-27b", "openai/gpt-oss-120b")
 # writes when a talk is refused or no answer comes. Measured in December, see docs/SCRIPT_QUALITY.md.
 WRITERS = {"gptoss120b": 14, "nemotron35supervl": 8, "gptoss20b": 2, "qwen3827b": 0}
 TRIED = 30  # points a model loses for every failed attempt at the same talk
+# How long a crowded free model rests after one, two, three refusals in a row. In December Gemma 4 refused every one
+# of its requests, GLM 5.3 and Intellect 4 most of theirs. So each of them costs one request a day, not five.
+BUSY = (3600, 14400, 86400)
+PATIENCE = 900  # seconds a lesson waits for the minute of Groq before somebody weaker is asked
 # It approved everything it was shown (6 of 6), a lesson of bare commands too. Its yes says nothing.
 WEAK_REVIEWERS = ("nemotron3nano",)
 
@@ -280,8 +284,9 @@ def weight(events, role, model, provider):
         == provider
     ][-10:]
     if provider == "openrouter":
+        # Whatever was asked: the model has no place for anybody. Every such request still counts for the day.
         saturated = []
-        for e in reversed(rows):
+        for e in reversed([e for e in events if e.get("sent") and e.get("model") == model and e.get("provider", provider) == provider]):
             if e.get("http_status") == 200 or e.get("code") in (
                 "valid",
                 "pass",
@@ -293,10 +298,7 @@ def weight(events, role, model, provider):
                 break
             if e.get("scope") == "model" and e.get("code") in ("quota", "http_429"):
                 saturated.append(e.get("epoch", 0))
-        if (
-            len(saturated) >= 2
-            and saturated[0] + min(3600, 900 * 2 ** (len(saturated) - 2)) > time.time()
-        ):
+        if saturated and saturated[0] + BUSY[min(len(saturated), len(BUSY)) - 1] > time.time():
             return None
     # A transport refusal only affects route availability, never pedagogy.
     task_rows = [

@@ -653,6 +653,8 @@ def produce(n, api, review, pool):
         # The draft brings the first talk. A bare word list brings none.
         talked = task if role != "words" else "dialog1" if draft.wanted(s, api) else None
         api.tried = s.get("tried", {}).get(talked, {})
+        # The best model has only used up its minute: a lesson a day can wait for it. Not forever, then the next one writes.
+        api.patient = time.time() - s.get("patient", time.time()) < free_routes.PATIENCE
         choice = routes.choose(api, pool, task, authors, events)
         if not choice:
             s["preflight"] = api.probes
@@ -1080,6 +1082,12 @@ def produce(n, api, review, pool):
             else "repair",
             event,
         )
+        if event["sent"]:
+            s.pop("patient", None)
+        elif event["code"] == "local_quota" and event["provider"] == "groq" and api.patient:
+            s.setdefault("patient", int(time.time()))
+            s.update(retry_at=int(time.time()) + 60, wait_reason="capacity")
+            defer()
         if s.get("retry_at", 0) > time.time():
             defer()
         if code == "400_policy":

@@ -224,6 +224,7 @@ def test_a_long_request_does_not_get_through_by_another_way(monkeypatch):
 @pytest.mark.parametrize("gate,room", [({"policy": 161, "room": 7500}, 7500), ({"policy": 161}, 4000), ({"policy": 161, "room": "x"}, 4000)])
 def test_the_database_names_the_room(tool, monkeypatch, gate, room):  # noqa: F811
     monkeypatch.setenv("GROQ_API_KEY", "stub")
+    monkeypatch.setattr(tool.time, "sleep", lambda s: None)
     real = tool.Job.__init__
 
     def init(self):
@@ -233,8 +234,8 @@ def test_the_database_names_the_room(tool, monkeypatch, gate, room):  # noqa: F8
     monkeypatch.setattr(tool.Job, "__init__", init)
     _, sent, passed = lesson(tool, [FIRST, SECOND, SAYS, FINE, ASK, OK], groq=[QWEN, LARGE, SMALL])
     long = [x.body["max_tokens"] > 2500 for x in sent]
-    # The minute of Groq is used up after a long request, so another provider writes the second talk.
-    assert passed and long == [room == 7500] + [False] * 5
+    # The second talk gets time to think as well.
+    assert passed and long == [room == 7500] * 2 + [False] * 4
 
 
 def test_the_form_of_a_talk_is_sent():
@@ -311,11 +312,11 @@ def test_the_real_titles_need_no_second_request(tool):  # noqa: F811
                 assert starter.untitled({"closed": True, "starter": {}}, shown, ()) is None, shown
 
 
-@pytest.mark.parametrize("free,second", [([SUPER, *FREE[:2]], SUPER), ([], LARGE)])
-def test_the_minute_of_groq_decides_who_writes_the_second_talk(tool, monkeypatch, free, second):  # noqa: F811
+@pytest.mark.parametrize("free", [[SUPER, *FREE[:2]], []])
+def test_the_second_talk_waits_for_the_minute_of_groq(tool, monkeypatch, free):  # noqa: F811
     """The database books 8000 units a minute. A talk with room to think takes nearly all of them."""
     waits = []
     monkeypatch.setenv("GROQ_API_KEY", "stub")
     monkeypatch.setattr(tool.time, "sleep", waits.append)
     _, sent, passed = lesson(tool, [FIRST, SECOND, SAYS, FINE, ASK, OK], free=free, groq=[QWEN, LARGE, SMALL])
-    assert passed and [x.model for x in sent[:2]] == [LARGE, second] and bool(waits) == (not free)
+    assert passed and [x.model for x in sent[:2]] == [LARGE, LARGE] and waits

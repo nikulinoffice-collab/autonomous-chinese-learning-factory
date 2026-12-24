@@ -149,6 +149,8 @@ def record(s, event, part):
         s.pop("retry_at", None)
         return
     code = event["code"]
+    if code == "local_quota":
+        return  # nothing was sent, so nobody failed. Counted here, it kept the next model from writing.
     prev = failures.get(part, {})
     count = 1 + (prev.get("count", 0) if prev.get("code") == code else 0)
     failures[part] = dict(code=code, count=count)

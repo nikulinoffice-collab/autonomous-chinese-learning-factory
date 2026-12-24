@@ -274,9 +274,9 @@ def invoke(api, route, key, text, role):
             api.output_limit = min(THINKING, ROOM - 256 - SHAPE - len(text.encode())) if api.roomy else limit
             raw = api.generate(route, text, api.output_limit)
         except Denied as exc:
-            if not api.roomy or str(exc) != "quota" or sum(api.calls.values()) > asked:
+            if not api.roomy or str(exc) != "quota" or sum(api.calls.values()) > asked or getattr(api, "patient", False):
                 raise
-            # Nothing was sent. The minute of Groq has no place for a long request, a normal one may still fit.
+            # Nothing was sent, and the lesson has waited long enough for a minute with room to think. A normal request may still fit.
             api.roomy, api.output_limit = False, limit
             raw = api.generate(route, text, limit)
     except Denied as exc:
