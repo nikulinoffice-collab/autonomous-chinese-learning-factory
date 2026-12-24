@@ -351,7 +351,7 @@ def accept(data, s, api, review, apply, author, partial=False):
         return False
     try:
         if prior and starter.recalls(plan_):
-            if few := draft.recollect(s, api, [*prior, *c["rows"], *s["body"].get("examples", ())]):
+            if few := draft.recollect(s, api, [*prior, *c["rows"]]):
                 raise ValueError(few)
         elif prior:
             draft.trim(s, api, [*prior, *c["rows"]])

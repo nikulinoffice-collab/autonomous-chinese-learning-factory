@@ -404,7 +404,11 @@ def said(s, lines, known):
 def recall(lines, api):
     """The words of a repetition: known ones that these lines say."""
     heard = [z for line in lines if line for z in pieces(line, api.history, (), api.history) or () if z not in starter.NAMES]
-    return course_engine.recalled(len(api.verified) + 1, api.history, heard)
+    about = starter.meant(" ".join(api.course_plan.get("goals", ())))
+    # First what a goal names, 商店 when it is about the shop.
+    told = {z: starter.meant(row["phrase"].gloss) for z, row in api.history.items() if not row.get("form")}
+    near = sorted(starter.near(api.course_plan, api.verified), key=lambda z: not about & told.get(z, set()))
+    return course_engine.recalled(len(api.verified) + 1, api.history, heard, near)
 
 
 def recollect(s, api, rows):

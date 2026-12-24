@@ -211,16 +211,21 @@ PLAIN = {*"the that this what who whom where when how and for one two are his he
 NEAR = 24  # more would push out 我 and 吗
 
 
+def meant(text):
+    """The words of a goal or of a translation that say what it is about."""
+    return {w.rstrip("s") for w in SMALL.findall(text.lower())} - PLAIN
+
+
 def near(p, history):
     """Known words for the goals of this lesson. Late in the course a request cannot show every word, and 商店 was missing in a talk about the shop."""
     goals = p.get("goals") or ()
-    about = {w.rstrip("s") for goal in goals for w in SMALL.findall(goal.lower())} - PLAIN
+    about = meant(" ".join(goals))
     same, told = [], []
     for x in history:
         rows = x["record"].get("introduced", ())
         if {*goals} & {*x["record"].get("course", {}).get("goals", ())}:
             same += [r[0] for r in rows]
-        told += [r[0] for r in rows if about & {w.rstrip("s") for w in SMALL.findall(r[-1].lower())}]
+        told += [r[0] for r in rows if about & meant(r[-1])]
     return [*dict.fromkeys([*course_map.pieces(p.get("rule")), *same, *told])][:NEAR]
 
 

@@ -84,6 +84,8 @@ def test_a_good_lesson_is_accepted_as_it_was_written(tool, number):  # noqa: F81
     assert all(any(z in line for line in said) for z in words)
     if number > 1:
         assert {*words} <= taught and len(words) == len({*words}) in course_engine.RECALLED
+    if number == 40:
+        assert "商店" in words  # what the lesson is about comes first
 
 
 @pytest.mark.parametrize("number", LESSONS)
@@ -189,7 +191,7 @@ def test_a_length_edit_of_a_repetition(tool, monkeypatch):  # noqa: F811
     data, sent, passed = edited(tool, monkeypatch, body, "section overflow 7 -8", [{"dialogs": [["坐车去，很快。", "By car, it's quick."]]}])
     assert passed, (data["fix"], sent[-1])
     changed = [a[0] for a, b in zip(data["body"]["dialogs"], body["dialogs"], strict=True) if a != b]
-    assert changed == ["坐车去很快"] and all(any(z in line for line, _ in data["body"]["dialogs"] + data["body"]["examples"]) for z, _ in data["body"]["words"])
+    assert changed == ["坐车去很快"] and all(any(z in line for line, _ in data["body"]["dialogs"]) for z, _ in data["body"]["words"])
     # A shorter translation of the same word, never another word.
     data, sent, passed = edited(tool, monkeypatch, body, "section overflow 3 -8", [{"words": [["会", "can"]]}, {"words": [["哪里", "where"]]}])
     assert [z for z, _ in data["body"]["words"]] == [z for z, _ in body["words"]], sent[0]

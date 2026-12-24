@@ -218,10 +218,12 @@ def select_material(p, history, mem):
     return p, select_due(n, mem, 7)
 
 
-def recalled(n, mem, said):
-    """The words of a repetition: of the known ones its talks say, those that are due first. In the order they are heard."""
-    urgent = {x.hanzi: x.gloss for x in select_due(n, {z: mem[z] for z in said if z in mem}, RECALLED[-1])}
-    return [[z, urgent[z]] for z in dict.fromkeys(said) if z in urgent]
+def recalled(n, mem, said, near=()):
+    """The words of a repetition: of the known ones its talks say, half for its goals and half that are due first. In the order they are heard."""
+    said = [z for z in dict.fromkeys(said) if z in mem and not mem[z].get("form")]
+    chosen = [z for z in near if z in said][: RECALLED[-1] // 2]
+    chosen += [x.hanzi for x in select_due(n, {z: mem[z] for z in said}, RECALLED[-1] - len(chosen), set(chosen))]
+    return [[z, mem[z]["phrase"].gloss] for z in said if z in chosen]
 
 
 def with_words(p, words):
