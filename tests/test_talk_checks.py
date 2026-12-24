@@ -22,7 +22,7 @@ def faults(rows):
         except (TypeError, ValueError, KeyError, IndexError) as exc:
             out[str(i + 1)] = str(exc)
             continue
-        if len(clean[-1][0]) > 9:
+        if starter.length(clean[-1][0]) > PLAN["turn_max"]:
             out[str(i + 1)] = "TOO_LONG"
         elif why := starter.misnamed(*clean[-1]):
             out[str(i + 1)] = why

@@ -229,8 +229,8 @@ def test_a_busy_writer_is_replaced(tool, monkeypatch):  # noqa: F811
     busy = lambda s: (429, {"error": {"message": "rate"}}, {"Retry-After": s})  # noqa: E731
     waits = []
     asked, passed = groq_lesson(tool, monkeypatch, [busy("12.5"), whole(MEET, AGAIN), GRAMMAR, FINE, ASK, OK], waits)
-    assert passed and asked[0] == LARGE and asked[1] != LARGE and waits == [13.5]  # not the lesson waits for a writer, only for a reviewer who wrote nothing of it
+    assert passed and asked[0] == LARGE and asked[1] != LARGE and 13.5 in waits  # only a reviewer who wrote nothing of the lesson is waited for
     for named in ("3600", "soon", "0x1"):  # the day is used up, or nobody knows
         waits = []
         asked, passed = groq_lesson(tool, monkeypatch, [busy(named)], waits)
-        assert not passed and asked.count(LARGE) == 1 and not waits
+        assert not passed and asked.count(LARGE) == 1 and all(w > 60 for w in waits)  # the minute of Groq, never the busy writer

@@ -70,8 +70,8 @@ def test_the_trial_waits_when_the_minute_is_used_up(groq):
 
 def test_both_providers_share_one_limit(groq):
     sent = []
-    _, used, passed = groq.trial(6, answer(sent, dict.fromkeys([QWEN, LARGE, SMALL], 503)), FREE, groq=[QWEN, LARGE, SMALL])
-    assert not passed and used == len(sent) <= 6
+    _, used, passed = groq.trial(5, answer(sent, dict.fromkeys([QWEN, LARGE, SMALL], 503)), FREE, groq=[QWEN, LARGE, SMALL])
+    assert not passed and used == len(sent) <= 5 and {p.startswith("/openai/") for p, _ in sent} == {True, False}
 
 
 def test_only_the_three_known_groq_models_are_asked(groq, monkeypatch):
@@ -87,7 +87,7 @@ def test_a_paid_account_is_left_after_the_first_answer(groq, capsys, limits, pai
     sent = []
     _, _, passed = groq.trial(12, answer(sent, **limits), FREE, thrifty=True, groq=[QWEN, LARGE, SMALL])
     asked = sum(path.startswith("/openai/") for path, _ in sent)
-    assert passed and (asked == 1 if paid else asked > 1) and ("paid account" in capsys.readouterr().out) == paid
+    assert passed and asked == 1 and ("paid account" in capsys.readouterr().out) == paid
 
 
 def test_a_broken_openrouter_list_does_not_stop_groq(groq, monkeypatch, capsys):

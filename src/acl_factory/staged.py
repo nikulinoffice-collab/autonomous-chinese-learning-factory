@@ -715,6 +715,8 @@ def produce(n, api, review, pool):
                         why = "write another talk, this lesson takes too long to say, use shorter lines"
                     fresh["errors"] = {"scene": "REBUILD_CONTEXT " + why}
                     s["candidates"] = {"dialog1": fresh}
+                    for m in {m for m in s.get("row_authors", {}).get("dialog1", ()) if m}:
+                        draft.blame(s, "dialog1", m)
                 s["fails"][part] = s["fails"].get(part, 0) + 1
                 s["avoid"][part] = s["owners"].get(part, [])
                 save("repair")

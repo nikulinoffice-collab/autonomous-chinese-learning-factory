@@ -86,7 +86,7 @@ def test_a_talk_without_an_answer_does_not_take_the_words(tool):  # noqa: F811
 
 
 @pytest.mark.parametrize("scene,ideas,plan,out", [
-    ("A and B meet. A wants a drink.", "How to order drinks", "x", "How to order drinks"),
+    ("A and B meet. A wants a drink.", "How to order drinks", "x", "How to Order Drinks"),
     ("Shop", "How to Say Goodbye, How to Buy Fruit", "Anna wants to buy fruit.", "How to Buy Fruit"),
     ("Shop", ["How to Buy Fruit", 3], "They buy fruit.", "How to Buy Fruit"),
     ("Shop", "How to Say Goodbye", "They buy fruit.", "Shop"),  # another topic is no title for this talk

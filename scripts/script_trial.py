@@ -39,10 +39,22 @@ IDLE = 4  # answers in a row that brought nothing new. One repair cycle takes th
 
 
 class Ledger(lesson_budget.RemoteLedger):
-    """Production books every request in the database. The trial counts its requests itself."""
+    """Production books every request in the database. The trial counts its requests itself,
+    but keeps the limit of a minute for Groq: it decides who writes the second talk."""
+
+    def __init__(self, book):
+        super().__init__()
+        self.book = book  # (time, units), shared by all steps of a trial
 
     def request(self, **payload):
-        return "ok" if "status" in payload else str(uuid4())
+        if "status" in payload:
+            return "ok"
+        if payload["name"] == "groq":
+            self.book[:] = [x for x in self.book if x[0] > time.time() - MINUTE]
+            if sum(units for _, units in self.book) + payload["units"] > 8000:
+                return "quota"
+            self.book.append((time.time(), payload["units"]))
+        return str(uuid4())
 
 
 class Job:
@@ -105,7 +117,7 @@ def fetch(path, token=None, body=None):
         headers["Authorization"] = "Bearer " + token
     request = urllib.request.Request((GROQ_HOST if groq else HOST) + path, json.dumps(body).encode() if body else None, headers)
     try:
-        with urllib.request.urlopen(request, timeout=90) as r:
+        with urllib.request.urlopen(request, timeout=40) as r:
             return r.status, json.loads(r.read(4000000)), r.headers
     except urllib.error.HTTPError as e:
         try:
@@ -151,7 +163,7 @@ def groq_models(token):
 
 
 def trial(calls, send, free_ids, log=None, history=(), state=None, thrifty=False, groq=()):
-    job, used, busy, silent, rest, paused, pause = Job(), 0, set(), 0, {}, None, 0
+    job, used, busy, silent, rest, paused, pause, book, rested = Job(), 0, set(), 0, {}, None, 0, [], None
     history, groq = list(history), list(groq)
     job.n = len(history) + 1
     known = memory.index(history)
@@ -216,7 +228,7 @@ def trial(calls, send, free_ids, log=None, history=(), state=None, thrifty=False
     art.register = lambda unit: None  # stroke drawings exist only in the production image
     while used < calls:
         before = used
-        api = gateway.Budget(transport, ledger=Ledger() if groq else None)
+        api = gateway.Budget(transport, ledger=Ledger(book) if groq else None)
         api.job, api.version, api.history, api.verified, api.correction = job, "trial", known, history, None
         plan, review = course_engine.prepare(history, known)
         api.course_plan = plan | {"policy": 152}
@@ -236,6 +248,14 @@ def trial(calls, send, free_ids, log=None, history=(), state=None, thrifty=False
             # the time Groq names, once. A longer wait means that the day is used up.
             holds = job.data().get("route_holds", {})
             waiting = [m for m in groq if m in holds]
+            if book and rested != used:
+                # Groq has used up its minute and nobody else can go on. Production comes back later too.
+                rested = used
+                print("  waiting a minute for groq", flush=True)
+                time.sleep(max(0, min(MINUTE, book[0][0] + MINUTE - time.time())))
+                book.clear()
+                job.awake()
+                continue
             if not waiting or not 0 < pause <= MINUTE or paused == used:
                 break
             paused = used

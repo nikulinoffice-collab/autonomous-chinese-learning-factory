@@ -82,6 +82,7 @@ FACTS = (
 )
 # A title promises a skill, the way people search for a lesson.
 TITLE = re.compile(r"(?:How to [A-Za-z]|[A-Z][a-z]+ing [A-Za-z])")
+HALF_TITLE = re.compile(r"(?i)^(?:how to )?(?:greet|introduce|meet|say|tell|ask|order|buy|find|give|use|call|describe)(?:ing)?$")
 TITLE_RULE = "start with How to, or with a word ending in ing"
 
 # Two strangers: hello, names, how they are, who they are. Drinks and prices are for people who can say hello.
@@ -90,6 +91,7 @@ MEETING = re.compile(
     f"[你您]好|再见|明天见|叫|名字|认识|谁|{PERSON}不?是|{PERSON}呢|是{PERSON}|(?:^|{PERSON})[也都很不]+(?:好|忙|累|高兴)|{PERSON}(?:好|忙|累|高兴)"
 )
 MEETING_TITLE = re.compile(r"(?i)\b(?:hello|hi|greet\w*|goodbye|meet\w*|names?|introduc\w*|yourself|friends?|people|someone|somebody|strangers?|how .* (?:are|is)|talk\w*|chat\w*|know)\b")
+NO_HELLO = "nobody says 你好 in either talk, begin this one with it"
 FIRST_TOPIC = "this is the first lesson, people say 你好 and get to know each other, nothing else yet"
 
 # The owner's decision: names first, then how they are. The writer still makes up the lines.
@@ -113,7 +115,7 @@ def off_topic(p, known, *talks):
         if 2 * sum(not z or z in NAMES or bool(MEETING.search(z)) for z in said) < len(said):
             return FIRST_TOPIC
     lines = [z for talk in talks for z in talk]
-    return FIRST_TOPIC if all(lines) and len(lines) == 8 and not any("你好" in z for z in lines) else None
+    return NO_HELLO if all(lines) and len(lines) == 8 and not any("你好" in z for z in lines) else None
 
 
 def off_goal(p, known, part, lines):
@@ -140,6 +142,8 @@ def untitled(p, scene, known):
     """Why this is no title for the lesson, or None."""
     if not TITLE.match(scene):
         return TITLE_RULE
+    if HALF_TITLE.search(scene):
+        return "the title breaks off, say whom or what"
     if newcomer(p, known) and not MEETING_TITLE.search(scene):
         return FIRST_TOPIC
     return None
@@ -309,14 +313,19 @@ def unknown(sentence, known):
     return "".join(sentence[i] for i in best[-1][1])
 
 
+def length(sentence):
+    """What the learner has to remember of a turn. A name at its end is no burden: 很高兴认识你，安娜."""
+    return len(re.sub("|".join(NAMES), "", sentence))
+
+
 def defect(sentence, p, known):
     if not p.get("closed"):
         return None
     extra = unknown(sentence, known)
     if extra:
         return "UNKNOWN_WORDS " + extra + " was never taught, use only the words listed here"
-    if len(sentence) > p["turn_max"]:
-        return f"TOO_LONG at most {p['turn_max']} Hanzi"
+    if length(sentence) > p["turn_max"]:
+        return f"TOO_LONG at most {p['turn_max']} Hanzi, names not counted"
     return None
 
 

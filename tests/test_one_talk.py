@@ -5,6 +5,7 @@ proves the way of a lesson through the factory and says nothing about how well a
 """
 
 import json
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -15,6 +16,7 @@ from test_talk_goals import HOW, NAMES, SAYS
 
 from acl_factory import agents, dialogue_generation, draft, free_routes, model_routing, staged, starter, story, talk
 
+HERE = Path(__file__).parent
 QWEN, LARGE = free_routes.REVIEWERS
 SMALL = free_routes.GROQ
 SUPER = "nvidia/nemotron-3.5-super-vl:free"
@@ -226,7 +228,8 @@ def test_the_database_names_the_room(tool, monkeypatch, gate, room):  # noqa: F8
     monkeypatch.setattr(tool.Job, "__init__", init)
     _, sent, passed = lesson(tool, [FIRST, SECOND, SAYS, FINE, ASK, OK], groq=[QWEN, LARGE, SMALL])
     long = [x.body["max_tokens"] > 2500 for x in sent]
-    assert passed and long == [room == 7500] * 2 + [False] * 4
+    # The minute of Groq is used up after a long request, so another provider writes the second talk.
+    assert passed and long == [room == 7500] + [False] * 5
 
 
 def test_the_form_of_a_talk_is_sent():
@@ -242,3 +245,73 @@ def test_an_answer_that_was_cut_off_keeps_its_whole_lines():
 
 
 _ = GRAMMAR, run  # imported fixtures and samples of the neighbours
+
+
+# Found on Christmas Eve by sending the real answers of December 23 through the whole factory.
+def test_a_name_does_not_make_a_turn_too_long(tool):  # noqa: F811
+    """很高兴认识你，安娜 is the best end of the talk, and it was refused as eight characters instead of six."""
+    real = json.loads((HERE / "measured_two_talks_medium.json").read_text())[0]["answer"]
+    data, sent, _ = lesson(tool, [real, SECOND] + [{}] * 8)
+    assert "TOO_LONG" not in sent[1].text and starter.FIRST_GOALS[1] in sent[1].text
+    assert data["body"].get("dialogs", data["pending"].get("dialogs", {}).get("dialogs"))[3][0] == "很高兴认识你安娜"
+    plan = {"closed": True, "turn_max": 6}
+    known = set("很 高兴 认识 你 我 叫".split())
+    assert starter.defect("很高兴认识你王芳", plan, known) is None and starter.defect("我很高兴认识你", plan, known).startswith("TOO_LONG")
+    assert "names not counted" in sent[0].text and "names not counted" in sent[1].text
+
+
+def test_the_writer_hears_that_nobody_said_hello(tool):  # noqa: F811
+    """Without 你好 in the first talk the second one was refused, and nobody had told its writer."""
+    names = [["你叫什么", "What's your name?"], *NAMES[1:3], ["很高兴认识你", "Nice to meet you."]]
+    how = [["你怎么样", "How are you?"], ["我很好，你呢？", "I'm good, and you?"], ["我也很好", "I'm good too."], ["好", "Great."]]
+    _, sent, _ = lesson(tool, [FIRST | {"dialogs": names}, SECOND | {"dialogs": how}] + [{}] * 8)
+    assert "Nobody has said 你好 yet" in sent[1].text and "nobody says 你好" in sent[2].text
+    _, sent, _ = lesson(tool, [FIRST] + [{}] * 4)
+    assert "Nobody has said 你好" not in sent[1].text
+
+
+@pytest.mark.parametrize("line,shown", [(None, "the reviewer refused this one"), (5, "the reviewer refused this line")])
+def test_after_the_reviewer_refused_a_talk_another_model_writes(tool, line, shown):  # noqa: F811
+    refuse = {"verdict": "FAIL", "issues": [["dialogs", line, "P1", "natural"]]}
+    data, sent, _ = lesson(tool, [FIRST, SECOND, SAYS, FINE, ASK, refuse] + [{}] * 6)
+    wrote, again = {x.model for x in sent[:2]}, next(x for x in sent[6:] if shown in x.text)
+    assert again.model not in wrote, (again.model, wrote)
+
+
+def test_the_trial_is_as_impatient_as_the_factory(tool, monkeypatch):  # noqa: F811
+    seen = []
+    monkeypatch.setattr(tool.urllib.request, "urlopen", lambda r, timeout: seen.append(timeout) or (_ for _ in ()).throw(OSError()))
+    with pytest.raises(OSError):
+        tool.fetch("/openai/v1/x", "t", {})
+    assert seen == [40]
+
+
+@pytest.mark.parametrize("given,shown", [
+    ("How to Meet", "How to Meet People"), ("How to introduce", "How to Introduce Yourself"), ("How to introduce yourself", "How to Introduce Yourself"),
+    ("Ordering tea", "Ordering Tea"), ("How to Ask for Help", "How to Ask for Help"), ("How to Apologize", "How to Apologize"), ("How to say how you are", "How to Say How You Are")])
+def test_a_title_is_whole(given, shown):
+    plan = {"closed": True, "starter": {}}
+    assert draft.title({"title": given}, lambda t: True) == shown and starter.untitled(plan, shown, {"茶": 1}) is None
+
+
+def test_a_title_that_breaks_off_is_refused():
+    plan = {"closed": True, "starter": {}}
+    assert "whom or what" in starter.untitled(plan, "How to Order", {"茶": 1}) and draft.title({"title": "How to Order"}, lambda t: True) == "How to Order"
+
+
+def test_the_real_titles_need_no_second_request(tool):  # noqa: F811
+    for name in ("measured_two_talks_medium", "measured_two_talks12", "measured_two_talks"):
+        for r in json.loads((HERE / f"{name}.json").read_text()):
+            if r["talk"] == 1 and r["answer"]:
+                shown = draft.title(r["answer"], lambda t: True)
+                assert starter.untitled({"closed": True, "starter": {}}, shown, ()) is None, shown
+
+
+@pytest.mark.parametrize("free,second", [([SUPER, *FREE[:2]], SUPER), ([], LARGE)])
+def test_the_minute_of_groq_decides_who_writes_the_second_talk(tool, monkeypatch, free, second):  # noqa: F811
+    """The database books 8000 units a minute. A talk with room to think takes nearly all of them."""
+    waits = []
+    monkeypatch.setenv("GROQ_API_KEY", "stub")
+    monkeypatch.setattr(tool.time, "sleep", waits.append)
+    _, sent, passed = lesson(tool, [FIRST, SECOND, SAYS, FINE, ASK, OK], free=free, groq=[QWEN, LARGE, SMALL])
+    assert passed and [x.model for x in sent[:2]] == [LARGE, second] and bool(waits) == (not free)
