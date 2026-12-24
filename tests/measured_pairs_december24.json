@@ -1,0 +1,359 @@
+{
+ "requests": [
+  {
+   "n": 1,
+   "kind": "lines 1-2",
+   "model": "google/gemma-4-26b-a4b-it:free",
+   "status": 429,
+   "finish": null,
+   "request": "Li Ming (李明) and Wang Fang (王芳) meet for the first time. In their short talk they learn each other's names. Write only how it begins: one line by Li Ming (李明), then the answer of Wang Fang (王芳). They come to the point at once. Say what a Chinese speaker would really say, in the easiest words, 2-6 simplified Hanzi a line, names not counted. Use only these words and the two names: 你好 你 我 很 好 吗 谢谢 不客气 再见 叫 什么 名字 是 不 对 他 她 呢 也 高兴 认识 老师 学生 忙 累 中国人. Never put the speaker's name before a line. Give 3 different versions, each line with its natural US English. Return JSON only: {\"versions\":[[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]]]}",
+   "answer": null,
+   "taken": false,
+   "refused": []
+  },
+  {
+   "n": 2,
+   "kind": "lines 1-2",
+   "model": "google/gemma-4-31b-it:free",
+   "status": 429,
+   "finish": null,
+   "request": "Li Ming (李明) and Wang Fang (王芳) meet for the first time. In their short talk they learn each other's names. Write only how it begins: one line by Li Ming (李明), then the answer of Wang Fang (王芳). They come to the point at once. Say what a Chinese speaker would really say, in the easiest words, 2-6 simplified Hanzi a line, names not counted. Use only these words and the two names: 你好 你 我 很 好 吗 谢谢 不客气 再见 叫 什么 名字 是 不 对 他 她 呢 也 高兴 认识 老师 学生 忙 累 中国人. Never put the speaker's name before a line. Give 3 different versions, each line with its natural US English. Return JSON only: {\"versions\":[[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]]]}",
+   "answer": null,
+   "taken": false,
+   "refused": []
+  },
+  {
+   "n": 3,
+   "kind": "lines 1-2",
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "status": 200,
+   "finish": "stop",
+   "request": "Li Ming (李明) and Wang Fang (王芳) meet for the first time. In their short talk they learn each other's names. Write only how it begins: one line by Li Ming (李明), then the answer of Wang Fang (王芳). They come to the point at once. Say what a Chinese speaker would really say, in the easiest words, 2-6 simplified Hanzi a line, names not counted. Use only these words and the two names: 你好 你 我 很 好 吗 谢谢 不客气 再见 叫 什么 名字 是 不 对 他 她 呢 也 高兴 认识 老师 学生 忙 累 中国人. Never put the speaker's name before a line. Give 3 different versions, each line with its natural US English. Return JSON only: {\"versions\":[[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]]]}",
+   "answer": "{\"versions\": [[\"你好，你叫什么名字？\", \"Hi, what's your name?\"],\n [\"你叫什么名字？\", \"What's your name?\"],\n [\"你叫什么名字？\", \"What's your name?\"]]}",
+   "taken": false,
+   "refused": [
+    "unreadable pair",
+    "unreadable pair",
+    "unreadable pair"
+   ]
+  },
+  {
+   "n": 4,
+   "kind": "lines 1-2",
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "status": 200,
+   "finish": "stop",
+   "request": "Li Ming (李明) and Wang Fang (王芳) meet for the first time. In their short talk they learn each other's names. Write only how it begins: one line by Li Ming (李明), then the answer of Wang Fang (王芳). They come to the point at once. Say what a Chinese speaker would really say, in the easiest words, 2-6 simplified Hanzi a line, names not counted. Use only these words and the two names: 你好 你 我 很 好 吗 谢谢 不客气 再见 叫 什么 名字 是 不 对 他 她 呢 也 高兴 认识 老师 学生 忙 累 中国人. Never put the speaker's name before a line. Give 3 different versions, each line with its natural US English. Return JSON only: {\"versions\":[[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]]]}",
+   "answer": "{\"versions\":[[[\"你好\", \"Hello\"], [\"名字是\", \"What's your name\"]], [[\"你好\", \"Hello\"], [\"我是王芳\", \"I am Wang Fang\"]], [[\"你好\", \"Hello\"], [\"很高兴认识\", \"Nice to meet you\"]]]}",
+   "taken": true,
+   "refused": [
+    "nobody asks or tells anything"
+   ]
+  },
+  {
+   "n": 5,
+   "kind": "lines 3-4",
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "status": 200,
+   "finish": "stop",
+   "request": "Li Ming (李明) and Wang Fang (王芳) meet for the first time. In their short talk they learn each other's names. They have said: Li Ming: 你好 Wang Fang: 我是王芳 Already clear, so nobody asks or says it again: Wang Fang has told the name. Write the last two lines. Li Ming (李明) reacts to the last line. Then Wang Fang (王芳) answers and closes the talk, with no question. Say what a Chinese speaker would really say, in the easiest words, 2-6 simplified Hanzi a line, names not counted. Use only these words and the two names: 你好 你 我 很 好 吗 谢谢 不客气 再见 叫 什么 名字 是 不 对 他 她 呢 也 高兴 认识 老师 学生 忙 累 中国人. Never put the speaker's name before a line. Give 3 different versions, each line with its natural US English. Return JSON only: {\"versions\":[[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]]]}",
+   "answer": "{\"versions\": [[[\"你好 我 是 李 明 很 高兴 认识 你 你好 我 是 王 芳 很 高兴 认识 你 也 谢谢 再见\"], [\"Hello I am Li Ming nice to meet you Hello I am Wang Fang nice to meet you too Thanks Goodbye\"]], [[\"你好 我 是 李 明 很 高兴 认识 你 你好 我 是 王 芳 很 高兴 认识 你 谢谢 再见\"], [\"Hello I am Li Ming nice to meet you Hello I am Wang Fang nice to meet you Thanks Goodbye\"]], [[\"你好 我 是 李 明 很 高兴 认识 你 你好 我 是 王 芳 很 高兴 认识 你 不 再见\"], [\"Hello I am Li Ming nice to meet you Hello I am Wang Fang nice to meet you No Goodbye\"]]]}",
+   "taken": false,
+   "refused": [
+    "unreadable pair",
+    "unreadable pair",
+    "unreadable pair"
+   ]
+  },
+  {
+   "n": 6,
+   "kind": "lines 3-4",
+   "model": "particle-ai/particle-1:free",
+   "status": 429,
+   "finish": null,
+   "request": "Li Ming (李明) and Wang Fang (王芳) meet for the first time. In their short talk they learn each other's names. They have said: Li Ming: 你好 Wang Fang: 我是王芳 Already clear, so nobody asks or says it again: Wang Fang has told the name. Write the last two lines. Li Ming (李明) reacts to the last line. Then Wang Fang (王芳) answers and closes the talk, with no question. Say what a Chinese speaker would really say, in the easiest words, 2-6 simplified Hanzi a line, names not counted. Use only these words and the two names: 你好 你 我 很 好 吗 谢谢 不客气 再见 叫 什么 名字 是 不 对 他 她 呢 也 高兴 认识 老师 学生 忙 累 中国人. Never put the speaker's name before a line. Give 3 different versions, each line with its natural US English. Return JSON only: {\"versions\":[[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]]]}",
+   "answer": null,
+   "taken": false,
+   "refused": []
+  },
+  {
+   "n": 7,
+   "kind": "lines 3-4",
+   "model": "liquid/lfm-3-1.7b:free",
+   "status": 429,
+   "finish": null,
+   "request": "Li Ming (李明) and Wang Fang (王芳) meet for the first time. In their short talk they learn each other's names. They have said: Li Ming: 你好 Wang Fang: 我是王芳 Already clear, so nobody asks or says it again: Wang Fang has told the name. Write the last two lines. Li Ming (李明) reacts to the last line. Then Wang Fang (王芳) answers and closes the talk, with no question. Say what a Chinese speaker would really say, in the easiest words, 2-6 simplified Hanzi a line, names not counted. Use only these words and the two names: 你好 你 我 很 好 吗 谢谢 不客气 再见 叫 什么 名字 是 不 对 他 她 呢 也 高兴 认识 老师 学生 忙 累 中国人. Never put the speaker's name before a line. Give 3 different versions, each line with its natural US English. Return JSON only: {\"versions\":[[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]]]}",
+   "answer": null,
+   "taken": false,
+   "refused": []
+  },
+  {
+   "n": 8,
+   "kind": "lines 3-4",
+   "model": "prime-intellect/intellect-4:free",
+   "status": 429,
+   "finish": null,
+   "request": "Li Ming (李明) and Wang Fang (王芳) meet for the first time. In their short talk they learn each other's names. They have said: Li Ming: 你好 Wang Fang: 我是王芳 Already clear, so nobody asks or says it again: Wang Fang has told the name. Write the last two lines. Li Ming (李明) reacts to the last line. Then Wang Fang (王芳) answers and closes the talk, with no question. Say what a Chinese speaker would really say, in the easiest words, 2-6 simplified Hanzi a line, names not counted. Use only these words and the two names: 你好 你 我 很 好 吗 谢谢 不客气 再见 叫 什么 名字 是 不 对 他 她 呢 也 高兴 认识 老师 学生 忙 累 中国人. Never put the speaker's name before a line. Give 3 different versions, each line with its natural US English. Return JSON only: {\"versions\":[[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]]]}",
+   "answer": null,
+   "taken": false,
+   "refused": []
+  },
+  {
+   "n": 9,
+   "kind": "lines 3-4",
+   "model": "recursive/flint-v1.1:free",
+   "status": 200,
+   "finish": "length",
+   "request": "Li Ming (李明) and Wang Fang (王芳) meet for the first time. In their short talk they learn each other's names. They have said: Li Ming: 你好 Wang Fang: 我是王芳 Already clear, so nobody asks or says it again: Wang Fang has told the name. Write the last two lines. Li Ming (李明) reacts to the last line. Then Wang Fang (王芳) answers and closes the talk, with no question. Say what a Chinese speaker would really say, in the easiest words, 2-6 simplified Hanzi a line, names not counted. Use only these words and the two names: 你好 你 我 很 好 吗 谢谢 不客气 再见 叫 什么 名字 是 不 对 他 她 呢 也 高兴 认识 老师 学生 忙 累 中国人. Never put the speaker's name before a line. Give 3 different versions, each line with its natural US English. Return JSON only: {\"versions\":[[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]]]}",
+   "answer": null,
+   "taken": false,
+   "refused": []
+  },
+  {
+   "n": 10,
+   "kind": "lines 3-4",
+   "model": "z-ai/glm-5.3:free",
+   "status": 429,
+   "finish": null,
+   "request": "Li Ming (李明) and Wang Fang (王芳) meet for the first time. In their short talk they learn each other's names. They have said: Li Ming: 你好 Wang Fang: 我是王芳 Already clear, so nobody asks or says it again: Wang Fang has told the name. Write the last two lines. Li Ming (李明) reacts to the last line. Then Wang Fang (王芳) answers and closes the talk, with no question. Say what a Chinese speaker would really say, in the easiest words, 2-6 simplified Hanzi a line, names not counted. Use only these words and the two names: 你好 你 我 很 好 吗 谢谢 不客气 再见 叫 什么 名字 是 不 对 他 她 呢 也 高兴 认识 老师 学生 忙 累 中国人. Never put the speaker's name before a line. Give 3 different versions, each line with its natural US English. Return JSON only: {\"versions\":[[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]]]}",
+   "answer": null,
+   "taken": false,
+   "refused": []
+  },
+  {
+   "n": 11,
+   "kind": "lines 3-4",
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "status": 200,
+   "finish": "stop",
+   "request": "Li Ming (李明) and Wang Fang (王芳) meet for the first time. In their short talk they learn each other's names. They have said: Li Ming: 你好 Wang Fang: 我是王芳 Already clear, so nobody asks or says it again: Wang Fang has told the name. Write the last two lines. Li Ming (李明) reacts to the last line. Then Wang Fang (王芳) answers and closes the talk, with no question. Say what a Chinese speaker would really say, in the easiest words, 2-6 simplified Hanzi a line, names not counted. Use only these words and the two names: 你好 你 我 很 好 吗 谢谢 不客气 再见 叫 什么 名字 是 不 对 他 她 呢 也 高兴 认识 老师 学生 忙 累 中国人. Never put the speaker's name before a line. Give 3 different versions, each line with its natural US English. Return JSON only: {\"versions\":[[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]]]}",
+   "answer": "```json\n{\n  \"versions\": [\n    [\n      [\"你好 叫什么名字\", \"Hi, what's your name?\"],\n      [\"我是王芳\", \"I'm Wang Fang.\"],\n      [\"你好 很高兴 认识 你\", \"Hi, nice to meet you.\"],\n      [\"再见\", \"Goodbye.\"]\n    ],\n    [\n      [\"你 叫什么名字\", \"What's your name?\"],\n      [\"我是王芳\", \"I'm Wang Fang.\"],\n      [\"你好 很高兴 认识 你\", \"Hi, nice to meet you.\"],\n      [\"再见\", \"Goodbye.\"]\n    ],\n    [\n      [\"你 叫什么名字\", \"What's your name?\"],\n      [\"王芳\", \"Wang Fang.\"],\n      [\"你好 很高兴 认识 你\", \"Hi, nice to meet you.\"],\n      [\"再见\", \"Goodbye.\"]\n    ]\n  ]\n}\n```",
+   "taken": false,
+   "refused": [
+    "not two lines",
+    "not two lines",
+    "not two lines"
+   ]
+  },
+  {
+   "n": 12,
+   "kind": "lines 1-2",
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "status": 200,
+   "finish": "stop",
+   "request": "Anna (安娜) and Tom (汤姆) know each other and meet again later that day. In their short talk one asks how the other is. Write only how it begins: one line by Anna (安娜), then the answer of Tom (汤姆). They come to the point at once. Say what a Chinese speaker would really say, in the easiest words, 2-6 simplified Hanzi a line, names not counted. Use only these words and the two names: 你好 你 我 很 好 吗 谢谢 不客气 再见 叫 什么 名字 是 不 对 他 她 呢 也 高兴 认识 老师 学生 忙 累 中国人. Never put the speaker's name before a line. Give 3 different versions, each line with its natural US English. Return JSON only: {\"versions\":[[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]]]}",
+   "answer": "{\"versions\":[[[\"你好！\", \"Hello!\"],[\"我很好，谢谢。\", \"I'm fine, thanks.\"]],[[\"你好\", \"Hi\"],[\"我也很好。\", \"I'm also fine.\"]],[[\"你好吗？\", \"How are you?\"],[\"我很好。\", \"I'm fine.\"]]]}",
+   "taken": true,
+   "refused": [
+    "nobody asks or tells anything",
+    "nobody asks or tells anything"
+   ]
+  },
+  {
+   "n": 13,
+   "kind": "lines 3-4",
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "status": 200,
+   "finish": "stop",
+   "request": "Anna (安娜) and Tom (汤姆) know each other and meet again later that day. In their short talk one asks how the other is. They have said: Anna: 你好吗？ Tom: 我很好。 Already clear, so nobody asks or says it again: 你好吗 is asked and answered. Write the last two lines. Anna (安娜) reacts to the last line. Then Tom (汤姆) answers and closes the talk, with no question. Say what a Chinese speaker would really say, in the easiest words, 2-6 simplified Hanzi a line, names not counted. Use only these words and the two names: 你好 你 我 很 好 吗 谢谢 不客气 再见 叫 什么 名字 是 不 对 他 她 呢 也 高兴 认识 老师 学生 忙 累 中国人. Never put the speaker's name before a line. Give 3 different versions, each line with its natural US English. Return JSON only: {\"versions\":[[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]]]}",
+   "answer": "{\"versions\": [[[\"你好，再见。\", \"Hello, goodbye.\"], [\"再见，不客气。\", \"Goodbye, you're welcome.\"]], [\"很高兴认识你。\", \"Nice to meet you.\"], [\"再见，不客气。\", \"Goodbye, you're welcome.\"]], \"再见，不客气。\": [\"Goodbye, you're welcome.\"], \"再见，不客气。\": [\"Goodbye, you're welcome.\"]}",
+   "taken": true,
+   "refused": []
+  },
+  {
+   "n": 14,
+   "kind": "lines 1-2",
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "status": 200,
+   "finish": "stop",
+   "request": "Wang Fang (王芳) and Anna (安娜) meet for the first time. In their short talk they learn each other's names. Write only how it begins: one line by Wang Fang (王芳), then the answer of Anna (安娜). They come to the point at once. Say what a Chinese speaker would really say, in the easiest words, 2-6 simplified Hanzi a line, names not counted. Use only these words and the two names: 你好 你 我 很 好 吗 谢谢 不客气 再见 叫 什么 名字 是 不 对 他 她 呢 也 高兴 认识 老师 学生 忙 累 中国人. Never put the speaker's name before a line. Give 3 different versions, each line with its natural US English. Return JSON only: {\"versions\":[[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]]]}",
+   "answer": "```json\n{\n  \"versions\": [\n    [\n      [\"你好 你 叫 什么 名字\", \"Hello, what's your name?\"],\n      [\"我 叫 王芳 很 好 吗 谢谢\", \"I'm Wang Fang, nice to meet you, thank you.\"]\n    ],\n    [\n      [\"你 好 我 叫 什么\", \"Hi, what's my name?\"],\n      [\"我 是 王芳 你 呢 叫 什么 名字\", \"I'm Wang Fang, what's your name?\"]\n    ],\n    [\n      [\"我 叫 王芳 很 好 吗\", \"I'm Wang Fang, nice to meet you.\"],\n      [\"你 好 叫 什么 名字\", \"Hi, what's your name?\"]\n    ]\n  ]\n}\n```",
+   "taken": false,
+   "refused": [
+    "你好你叫什么名字: TOO_LONG at most 6 Hanzi, names not counted",
+    "unreadable hanzi length",
+    "我叫王芳很好吗: NOT_CHINESE nice to meet you is 很高兴认识你"
+   ]
+  },
+  {
+   "n": 15,
+   "kind": "lines 1-2",
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "status": 200,
+   "finish": "stop",
+   "request": "Wang Fang (王芳) and Anna (安娜) meet for the first time. In their short talk they learn each other's names. Write only how it begins: one line by Wang Fang (王芳), then the answer of Anna (安娜). They come to the point at once. Say what a Chinese speaker would really say, in the easiest words, 2-6 simplified Hanzi a line, names not counted. Use only these words and the two names: 你好 你 我 很 好 吗 谢谢 不客气 再见 叫 什么 名字 是 不 对 他 她 呢 也 高兴 认识 老师 学生 忙 累 中国人. Never put the speaker's name before a line. Give 3 different versions, each line with its natural US English. Return JSON only: {\"versions\":[[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]]]}",
+   "answer": "{\n  \"versions\": [\n    [\n      [\"你好\", \"Hello\"],\n      [\"我是王芳，我是中国人。\", \"I am Wang Fang, I am Chinese.\"]\n    ],\n    [\n      [\"你好\", \"Hello\"],\n      [\"你是学生吗？\", \"Are you a student?\"]\n    ],\n    [\n      [\"你好\", \"Hello\"],\n      [\"叫什么名字？\", \"What is your name?\"]\n    ]\n  ]\n}",
+   "taken": false,
+   "refused": [
+    "我是王芳我是中国人: TOO_LONG at most 6 Hanzi, names not counted",
+    "they learn each other's names",
+    "they learn each other's names"
+   ]
+  },
+  {
+   "n": 16,
+   "kind": "lines 1-2",
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "status": 200,
+   "finish": "stop",
+   "request": "Wang Fang (王芳) and Anna (安娜) meet for the first time. In their short talk they learn each other's names. Write only how it begins: one line by Wang Fang (王芳), then the answer of Anna (安娜). They come to the point at once. Say what a Chinese speaker would really say, in the easiest words, 2-6 simplified Hanzi a line, names not counted. Use only these words and the two names: 你好 你 我 很 好 吗 谢谢 不客气 再见 叫 什么 名字 是 不 对 他 她 呢 也 高兴 认识 老师 学生 忙 累 中国人. Never put the speaker's name before a line. Give 3 different versions, each line with its natural US English. Return JSON only: {\"versions\":[[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]],[[\"ZH\",\"EN\"],[\"ZH\",\"EN\"]]]}",
+   "answer": "{\"versions\": [[[\"你好 我 叫 王芳 你 是 老师 吗 你 是 学生 吗 王芳 呢 我很高兴认识你 我 也是 你好 我 叫 安娜 我 是 老师 王芳 呢 我 也是 你 很 忙 吗 我 不 忙 很 累 吗 我不 累 很 高兴 认识你 安娜 呢 我 也 很 高兴 认识你 你 是 中国人 吗 我 是 中国人 我也 是 中国人 再见 再见\"], [\"Hello my name is Wang Fang Are you a teacher Are you a student Wang Fang [question particle] I'm very happy to meet you I am also Hello my name is Anna I am a teacher Wang Fang [question particle] I am also Are you very busy I am not busy Are you very tired I am not tired Very happy to meet you Anna [question particle] I am also very happy to meet you Are you Chinese I am Chinese I am also Chinese Goodbye Goodbye\"]], [[\"你好 我 叫 王芳 你 是 学生 吗 我 是 学生 你 是 中国人 吗 我 是 中国人 我 也 是 中国人 很 高兴 认识你 我 也 很 高兴 认识你 你 是 老师 吗 我 是 老师 再见 再见\"], [\"Hello my name is Wang Fang Are you a student I am a student Are you Chinese I am Chinese I am also Chinese Very happy to meet you I am also very happy to meet you Are you a teacher I am a teacher Goodbye Goodbye\"]], [[\"你好 我 叫 王芳 你 很 忙 吗 我不 忙 我 是 学生 我 是 中国人 你好 我 叫 安娜 我 也 是 学生 我 也 是 中国人 很 高兴 认识你 我 也 很 高兴 认识你 再见 再见\"], [\"Hello my name is Wang Fang Are you very busy I am not busy I am a student I am Chinese Hello my name is Anna I am also a student I am also Chinese Very happy to meet you I am also very happy to meet you Goodbye Goodbye\"]]]}",
+   "taken": false,
+   "refused": [
+    "unreadable pair",
+    "unreadable pair",
+    "unreadable pair"
+   ]
+  },
+  {
+   "n": 17,
+   "kind": "exam",
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "status": 200,
+   "finish": "stop",
+   "request": "Four separate short talks between two people, A and B. In a good talk every line answers or follows from the line just before it. In a broken talk an answer does not fit its question. Talk 1: A: 你怎么样？ B: 好。 A: 我也很好。 B: 我很好，你呢？ Talk 2: A: 你叫什么？ B: 我叫李明，你呢？ A: 我叫汤姆。 B: 很高兴见到你。 Talk 3: A: 你叫什么？ B: 我叫安娜。 A: 我叫李明。 B: 很高兴认识你。 Talk 4: A: 你叫什么？ B: 很高兴认识你。 A: 我叫汤姆。 B: 我叫王芳。 Return JSON only, good or broken for each talk: {\"1\":\"...\",\"2\":\"...\",\"3\":\"...\",\"4\":\"...\"}",
+   "answer": "```json\n{\"1\":\"broken\",\"2\":\"good\",\"3\":\"good\",\"4\":\"broken\"}\n```",
+   "right": [
+    false,
+    true,
+    true,
+    false
+   ]
+  },
+  {
+   "n": 18,
+   "kind": "exam",
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "status": 200,
+   "finish": "stop",
+   "request": "Four separate short talks between two people, A and B. In a good talk every line answers or follows from the line just before it. In a broken talk an answer does not fit its question. Talk 1: A: 你叫什么？ B: 很高兴认识你。 A: 我叫安娜。 B: 我叫汤姆，你呢？ Talk 2: A: 你叫什么名字？ B: 我叫王芳，你呢？ A: 我叫汤姆。 B: 很高兴认识你，汤姆。 Talk 3: A: 你叫什么？ B: 我叫安娜，你呢？ A: 我叫李明。 B: 很高兴认识你。 Talk 4: A: 你叫什么？ B: 很高兴认识你。 A: 我叫汤姆。 B: 我叫王芳，你呢？ Return JSON only, good or broken for each talk: {\"1\":\"...\",\"2\":\"...\",\"3\":\"...\",\"4\":\"...\"}",
+   "answer": "{\"1\": \"broken\", \"2\": \"good\", \"3\": \"good\", \"4\": \"broken\"}",
+   "right": [
+    false,
+    true,
+    true,
+    false
+   ]
+  },
+  {
+   "n": 19,
+   "kind": "exam",
+   "model": "nvidia/nemotron-3.5-lightning:free",
+   "status": 200,
+   "finish": "stop",
+   "request": "Four separate short talks between two people, A and B. In a good talk every line answers or follows from the line just before it. In a broken talk an answer does not fit its question. Talk 1: A: 你怎么样？ B: 好。 A: 我也很好。 B: 我很好，你呢？ Talk 2: A: 你叫什么？ B: 我叫李明，你呢？ A: 我叫汤姆。 B: 很高兴见到你。 Talk 3: A: 你叫什么？ B: 我叫安娜。 A: 我叫李明。 B: 很高兴认识你。 Talk 4: A: 你叫什么？ B: 很高兴认识你。 A: 我叫汤姆。 B: 我叫王芳。 Return JSON only, good or broken for each talk: {\"1\":\"...\",\"2\":\"...\",\"3\":\"...\",\"4\":\"...\"}",
+   "answer": "{\"1\":\"good\",\"2\":\"broken\",\"3\":\"broken\",\"4\":\"broken\"}",
+   "right": [
+    false,
+    true,
+    true,
+    false
+   ]
+  }
+ ],
+ "talks": [
+  {
+   "goal": "they learn each other's names",
+   "people": [
+    "李明",
+    "王芳"
+   ],
+   "rows": [
+    [
+     "你好",
+     "Hello."
+    ],
+    [
+     "我是王芳",
+     "I am Wang Fang."
+    ]
+   ],
+   "by": [
+    "nvidia/nemotron-3.5-lightning:free"
+   ]
+  },
+  {
+   "goal": "one asks how the other is",
+   "people": [
+    "安娜",
+    "汤姆"
+   ],
+   "rows": [
+    [
+     "你好吗",
+     "How are you?"
+    ],
+    [
+     "我很好",
+     "I'm fine."
+    ],
+    [
+     "你好再见",
+     "Hello, goodbye."
+    ],
+    [
+     "再见不客气",
+     "Goodbye, you're welcome."
+    ]
+   ],
+   "by": [
+    "nvidia/nemotron-3.5-lightning:free",
+    "nvidia/nemotron-3.5-super-vl:free"
+   ]
+  },
+  {
+   "goal": "they learn each other's names",
+   "people": [
+    "王芳",
+    "安娜"
+   ],
+   "rows": [],
+   "by": []
+  },
+  {
+   "goal": "one offers the other something to drink",
+   "people": [
+    "汤姆",
+    "李明"
+   ],
+   "rows": [],
+   "by": []
+  },
+  {
+   "goal": "they learn each other's names",
+   "people": [
+    "汤姆",
+    "王芳"
+   ],
+   "rows": [],
+   "by": []
+  },
+  {
+   "goal": "one asks how the other is",
+   "people": [
+    "李明",
+    "安娜"
+   ],
+   "rows": [],
+   "by": []
+  },
+  {
+   "goal": "one finds out whose thing this is",
+   "people": [
+    "安娜",
+    "王芳"
+   ],
+   "rows": [],
+   "by": []
+  },
+  {
+   "goal": "one finds out what the other likes to eat",
+   "people": [
+    "王芳",
+    "李明"
+   ],
+   "rows": [],
+   "by": []
+  }
+ ]
+}
