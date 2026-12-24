@@ -68,9 +68,19 @@ def everyday(z):
     return len(z) > 1 and all(characters().get(ch, TOP) < TOP for ch in z)
 
 
+def made(z, known):
+    """好看, 这个 and 一点儿 bring nothing new after 好, 看, 这, 个 and 一点, so no lesson can teach them any more."""
+    if z in known or z + "儿" in known or (z.endswith("儿") and z[:-1] in known):
+        return True
+    ends = [True]
+    for end in range(1, len(z) + 1):
+        ends.append(any(ends[start] and z[start:end] in known for start in range(end)))
+    return ends[-1]
+
+
 def ceiling(week, known):
     """The hardest level that is open in a week of this level."""
-    new = [n for z, n in table().items() if n and z not in known]
+    new = [n for z, n in table().items() if n and not made(z, known)]
     while week < TOP and sum(n <= week for n in new) < LEFT:
         week += 1
     return week
