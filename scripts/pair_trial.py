@@ -98,7 +98,7 @@ def refused(rows, part):
         return "nobody asks or tells anything", None
     if bad := story.crossed(clean) if len(clean) < 4 else story.scene(clean, story.MIN_FIRST):
         return next(iter(bad.values())), None
-    if part is not None and len(clean) == 4 and (off := starter.off_goal(PLAN, {}, part, [z for z, _ in clean])):
+    if part is not None and (off := starter.off_goal(PLAN, {}, part, [z for z, _ in clean])):
         return off, None
     return None, clean
 
@@ -181,8 +181,8 @@ def run(out):
     weak.sort(key=lambda m: (m in weak.thinking, m))
     asker, talks = Asker(weak, out), []
     for people, where, goal, words, part in JOBS:
-        rows, by, shown = [], [], []
-        while len(rows) < 4 and asker.used < WRITING and (model := asker.next()):
+        rows, by, shown, failed = [], [], [], 0
+        while len(rows) < 4 and failed < 3 and asker.used < WRITING and (model := asker.next()):
             answer = asker.ask(model, request(people, where, goal, words, rows, shown), f"lines {len(rows) + 1}-{len(rows) + 2}")
             reasons, taken = [], False
             for v in versions(answer):
@@ -192,6 +192,7 @@ def run(out):
                     shown += [str(r[0]) for r in v]
                     break
                 reasons.append(why)
+            failed += bool(answer) and not taken
             asker.log[-1].update(taken=taken, refused=reasons)
             print(asker.used, model, asker.log[-1]["status"], "taken" if taken else "refused", reasons, flush=True)
         talks.append({"goal": goal, "people": people, "rows": rows, "by": by})
