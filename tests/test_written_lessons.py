@@ -25,7 +25,7 @@ def made(tool, lesson, history):  # noqa: F811
     first = {"title": lesson["title"], "dialogs": lesson["talks"][0], "words": [list(x) for x in lesson.get("words", {}).items()]}
     rules = {k: lesson[k] for k in ("point", "broken", "grammar", "examples", "homework") if k in lesson}
     blind = [lambda text: BLIND(text, (lesson["broken"],))] if "broken" in lesson else []
-    answers, sent = [first, {"dialogs": lesson["talks"][1], "words": first["words"]}, rules, FINE, *blind, OK], []
+    answers, sent = [first, {"dialogs": lesson["talks"][1], "words": first["words"]}, rules, FINE, *blind, OK, OK], []
 
     def send(path, token, body):
         sent.append(body["messages"][0]["content"])
@@ -33,6 +33,8 @@ def made(tool, lesson, history):  # noqa: F811
             {"finish_reason": "stop", "message": {"content": reply(answers, sent[-1])}}]}, {}
 
     job, _, passed = tool.trial(16, send, list(FREE), history=history)
+    if len(answers) == 0:
+        sent.pop()  # a long lesson is reviewed in two parts
     return job.data(), sent, passed
 
 
