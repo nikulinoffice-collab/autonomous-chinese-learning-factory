@@ -12,11 +12,11 @@ Apply the lesson_quota migration and deploy lesson-quota using the same bearer d
 
 GLM-4.7-Flash and openrouter/free (zero price filter) are preferred. The production worker reserves Cloudflare for speech. Groq GPT OSS 20B and diagnostic Cloudflare GPT OSS 120B require explicit free-only account confirmation. Set enabled per provider in lesson_private.limits only after verifying no paid overage. Disable before changing plans. Local runs cannot access these two reserve routes in lesson mode.
 
-Diagnostics require ALLOW_DIAGNOSTICS=true. Authenticated POST /check-lesson builds lesson two in temporary storage and logs the route, review decision and verified archive size. It shares the production lock and quotas and stores a private test preview without advancing the course. Use the same bearer authentication as /daily.
+The only diagnostic route is POST /check-voices. It requires ALLOW_DIAGNOSTICS=true and the same bearer authentication as /daily.
 
 ## Private previews and speech checks
 
-Apply the preview migration after substituting PROJECT_REF. Deploy lesson-preview with the same worker digest as lesson-store and the SHA-256 digest of the Vault value mandarin_preview_cleanup. JWT verification is handled by the function's separate bearer checks for upload and retention. Keep the bucket private. The authenticated /check-lesson request now saves a test MP4. Daily runs store a playable copy after verifying their ZIP. Retries reuse identical MP4 paths. Audio, captions and the file checksum are verified before release.
+Apply the preview migration after substituting PROJECT_REF. Deploy lesson-preview with the same worker digest as lesson-store and the SHA-256 digest of the Vault value mandarin_preview_cleanup. JWT verification is handled by the function's separate bearer checks for upload and retention. Keep the bucket private. Daily runs store a playable copy after verifying their ZIP. Retries reuse identical MP4 paths. Audio, captions and the file checksum are verified before release.
 
 The owner can open Storage → mandarin-previews → test or daily and create a fresh signed URL for a retained file. To retrieve an automatic seven-day link in the SQL editor, substitute the project reference in the following query. Anyone with a link can watch until it expires or the file is removed. Do not log the URL.
 

@@ -72,4 +72,4 @@ python -m acl_factory.script_qa
 
 Тесты с установленными FFmpeg и Noto CJK — `python -m pip install -e '.[test,studio,directed]'`, затем `python -m pytest -q`. Учебные данные в тестах STEP 12 заменены техническими маркерами. Не вызывайте `/daily` или `/check-lesson` для проверки конфигурации. Оба маршрута могут создать видео.
 
-[Рабочий профиль и лимиты](DIRECTED.md) · [Звуковые ресурсы](VOICES.md) · [Старая студия](STUDIO.md) · [Отдельный пилот Ruflo](docs/TEAM.md)
+[Рабочий профиль и лимиты](DIRECTED.md) · [Отдельный пилот Ruflo](docs/TEAM.md)

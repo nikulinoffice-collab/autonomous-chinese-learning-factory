@@ -5,19 +5,16 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "autonomous-chinese-learning-factory"
 version = "0.13.0"
-description = "Free-first, provider-driven pipeline for Chinese-learning video production"
+description = "Autonomous factory of ten-minute Chinese lessons"
 requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
-directed = ["misaki==0.9.4", "pypinyin==0.55.0", "ordered-set==4.1.0", "piper-tts==1.3.0", "onnxruntime>=1.20,<2","numpy>=1.26,<3", "av==16.0.1"]
+directed = ["misaki==0.9.4", "pypinyin==0.55.0", "ordered-set==4.1.0", "onnxruntime>=1.20,<2","numpy>=1.26,<3", "av==16.0.1"]
 test = ["pytest>=8,<10", "Pillow>=10", "numpy>=1.26,<3", "pypinyin==0.55.0", "misaki==0.9.4; python_version<'3.13'", "ordered-set==4.1.0"]
-studio = ["Pillow>=10", "espeakng-loader==0.2.4"]
-voice = ["kokoro>=0.9.4,<1", "misaki[zh]>=0.9.4,<1"]
-youtube = ["google-api-python-client>=2,<3", "google-auth>=2,<3"]
+studio = ["Pillow>=10"]
 
 [project.scripts]
-acl-factory = "acl_factory.cli:main"
 mandarin-script = "acl_factory.script_qa:main"
 
 [tool.setuptools.packages.find]
@@ -28,4 +25,4 @@ pythonpath = ["src"]
 testpaths = ["tests"]
 
 [tool.setuptools.package-data]
-acl_factory = ["mascot.b64", "voicepack/*.json", "voicepack/*.opus", "strokes.json", "neutral.json", "neutral.LICENSE.txt", "second.json", "second.LICENSE.txt", "simplified.json", "simplified.LICENSE.txt", "standard.json", "ARPHICPL.TXT"]
+acl_factory = ["mascot.b64", "strokes.json", "neutral.json", "neutral.LICENSE.txt", "second.json", "second.LICENSE.txt", "simplified.json", "simplified.LICENSE.txt", "standard.json", "ARPHICPL.TXT"]

@@ -6,43 +6,19 @@ import json
 import os
 import re
 import subprocess
-import tempfile
 import threading
 import time
 import zipfile
 from datetime import datetime
 from http.client import HTTPException, HTTPSConnection
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from .gateway import Budget, Denied
-from .studio import course, render, script
+from .gateway import Denied
 
 NY = ZoneInfo("America/New_York")
 BUCKET = "mandarin-private"
 lock = threading.Lock()
-
-
-def plan(n, gateway):
-    rows = script(n)
-    topic = course()[n - 1].topic
-    prompt = (
-        f"Create one playful English opening for a beginner Mandarin class on {topic}. "
-        "Use 6 to 12 simple English words. No quotes, numbers, links or translations. "
-        "Reply only with the sentence."
-    )
-    try:
-        answer = gateway.generate("openrouter/free", prompt, 128).strip()
-    except Denied:
-        return rows, "local"
-    if (
-        not re.fullmatch(r"[A-Za-z][A-Za-z ,!?'.-]{10,72}", answer)
-        or not 6 <= len(answer.split()) <= 12
-    ):
-        return rows, "local"
-    rows[0] = (0, answer, rows[0][2])
-    return rows, "openrouter/free"
 
 
 def verify_decode(video):
@@ -75,39 +51,18 @@ def verify_decode(video):
 
 
 def build(root, n):
-    started = time.monotonic()
-    voice = os.getenv("STUDIO_VOICE", "draft")
-    if voice == "directed":
-        from .production_team import produce
+    from .production_team import produce
 
-        package = root / "lesson"
-        source = produce(package, n, datetime.now(NY).date().isoformat())
-    else:
-        if voice == "recorded":
-            rows, source = script(n), "kokoro-v1"
-        elif voice in ("draft", "kokoro"):
-            rows, source = plan(n, Budget())
-        else:
-            raise ValueError("voice")
-        package = root / "lesson"
-        try:
-            render(package, n, voice, rows=rows)
-        except ValueError as exc:
-            if source in ("local", "kokoro-v1") or "speech overflow" not in str(exc):
-                raise
-            source = "local"
-            package = root / "retry"
-            render(package, n, voice)
+    started = time.monotonic()
+    package = root / "lesson"
+    source = produce(package, n, datetime.now(NY).date().isoformat())
     video = package / "lesson.mp4"
     verify_decode(video)
     captions = (package / "lesson.srt").read_text()
-    if voice == "directed":
-        report = json.loads((package / "teaching.json").read_text())
-        targets = [z for z, _, _ in report.get("targets", report["introduced"])]
-    else:
-        targets = [p.hanzi for p in course()[n - 1].phrases]
+    report = json.loads((package / "teaching.json").read_text())
+    targets = [z for z, _, _ in report.get("targets", report["introduced"])]
     if (
-        captions.count("Your turn") < (20 if voice == "directed" else 28)
+        captions.count("Your turn") < 20
         or not targets
         or not all(z in captions for z in targets)
     ):
@@ -236,45 +191,6 @@ class Store:
             raise ValueError("readback")
 
 
-def cycle(store, today, make=build):
-    done = store.history()
-    for i, (name, day) in enumerate(done, 1):
-        if name != f"{i:02}.zip" or (i > 1 and day <= done[i - 2][1]):
-            raise ValueError("inconsistent archive")
-    if done and done[-1][1] >= today:
-        return "idle"
-    n = len(done) + 1
-    with tempfile.TemporaryDirectory() as work:
-        data = make(Path(work), n)
-        if (Path(work) / "lesson" / "lesson.mp4").exists():
-            store.preview(Path(work), n, "daily")
-        store.put(f"{n:02}.zip", data)
-    return f"verified {n}"
-
-
-def check_lesson():
-    """Smoke test the deployed worker without consuming a course slot."""
-    try:
-        if os.getenv("STUDIO_VOICE") != "directed":
-            print("diagnostic: directed voice disabled", flush=True)
-            return
-        with tempfile.TemporaryDirectory() as work:
-            package = build(Path(work), 2)
-            Store().preview(Path(work), 2, "test")
-            print("diagnostic verified", len(package), flush=True)
-    except (
-        OSError,
-        HTTPException,
-        RuntimeError,
-        ValueError,
-        KeyError,
-        subprocess.SubprocessError,
-    ) as exc:
-        print("diagnostic failed", type(exc).__name__, flush=True)
-    finally:
-        lock.release()
-
-
 def distribute():
     try:
         from .distribution import tick
@@ -362,7 +278,6 @@ class Handler(BaseHTTPRequestHandler):
         if self.path not in (
             "/daily",
             "/distribution",
-            "/check-lesson",
             "/check-voices",
         ) or not hmac.compare_digest(
             self.headers.get("Authorization", "").encode(),
@@ -410,8 +325,6 @@ class Handler(BaseHTTPRequestHandler):
                 target=distribute
                 if self.path == "/distribution"
                 else run
-                if self.path == "/daily"
-                else check_lesson
             ).start()
         except RuntimeError:
             lock.release()

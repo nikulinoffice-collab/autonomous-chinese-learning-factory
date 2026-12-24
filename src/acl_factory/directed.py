@@ -100,7 +100,7 @@ def revise(job, issue, stuck=False):
 
 
 def spoken(line):
-    """Seconds of a clip: Yunxi on 120 real phrases, English on the 670 recordings of voicepack."""
+    """Seconds of a clip: Yunxi on 120 real phrases, English on 670 recordings of a real voice."""
     if not line.phrase:
         return 0.36 + 0.058 * len(line.text)
     return (0.47 + 0.153 * len(line.text)) / (0.82 if line.style == "slow" else 1)

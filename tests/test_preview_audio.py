@@ -4,7 +4,7 @@ from unittest.mock import Mock
 
 import pytest
 
-from acl_factory.autonomous import Store, cycle
+from acl_factory.autonomous import Store
 from acl_factory.lesson_v2 import course, tone
 
 
@@ -27,20 +27,6 @@ def test_private_receipt_and_retries(tmp_path, monkeypatch):
     store.request = Mock(return_value=b"{}")
     with pytest.raises(ValueError, match="receipt"):
         store.preview(tmp_path, 1, "daily")
-
-
-def test_daily_preview_separate_from_zip():
-    store = Mock()
-    store.history.return_value = []
-
-    def build(root, n):
-        (root / "lesson").mkdir()
-        (root / "lesson" / "lesson.mp4").write_bytes(b"film")
-        return b"zip"
-
-    assert cycle(store, None, build) == "verified 1"
-    assert store.preview.call_args.args[1:] == (1, "daily")
-    store.put.assert_called_once_with("01.zip", b"zip")
 
 
 def test_tone_advice():
@@ -67,12 +53,3 @@ def test_defects_and_pitch():
     inspect_clip(x)
     assert contour_error(x, sine(120, 16000)) < 0.2
     assert contour_error(x, sine(150, 16000)) > 2
-
-
-def test_context():
-    pytest.importorskip("piper")
-    from acl_factory.voice_v2 import direction
-
-    assert direction("Ready?", "question")[-1] > 0
-    assert direction("How are you?", "question")[-1] < 0
-    assert direction("Slow practice.", "coach")[0] > direction("Practice.", "coach")[0]
