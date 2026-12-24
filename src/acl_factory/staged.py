@@ -9,7 +9,7 @@ from copy import deepcopy
 from . import agents as a
 from . import course_engine as course
 from . import model_routing as routes
-from . import dialogue_generation, draft, free_routes, punctuation, readings, script_state, section_repair, starter, story
+from . import dialogue_generation, draft, free_routes, punctuation, readings, script_state, section_repair, starter, story, talk, variants
 from .gateway import Denied
 from .repair import bounds, compact, decode
 
@@ -250,7 +250,7 @@ def instruction(role, s, api, review, u=None):
         api.shape = {"dialogs": [["ZH", "EN"] for _ in gaps]}
         if len(gaps) == 4:
             api.talking = bool(p.get("closed"))
-            api.shape = {**({"english": ["EN"]} if p.get("closed") else {"plan": "English"}), **api.shape}
+            api.shape = talk.form(not talk.alone(s)) if p.get("closed") else {"plan": "English", **api.shape}
             if p.get("closed") and draft.free_places(s, api.history) > 0:
                 api.shape["words"] = [["ZH", "EN"]]
         else:
@@ -767,7 +767,9 @@ def produce(n, api, review, pool):
                 data = section_repair.tidy(data)
                 drafting = role == "words" and draft.wanted(s, api)
                 if drafting:
-                    data = draft.gather(data)
+                    data = draft.gather(variants.pick(data, s, api, lambda one, copy: draft.rehearse(one, copy, api, review, model, apply_section, normalize)))
+                elif role == "dialogs" and len(dialogue_generation.plan(s)[2]) == 4:
+                    data = variants.pick(data, s, api, lambda one, copy: dialogue_generation.rehearse(one, copy, api, review, apply_section, model))
                 punctuation.keep(s, data)
                 if task == "grammar":
                     required = set(api.shape or FIELDS[role])
@@ -855,6 +857,7 @@ def produce(n, api, review, pool):
                 and api.failure == "output"
             ):
                 code = "length" if api.truncated else "400_output"
+                s["single"] = api.talking or s.get("single", False)
                 if (
                     api.truncated
                     and role == "dialogs"
@@ -902,6 +905,7 @@ def produce(n, api, review, pool):
             ):
                 # The format was right, only this answer was not. One answer in ten, from the good writer too. It may try again at once, but not forever.
                 code = "400_output"
+                s["single"] = api.talking or s.get("single", False)
                 api.profile["garbled"] = api.profile.get("garbled", 0) + 1
                 if api.profile["garbled"] % 3 == 0:
                     holds[key] = now + 900
@@ -957,6 +961,7 @@ def produce(n, api, review, pool):
         except (ValueError, KeyError, TypeError, RecursionError, IndexError):
             code = "schema"
             fmt = False
+            s["single"] = api.talking or s.get("single", False)
         if not ok and not provider_error:
             s["fails"][role] = s["fails"].get(role, 0) + 1
             if code == "fields" and role != "dialogs" and role in s.get("locked", {}):
@@ -969,6 +974,8 @@ def produce(n, api, review, pool):
             s["profiles"].pop(task, None)
         if talked in draft.PARTS and sum(api.calls.values()) > before:
             draft.note_try(s, talked, model, ok)
+            if ok:
+                s.pop("single", None)
         s["trace"].append(task + "/" + model + "/" + code)
         if code in ("valid", "fields", "schema", "rejected", "part_pass"):
             s["spent"] = s.get("spent", 0) + 1

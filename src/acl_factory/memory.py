@@ -158,6 +158,7 @@ def approved(job):
                 "dialogue_generation.py",
                 "draft.py",
                 "talk.py",
+                "variants.py",
                 "simplified.json",
                 "section_repair.py",
                 "script_review.py",

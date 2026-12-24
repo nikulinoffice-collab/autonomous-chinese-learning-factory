@@ -35,7 +35,7 @@ def test_a_lesson_takes_five_requests(tool):  # noqa: F811
 
 def test_the_writer_gets_no_word_list(tool):  # noqa: F811
     _, sent, _ = run(tool, [whole(MEET, AGAIN), GRAMMAR, FINE, ASK, OK], 1)
-    task = sent[0].replace(sent[0].split("Sample of the method")[1].split("Fill JSON")[0], "")
+    task = sent[0].replace(sent[0].split("Sample of one talk")[1].split("Fill JSON")[0], "")
     assert '"open"' not in task and "不客气" not in task and "米饭" not in task
     assert f"at most {talk.FIRST_LESSON} different everyday words" in task and "other talk needs" not in task and '"ZH4"' in task and "ZH5" not in task
 

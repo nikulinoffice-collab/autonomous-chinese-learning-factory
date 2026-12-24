@@ -59,7 +59,7 @@ def test_the_request_says_what_comes_first(tool):  # noqa: F811
     _, sent, _ = run(tool, [{}], 1)
     assert "Lesson 1 for Americans who know no Chinese yet" in sent[0] and '"title"' in sent[0] and '"scene"' not in sent[0]
     # The sample of the measured request is about tea. Told not to copy it, the models did not (36 first talks).
-    task = sent[0].replace(sent[0].split("Sample of the method")[1].split("Fill JSON")[0], "")
+    task = sent[0].replace(sent[0].split("Sample of one talk")[1].split("Fill JSON")[0], "")
     assert not any(w in task for w in ("茶", "咖啡", "coffee", "drink", "shop"))
     _, sent, _ = run(tool, [{}], 3)
     assert "first lesson" not in sent[0] and '"goals"' not in sent[0] and all(x in sent[0] for x in course_map.lesson(2)["goals"])
@@ -117,10 +117,10 @@ def test_the_sample_is_a_good_talk(monkeypatch):
 
 def test_the_sample_gets_short_when_much_is_known(tool):  # noqa: F811
     _, sent, _ = run(tool, [{}], 1)
-    assert "Sample of the method" in sent[0]
+    assert "Sample of one talk" in sent[0]
     long = {"fix": {"words": [["dialogs", "x" * 1500]]}, "body": {}}
     api = SimpleNamespace(course_plan=PLAN | {"turn_max": 6}, history={}, verified=[])
-    assert "Sample of the method" not in draft.prompt(long, api, "") and '"english"' in draft.prompt(long, api, "")
+    assert "Sample of one talk" not in draft.prompt(long, api, "") and '"english"' in draft.prompt(long, api, "")
 
 
 THIRD = whole(THREE[1]["dialogs"], THREE[2]["dialogs"], THREE[0]["words"], THREE[0]["scene"])

@@ -1,0 +1,133 @@
+"""Three talks in one answer, the code takes the liveliest that passes. No network.
+
+The trial of December 24 brought talks that were right and dry. The writer had counted the seven words in English and cut the
+draft until it said "Name?" and "Nice.". The dry talks below are answers of that trial, the live ones were written by hand.
+"""
+
+import json
+from copy import deepcopy
+from pathlib import Path
+
+import pytest
+from test_after_trial import HISTORY
+from test_map_lessons import course
+from test_one_talk import FREE
+from test_starter import BLIND, FINE, OK, reply, tool  # noqa: F401
+from test_whole_lessons import LESSONS
+
+from acl_factory import variants
+
+HERE = Path(__file__).parent
+DRY = [
+    [["你好，我是李明。", "Hi, I am Li Ming."], ["你好，我是王芳。", "Hi, I am Wang Fang."], ["很高兴认识你。", "Nice to meet you."], ["很好。", "Nice."]],
+    [["你好吗？", "How are you?"], ["好，你呢？", "Good. And you?"], ["好，谢谢。", "Good, thanks."], ["好。", "Good."]],
+]
+# Right for the code, but nobody waits for an answer.
+BROKEN = [["你好，你叫什么？", "Hi, what's your name?"], ["很高兴认识你。", "Nice to meet you."], ["我叫李明。", "I'm Li Ming."], ["太好了，李明！", "Great, Li Ming!"]]
+
+
+def three(a, b, c, **more):
+    return {"english": ["x"] * 12, "talk_a": a, "talk_b": b, "talk_c": c, **more}
+
+
+def write(tool, number, answers, calls=16, status=()):  # noqa: F811
+    history, _ = course(number - 1, HISTORY)
+    answers, sent, status = [*answers], [], [*status]
+
+    def send(path, token, body):
+        text = body["messages"][0]["content"]
+        sent.append(text)
+        if status and (code := status.pop(0)) != 200:
+            return code, {"error": {"message": "Failed to validate JSON", "code": "json_validate_failed", "failed_generation": ""}}, {}
+        return 200, {"model": body["model"], "usage": {"total_tokens": 9}, "choices": [
+            {"finish_reason": "stop", "message": {"content": reply(answers, text)}}]}, {}
+
+    job, _, passed = tool.trial(calls, send, list(FREE), history=history)
+    return job.data(), sent, passed
+
+
+def lines(data, half=0):
+    return ["".join(z for z in r[0] if z not in "，。？！") for r in data["body"]["dialogs"][4 * half : 4 * half + 4]]
+
+
+def bare(rows):
+    return ["".join(z for z in r[0] if z not in "，。？！") for r in rows]
+
+
+def test_the_english_draft_has_no_word_limit(tool):  # noqa: F811
+    for number in (1, 3, 40):
+        _, sent, _ = write(tool, number, [{}] * 9, calls=8)
+        draft, chinese = sent[0].split("Step 1, ")[1].split("Step 2, ")
+        assert "at most" not in draft and "any everyday words" in draft, number
+        assert "leave out" not in chinese
+
+
+def test_live_talks_come_before_dry_ones():
+    live = [x["dialogs"] for lesson in LESSONS.values() for x in lesson[:2]]
+    ordinary = [[r.split("=") for r in line.split(" / ")] for line in (HERE / "ordinary_talks.txt").read_text().splitlines() if " / " in line]
+    assert len(ordinary) > 40
+    assert min(map(variants.lively, [*live, *ordinary])) > max(map(variants.lively, DRY))
+
+
+def test_the_usual_pattern_counts_more_than_two_monologues():
+    talks = json.loads((HERE / "labelled_talks.json").read_text())
+    back = [t["rows"] for t in talks if t["good"] and t["talk"] == 1 and "你呢" in t["rows"][1][0] and "高兴" in t["rows"][3][0]]
+    flat = [t["rows"] for t in talks if t["good"] and t["talk"] == 1 and all("？" not in z for z, _ in t["rows"])]
+    assert len(back) > 5 and flat and min(map(variants.lively, back)) > max(map(variants.lively, flat))
+
+
+@pytest.mark.parametrize("number", LESSONS)
+@pytest.mark.parametrize("place", range(3))
+def test_the_live_talk_is_found_wherever_it_stands(tool, number, place):  # noqa: F811
+    """The same number of requests as with one talk in each answer."""
+    first, second, rules = LESSONS[number]
+    blind = [lambda text: BLIND(text, ("安娜累很",))] if number == 1 else []
+
+    def among(answer, dry):
+        talks = [dry, BROKEN]
+        talks.insert(place, answer["dialogs"])
+        return three(*talks, **{k: v for k, v in answer.items() if k != "dialogs"})
+
+    data, sent, passed = write(tool, number, [among(first, DRY[0]), among(second, DRY[1]), rules, FINE, *blind, OK])
+    assert passed and len(sent) == 5 + (number == 1), data["fix"]
+    assert lines(data) == bare(first["dialogs"]) and lines(data, 1) == bare(second["dialogs"])
+    if number == 1:
+        # What only the refused talks say is no word of the lesson.
+        assert not {"高兴", "认识"} & {z for z, _ in data["body"]["words"]}
+
+
+def test_a_live_talk_that_fails_costs_no_request(tool):  # noqa: F811
+    first, second, rules = LESSONS[1]
+    crazy = [["你好，你叫什么？", "Hi, what's your name?"], ["我喜欢喝茶，走吧！", "I like tea, let's go!"], ["我们去商店吗？", "Shall we go to the shop?"], ["我想吃米饭吗？", "Do I want rice?"]]
+    assert variants.lively(crazy) > variants.lively(first["dialogs"])
+    data, sent, passed = write(tool, 1, [three(crazy, first["dialogs"], DRY[0], title=first["title"], words=first["words"]), second, rules, FINE, lambda t: BLIND(t, ("安娜累很",)), OK])
+    assert passed and len(sent) == 6 and lines(data) == bare(first["dialogs"])
+
+
+def test_the_best_of_three_broken_ones_is_repaired(tool):  # noqa: F811
+    good = LESSONS[1][0]
+    nearly = deepcopy(good["dialogs"])
+    nearly[3] = ["你叫什么？", "What's your name?"]
+    data, sent, _ = write(tool, 1, [three(BROKEN, nearly, BROKEN, title=good["title"], words=[]), {"dialogs": [good["dialogs"][3]]}, *[{}] * 9], calls=8)
+    assert "Replace ONLY turns [4]" in sent[1] and data["dialogue_ok"] == 0
+
+
+def test_other_forms_of_the_same_answer():
+    talks = [LESSONS[1][0]["dialogs"], *DRY]
+    flat, lists = {"dialogs": [r for t in talks for r in t]}, {"dialogs": talks}
+    for answer in (flat, lists, three(*talks)):
+        found = variants.options(answer)
+        assert len(found) == 3 and found[0]["dialogs"] == talks[0]
+    # One talk, or both talks of the lesson, are taken as before.
+    assert not variants.options({"dialogs": talks[0]}) and not variants.options({"dialogs": talks[0] + talks[1]})
+    assert not variants.options({"talk_a": "x", "talk_b": [["你好"]], "talk_c": None})
+    assert len(variants.options(three(talks[0], [], [["你好"]]))) == 1
+
+
+@pytest.mark.parametrize("status", [(200,), (400,)])
+def test_a_broken_answer_is_followed_by_an_easier_request(tool, status):  # noqa: F811
+    first, second, *_ = LESSONS[1]
+    answers = [lambda _: 5, first, second] if status == (200,) else [first, second]
+    _, sent, _ = write(tool, 1, [*answers, *[{}] * 9], calls=8, status=status)
+    assert "three different" in sent[0] and '"dialogs":[["ZH1"' in sent[1] and "Write one short talk" in sent[1]
+    assert "three different" in sent[2]  # the second talk

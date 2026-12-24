@@ -155,7 +155,7 @@ def test_unknown_words():
 def test_first_lesson_end_to_end(tool):
     data, sent, passed = run(tool, [*ONE, FINE, BLIND, OK], 1)
     assert passed and data["body"]["words"][0] == ["你好", "hello"]
-    assert "Use at most 7 different everyday words" in sent[1] and "any other word is refused" not in sent[1] and "Talks:" in sent[4]
+    assert "uses at most 7 different everyday words" in sent[1] and "any other word is refused" not in sent[1] and "Talks:" in sent[4]
     assert "strict Mandarin teacher" in sent[5] and "on purpose" not in sent[5]
     assert "Independent Mandarin audit" in sent[6]
 
@@ -577,7 +577,7 @@ def test_review_lesson_has_a_limit_too(tool, nomap):
             answer = {"verdict": "FAIL", "issues": [["homework", None, "P1", "meaning"]]}
         elif "Talks:" in text:
             answer = FINE
-        elif "Write one short talk" in text:
+        elif "short talk" in text:
             answer = two if '"earlier"' in text else one
         elif '{"title":"English"}' in text:
             answer = words
@@ -786,7 +786,7 @@ def test_stubborn_writer_stops_early(tool):
         answer = ONE[0]
         if "Replace ONLY" in text:
             answer = {"dialogs": [stuck["dialogs"][1]]}
-        elif "Write one short talk" in text and "title:" not in text:
+        elif "short talk" in text and "title:" not in text:
             answer = stuck
         return 200, {"model": body["model"], "usage": {"total_tokens": 9}, "choices": [
             {"finish_reason": "stop", "message": {"content": json.dumps(answer, ensure_ascii=False)}}]}
@@ -826,7 +826,7 @@ NAME = {"ideas": "How are you, What is your name, Nice to meet you", "scene": "H
 def test_the_missing_basic_word_is_added_without_a_request(tool, first, added):
     data, sent, _ = run(tool, [first, *[{}] * 7], 1, calls=8)
     words = [z for z, _ in data["body"]["words"]]
-    assert words == [z for z, _ in first["words"]] + [added] and "Write one short talk" in sent[1]
+    assert words == [z for z, _ in first["words"]] + [added] and "Write three different short talks" in sent[1]
     assert data["body"]["words"][-1] == [added, starter.GLOSS[added]]
     assert starter.questions(words) >= 2
 

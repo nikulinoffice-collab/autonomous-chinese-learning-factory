@@ -194,18 +194,36 @@ def test_a_second_repair_can_save_the_talk(tool):  # noqa: F811
 
 # 2.1
 def test_the_first_request_is_the_measured_one(tool):  # noqa: F811
-    """On December 23 this text gave 14 live talks of 24, and what was added to it later was never measured. Every difference is listed here."""
+    """On December 23 this text gave 14 good talks of 24, all of one kind and rather dry. Every difference is listed here, with its reason in docs/SCRIPT_QUALITY.md."""
     _, sent, _ = lesson(tool, [FIRST] + [{}] * 3)
     old = (HERE / "measured_request.txt").read_text()
     new = re.sub("(Li Ming 李明|Anna 安娜|Wang Fang 王芳|Tom 汤姆)(?= says)", "X", sent[0].text)
-    said = "2-5 English words, starts with How to or a word ending in ing. "
-    assert said in old
-    old = old.replace("they learn each other's names", "learn each other's names")  # the goal is the one of the map now
-    assert new == old.replace(said, "2-5 English words, <=36 chars, start with How to, or with a word ending in ing, then a verb and whom or what. ")
+    rows = '[["ZH1","EN1"],["ZH2","EN2"],["ZH3","EN3"],["ZH4","EN4"]]'
+    for was, now in (
+        ("they learn each other's names", "learn each other's names"),  # the goal is the one of the map now
+        ("2-5 English words, starts with How to or a word ending in ing. ", "2-5 English words, <=36 chars, start with How to, or with a word ending in ing, then a verb and whom or what. "),
+        # three talks to choose from
+        ("Write one short talk of four turns.", "Write three different short talks of four turns, we keep the liveliest."),
+        ("Goal of the talk:", "Goal of every talk:"),
+        ("really say, each turn", "really say, all twelve turns, each turn"),
+        ("No line comes twice. ", "No line comes twice in a talk. The talks begin and end in different ways. "),
+        ("Step 2, dialogs: say the same four turns", "Step 2, talk_a, talk_b, talk_c: say the same turns"),
+        ("every word of the talk except", "every word of the talks except"),
+        ("Sample of the method, never", "Sample of one talk, never"),
+        ('"dialogs":[["你有茶', '"talk_a":[["你有茶'),
+        ('["NAME: EN1","NAME: EN2","NAME: EN3","NAME: EN4"],"dialogs":' + rows, '["NAME: EN","NAME: EN"],' + ",".join(f'"{k}":{rows}' for k in ("talk_a", "talk_b", "talk_c"))),
+        # the writer counted English words
+        ("its speaker. Each turn follows from the one before. ", "its speaker. Full natural sentences of 1-8 words, any everyday words. Each turn follows from the one before and tells, asks or feels something new. "),
+        ("change the turn. US English 1-8 words. ", "change the turn. "),
+        ("Use at most 7 different everyday words in the whole talk, names", "The Chinese of a talk uses at most 7 different everyday words, names"),
+    ):
+        assert old.count(was) == 1, was
+        old = old.replace(was, now)
+    assert new == old
     # The second one takes the words of the first and at most as many new ones as the lesson has room for.
     second = sent[1].text
-    assert "Use the words from known again and at most 7 new everyday words. Step 3, words: every new word of the talk except names, 1-4 Hanzi, never a phrase, US meaning 1-5 words. " in second
-    assert "Sample of the method" in second and '"title"' not in second and '"vocab"' not in second
+    assert "Use the words from known again and at most 7 new everyday words. Step 3, words: every new word of the talks except names, 1-4 Hanzi, never a phrase, US meaning 1-5 words. " in second
+    assert "Sample of one talk" in second and '"title"' not in second and '"vocab"' not in second
 
 
 def test_the_title_comes_after_the_talk(tool):  # noqa: F811
@@ -213,7 +231,7 @@ def test_the_title_comes_after_the_talk(tool):  # noqa: F811
         history, _ = course(number - 1, WEEK_ONE)
         _, sent, _ = lesson(tool, [{}], history=history)
         form = sent[0].text.split("Fill JSON only: ")[1]
-        assert form.index('"english"') < form.index('"dialogs"') < form.index('"title"'), number
+        assert form.index('"english"') < form.index('"talk_a"') < form.index('"title"'), number
 
 
 def test_a_lesson_about_tea_gets_another_sample():

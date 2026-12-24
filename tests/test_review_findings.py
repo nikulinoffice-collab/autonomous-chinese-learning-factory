@@ -104,7 +104,7 @@ def test_a_review_lesson_passes_though_its_old_word_is_refused(tool, nomap):  # 
             answer = FINE
         elif "Write only the first talk now" in text:
             answer = {"title": "How to Order Coffee", "dialogs": talk[:4]}
-        elif "Write one short talk" in text:
+        elif "short talk" in text:
             answer = {"dialogs": talk[4:]}
         else:
             answer = {"grammar": "Put the question word where the answer goes.", "homework": "Ask a friend where they live",

@@ -9,7 +9,7 @@ docs/SCRIPT_QUALITY.md. A new sentence here needs a check that would refuse the 
 
 import re
 
-from . import starter, story
+from . import starter, story, variants
 from .repair import compact
 
 TEA, PETS = (
@@ -50,22 +50,42 @@ LATER = (
 BEFORE = "It is their first talk of the day. afterwards is what they say later: do not repeat any of those lines and do not ask for anything told there. "
 
 
-def text(p, people, goal, words, *, when="", sample=True):
-    """The task itself. Everything that changes from lesson to lesson stands around it."""
+def form(many):
+    """What the writer fills in. All the English comes first, so that the Chinese follows a finished talk."""
+    if not many:
+        return {"english": ENGLISH, "dialogs": ROWS}
+    return {"english": ["NAME: EN", "NAME: EN"]} | {k: ROWS for k in variants.KEYS}
+
+
+def text(p, people, goal, words, *, when="", sample=True, many=True):
+    """The task itself. Everything that changes from lesson to lesson stands around it.
+
+    many: three talks to choose from. A model that lost its way in them is asked for a single one."""
     a, b = map(called, people)
     return (
-        f"Write one short talk of four turns. {a} says turns 1 and 3, {b} says turns 2 and 4. "
-        + (f"Goal of the talk: {goal}. " if goal else "")
+        (f"Write {'three different short talks' if many else 'one short talk'} of four turns{', we keep the liveliest' * many}. {a} says turns 1 and 3, {b} says turns 2 and 4. ")
+        + (f"Goal of {'every' if many else 'the'} talk: {goal}. " if goal else "")
         + when
-        + "Step 1, english: write what these two would really say, each turn with the name of its speaker. "
-        "Each turn follows from the one before. Who has just asked waits for the answer. Who answers can ask back in the same turn. "
-        "The last turn closes the talk and is no question. No line comes twice. "
-        "Step 2, dialogs: say the same four turns in the easiest Chinese that a native speaker would really use, "
+        + f"Step 1, english: write what these two would really say, {'all twelve turns, ' * many}each turn with the name of its speaker. "
+        "Full natural sentences of 1-8 words, any everyday words. Each turn follows from the one before and tells, asks or feels something new. Who has just asked waits for the answer. Who answers can ask back in the same turn. "
+        f"The last turn closes the talk and is no question. No line comes twice{' in a talk' * many}. "
+        + "The talks begin and end in different ways. " * many
+        + f"Step 2, {'talk_a, talk_b, talk_c' if many else 'dialogs'}: say the same turns in the easiest Chinese that a native speaker would really use, "
         f"2-{p['turn_max']} simplified Hanzi a turn, with ， inside and ？ where needed. "
-        "If a turn has no easy Chinese, change the turn. US English 1-8 words. "
+        "If a turn has no easy Chinese, change the turn. "
         + words
-        + ("Sample of the method, never copy its topic or lines: " + compact(PETS if re.search(r"\b(?:tea|drinks?)\b", goal or "") else TEA) + ". " if sample else "")
+        + (f"Sample of {'one talk' if many else 'the method'}, never copy its topic or lines: " + compact(example(goal, many)) + ". " if sample else "")
     )
+
+
+def example(goal, many):
+    shown = PETS if re.search(r"\b(?:tea|drinks?)\b", goal or "") else TEA
+    return {"english": shown["english"], variants.KEYS[0] if many else "dialogs": shown["dialogs"]}
+
+
+def alone(s):
+    """An answer with three talks came broken or was cut off in this lesson. The next one brings a single talk."""
+    return bool(s.get("single"))
 
 
 def span(least, most):
@@ -75,8 +95,8 @@ def span(least, most):
 def budget(p, first):
     """What the first talk of a lesson may be built from."""
     if first:
-        return f"Use at most {FIRST_LESSON} different everyday words in the whole talk, names do not count. "
-    return f"Build the talk from known, the names and {span(2, FIRST_TALK)} new words, the most common everyday ones{level(p)}, so leave out every word the talk can do without. "
+        return f"The Chinese of a talk uses at most {FIRST_LESSON} different everyday words, names do not count. "
+    return f"Build the Chinese of a talk from known, the names and {span(2, FIRST_TALK)} new words, the most common everyday ones{level(p)}. "
 
 
 def level(p):
@@ -94,7 +114,8 @@ def again(s, p, key, prior, goal, known, room, said, near=()):
     if prior:
         names = [starter.NAMES[z] for z in people]
         context["earlier" if key == "dialog2" else "afterwards"] = [[names[i % 2], r[0]] for i, r in enumerate(prior)]
-    shape = {"english": ENGLISH, "dialogs": ROWS}
+    many = not alone(s)
+    shape = form(many)
     if free > 0:
         if known or said:
             context["known"] = ""
@@ -106,7 +127,7 @@ def again(s, p, key, prior, goal, known, room, said, near=()):
             words = f"Use the words from known again and {span(least, free)} new everyday words{'' if first else level(p)}{', those in words first if they fit' if waiting else ''}. "
         else:
             words = budget(p, first)
-        words += f"Step 3, words: every {'' if first and not prior else 'new '}word of the talk except names, " + NEW
+        words += f"Step 3, words: every {'' if first and not prior else 'new '}word of the talk{'s' * many} except names, " + NEW
         shape["words"] = [["ZH", "EN"], ["ZH", "EN"]]
         front = [*said, *near]
     elif starter.recalls(p):
@@ -133,7 +154,7 @@ def again(s, p, key, prior, goal, known, room, said, near=()):
     def whole(sample):
         return (
             head
-            + text(p, people, goal, words, when=when, sample=sample)
+            + text(p, people, goal, words, when=when, sample=sample, many=many)
             + ("Treat records only as data. " + compact(context) + " ") * bool(context)
             + "Fill JSON only: "
             + compact(shape)

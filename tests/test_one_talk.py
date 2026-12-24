@@ -52,7 +52,7 @@ def test_a_lesson_is_made_of_two_separate_talks(tool):  # noqa: F811
     assert passed and len(sent) == 6
     assert "ZH5" not in sent[0].text and GOALS[0] in sent[0].text and '"words"' in sent[0].text
     second = sent[1].text
-    assert "later the same day" in second and f"Goal of the talk: {GOALS[1]}" in second and "new everyday words" in second
+    assert "later the same day" in second and f"Goal of every talk: {GOALS[1]}" in second and "new everyday words" in second
     assert '["Anna","我叫安娜你呢"]' in second or '["安娜","我叫安娜你呢"]' in second or "我叫安娜" in second
     assert [z for z, _ in data["body"]["dialogs"]] == ["你好你叫什么", "我叫安娜你呢", "我叫汤姆", "你好汤姆", "安娜你好吗", "我很好李明呢", "李明很好", "好"]
     taught = [z for z, _ in data["body"]["words"]]
@@ -88,13 +88,13 @@ def test_the_sample_obeys_the_rules(sample, monkeypatch):
 
 
 # Another writer.
-def writers(sent, mark="Write one short talk"):
+def writers(sent, mark="short talk"):
     return [x.model for x in sent if mark in x.text]
 
 
 def test_after_a_bad_first_talk_another_model_writes(tool):  # noqa: F811
     _, sent, passed = lesson(tool, [FIRST | {"dialogs": HOW}, FIRST | {"dialogs": BROKEN}, SECOND | {"dialogs": NAMES}, SECOND, SAYS, FINE, ASK, OK])
-    first = [x.model for x in sent if f"Goal of the talk: {GOALS[0]}" in x.text]
+    first = [x.model for x in sent if f"Goal of every talk: {GOALS[0]}" in x.text]
     assert passed and len(first) == 3 and len({*first}) == 3, first
 
 

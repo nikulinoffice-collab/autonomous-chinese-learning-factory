@@ -131,7 +131,7 @@ def test_after_the_map_the_goals_come_from_the_title(tool, anytopic, nomap):  # 
     data, sent, passed = run(tool, [whole(NAMES, HOW) | {"goals": GOALS}, SAYS, FINE, ASK, OK], 1)
     assert passed and data["goals"] == GOALS and not any(x in sent[0] for x in FIRST) and "goals: " in sent[0]
     shape = sent[0].split("Fill JSON only: ")[1]
-    assert shape.index('"title"') < shape.index('"goals"') < shape.index('"dialogs"') and '"plan"' not in shape
+    assert shape.index('"title"') < shape.index('"goals"') < shape.index('"talk_a"') and '"plan"' not in shape
 
 
 @pytest.mark.parametrize("goals,kept", [
@@ -147,16 +147,16 @@ def test_a_repaired_talk_keeps_its_goal():
     plan["starter"]["done"] = ["x"]
     s["goals"] = ["does Tom have a cat", "what is the dog called"]
     text = dialogue_generation.prompt(s, plan, {"茶": 1})
-    assert 'Goal of the talk: what is the dog called.' in text and s["goals"][0] not in text
+    assert 'Goal of every talk: what is the dog called.' in text and s["goals"][0] not in text
     s["candidates"]["dialog2"]["rows"][0] = ["狗呢", "x"]  # one line of it
     assert '"goal":"what is the dog called"' in dialogue_generation.prompt(s, plan, {"茶": 1})
     del s["goals"]  # the words were chosen first
     s["candidates"]["dialog2"]["rows"][0] = None
     text = dialogue_generation.prompt(s, plan, {"茶": 1})
-    assert "Goal of the talk: what the title promises, part 2." in text
+    assert "Goal of every talk: what the title promises, part 2." in text
     s["goals"] = GOALS
     text = dialogue_generation.prompt(s, plan | {"goals": FIRST}, {"茶": 1})
-    assert f"Goal of the talk: {FIRST[1]}." in text and GOALS[1] not in text  # the map goes first
+    assert f"Goal of every talk: {FIRST[1]}." in text and GOALS[1] not in text  # the map goes first
 
 
 def test_the_first_lesson_asks_for_names_then_how_they_are():

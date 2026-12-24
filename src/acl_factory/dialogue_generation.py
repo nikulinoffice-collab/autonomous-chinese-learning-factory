@@ -219,6 +219,15 @@ def misread(exc, raw, p):
     return story.foreign(raw[0] if isinstance(raw, list) and raw else "")
 
 
+def rehearse(data, s, api, review, apply, author):
+    """What would become of this whole talk, on a copy of the lesson: is it accepted, and how many lines are kept."""
+    from .section_repair import project
+
+    key = plan(s)[0]
+    ok = accept(project(data, ("dialogs", "words"), {}), s, api, review, apply, author)
+    return ok, 4 if ok else sum(map(bool, s["candidates"].get(key, empty())["rows"]))
+
+
 def accept(data, s, api, review, apply, author, partial=False):
     from . import draft
 

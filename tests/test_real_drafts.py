@@ -52,7 +52,7 @@ def test_english_comes_first_then_chinese_then_the_words(tool):  # noqa: F811
     """One talk in a request, in the order that was measured."""
     _, sent, _ = run(tool, [whole(MEET, AGAIN), GRAMMAR, FINE, ASK, OK], 1)
     form = sent[0].split("Fill JSON only")[1]
-    assert form.index('"english"') < form.index('"dialogs"') < form.index('"words"') and "ZH5" not in form
+    assert form.index('"english"') < form.index('"talk_a"') < form.index('"words"') and "ZH5" not in form
 
 
 def test_words_that_can_ask_and_answer():
