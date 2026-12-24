@@ -3,7 +3,7 @@
 import re
 from copy import deepcopy
 
-from . import agents, course_map, grammar_lab, starter, story
+from . import agents, course_map, grammar_lab, starter, story, variants
 from .repair import compact
 
 PREPARED = frozenset(text for _, text in starter.FACTS)
@@ -25,7 +25,7 @@ NUMBERS = [
 def clean(value, field):
     if not isinstance(value, str):
         return value
-    value = " ".join(value.split()).translate(str.maketrans("’–—，？！。", "'--,?!.", "“”\"()[]「」『』"))
+    value = " ".join(value.split()).translate(str.maketrans("’–—‐‑，？！。", "'----,?!.", "“”\"()[]「」『』"))
     # yes/no is how teachers write. The voice reads "yes or no", and it stays one word.
     value = re.sub(r"(?i)\byes ?/ ?no\b", "yes-or-no", value)
     value = re.sub(r"(?i)\band/or\b", "or", value)
@@ -48,10 +48,30 @@ TWO = re.compile("(?<![十第百千零一二三四五六七八九初周])二(?=[
 GLUED = re.compile(r"([一-鿿][一-鿿，。？！、,?! ]*)[-–—:|]?\s*([A-Za-z].*)")
 
 
-def tidy(data):
+# What people say at once, but the course teaches the common form of it.
+COMMON = (
+    (re.compile("^(?:嗨|嘿|哈喽|哈啰)[，！,!]?(?=你好|您好)"), ""),
+    (re.compile("^(?:嗨|嘿|哈喽|哈啰)[，！,!]?(?=[一-鿿])"), "你好，"),
+    (re.compile("^(?:嗨|嘿|哈喽|哈啰)(?=[。！!]?$)"), "你好"),
+    (re.compile("咋样"), "怎么样"),
+    (re.compile("(?<![一-鿿])啥|啥(?=名字|$|[。？?])"), "什么"),
+    # An adjective alone compares, 高兴认识你 and 我也高兴 need 很.
+    (re.compile("(^|(?<![很真太不挺])[，。！]|我也?)高兴(?=认识[你您]|见到?[你您]|[，。！]|$)"), r"\1很高兴"),
+)
+MET_TOO = re.compile("^(我也很高兴)(?:认识|见到?)[你您]")
+
+
+def common(line, most):
+    """嗨 in one line cost a whole good talk on December 24. most: Hanzi a turn may have."""
+    for said, plain in COMMON:
+        line = said.sub(plain, line)
+    return MET_TOO.sub(r"\1", line) if most and starter.length("".join(re.findall("[一-鿿]", line))) > most else line
+
+
+def tidy(data, most=None):
     """Slips of typing that never deserve a new request: 我 要 苹果, 二块, a pair written as one text."""
     out = dict(data)
-    for key in ("words", "dialogs", "examples"):
+    for key in ("words", "dialogs", "examples", *variants.MORE):
         if not isinstance(data.get(key), list):
             continue
         rows = out[key] = []
@@ -60,6 +80,8 @@ def tidy(data):
                 row = [m[1].strip(), m[2]]
             if isinstance(row, list) and row and isinstance(row[0], str):
                 row = [TWO.sub("两", GAP.sub("", row[0].strip())), *row[1:]]
+                if key == "dialogs" or key in variants.MORE:
+                    row[0] = common(row[0], most)
             rows.append(row)
     if isinstance(data.get("broken"), str):
         out["broken"] = GAP.sub("", data["broken"].strip())

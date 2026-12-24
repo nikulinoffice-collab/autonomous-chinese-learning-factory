@@ -1,4 +1,4 @@
-"""Three talks in one answer, the code takes the liveliest that passes. No network.
+"""Several talks in one answer, the code takes the liveliest that passes. The request asks for two, three are taken as well. No network.
 
 The trial of December 24 brought talks that were right and dry. The writer had counted the seven words in English and cut the
 draft until it said "Name?" and "Nice.". The dry talks below are answers of that trial, the live ones were written by hand.
@@ -12,10 +12,12 @@ import pytest
 from test_after_trial import HISTORY
 from test_map_lessons import course
 from test_one_talk import FREE
+from test_groq_writers import LARGE, QWEN
 from test_starter import BLIND, FINE, OK, reply, tool  # noqa: F401
+from test_trial_groq import SMALL, groq  # noqa: F401
 from test_whole_lessons import LESSONS
 
-from acl_factory import variants
+from acl_factory import draft, section_repair, variants
 
 HERE = Path(__file__).parent
 DRY = [
@@ -124,10 +126,66 @@ def test_other_forms_of_the_same_answer():
     assert len(variants.options(three(talks[0], [], [["你好"]]))) == 1
 
 
-@pytest.mark.parametrize("status", [(200,), (400,)])
-def test_a_broken_answer_is_followed_by_an_easier_request(tool, status):  # noqa: F811
+def talks_by_groq(groq, monkeypatch, answers):  # noqa: F811
+    """What each writer was asked for: two talks or one."""
+    monkeypatch.setattr(groq.time, "sleep", lambda s: None)
+    monkeypatch.setattr(groq, "MINUTE", 0)
+    sent, answers = [], [*answers]
+
+    def send(path, token, body):
+        text = body["messages"][0]["content"]
+        sent.append((body["model"], "Write two different short talks" in text))
+        out = answers.pop(0) if answers else {}
+        if out == 400:
+            return 400, {"error": {"message": "Failed to validate JSON. Please adjust your prompt.", "code": "json_validate_failed"}}, {}
+        return 200, {"model": body["model"], "usage": {"total_tokens": 9}, "choices": [{"finish_reason": "stop", "message": {"content": json.dumps(out)}}]}, {}
+
+    job, *_ = groq.trial(8, send, [], groq=[QWEN, LARGE, SMALL])
+    return sent, job.data()
+
+
+def test_after_a_cut_off_answer_the_best_writer_gets_an_easier_request(groq, monkeypatch):  # noqa: F811
+    """On December 24 it lost its turn to weaker models, and five requests brought a worse talk."""
     first, second, *_ = LESSONS[1]
-    answers = [lambda _: 5, first, second] if status == (200,) else [first, second]
-    _, sent, _ = write(tool, 1, [*answers, *[{}] * 9], calls=8, status=status)
-    assert "three different" in sent[0] and '"dialogs":[["ZH1"' in sent[1] and "Write one short talk" in sent[1]
-    assert "three different" in sent[2]  # the second talk
+    sent, data = talks_by_groq(groq, monkeypatch, [400, first, second])
+    assert sent[:3] == [(LARGE, True), (LARGE, False), (LARGE, False)]
+    assert lines(data) == bare(first["dialogs"])
+
+
+def test_the_small_model_is_asked_for_one_talk(groq, monkeypatch):  # noqa: F811
+    """Its two requests for three talks both broke."""
+    sent, _ = talks_by_groq(groq, monkeypatch, [{}] * 8)
+    assert (LARGE, True) in sent and (SMALL, False) in sent and (SMALL, True) not in sent
+
+
+def trial_answer(n):
+    """What the models really wrote in the trial of 2b14192."""
+    return json.loads((HERE / "measured_run3_december24.json").read_text())[str(n)]
+
+
+def test_hi_costs_no_talk(tool):  # noqa: F811
+    """嗨 is no word of the course. One 嗨 threw away the whole first talk, and the next five requests brought a worse one."""
+    data, sent, _ = write(tool, 1, [trial_answer(2), trial_answer(10), *[{}] * 9], calls=8)
+    assert lines(data) == ["你好我是李明", "你好我是王芳", "很高兴认识你", "我也很高兴"]
+    assert lines(data, 1) == ["你好你好吗", "我很好你呢", "我也很好", "太好了"]
+    assert "Talks" not in sent[1] and '"grammar"' in sent[2]
+
+
+@pytest.mark.parametrize("line,most,out", [
+    ("嗨，我是王芳。", 6, "你好，我是王芳。"), ("嗨！你好吗？", 6, "你好吗？"), ("嘿！", 6, "你好！"), ("你好，咋样？", 6, "你好，怎么样？"), ("你叫啥？", 6, "你叫什么？"),
+    ("高兴认识你。", 6, "很高兴认识你。"), ("我也高兴。", 6, "我也很高兴。"), ("我也很高兴认识你。", 6, "我也很高兴。"), ("我也很高兴认识你。", 9, "我也很高兴认识你。"),
+    ("很，高兴见到你。", 6, "很，高兴见到你。"), ("你高兴吗？", 6, "你高兴吗？"), ("我不高兴。", 6, "我不高兴。"), ("他高兴极了。", 8, "他高兴极了。")])
+def test_what_everybody_says_becomes_what_the_course_teaches(line, most, out):
+    rows = section_repair.tidy({"talk_a": [[line, "x"]], "words": [["嗨", "hi"]]}, most)
+    assert rows["talk_a"][0][0].replace("。", "") == out.replace("。", "") and rows["words"] == [["嗨", "hi"]]
+
+
+def test_characters_do_not_hide_a_word():
+    """The writer listed 今 and 天, 谢, 咖 and 啡. Then 今天 looked like two new words."""
+    rows = [["今", "today (first character)"], ["天", "day"], ["谢", "thank"], ["咖", "coffee"], ["啡", "coffee"], ["忙", "busy"], ["空", "free"]]
+    assert draft.split_up(rows, ["今天忙吗", "谢谢", "去喝咖啡", "下午空吗"]) == {"今", "天", "谢", "咖", "啡"}
+
+
+def test_a_special_hyphen_is_no_mistake():
+    rule = "Add 吗 at sentence end to make a yes\u2011or\u2011no question."
+    assert section_repair.clean(rule, "grammar") == "Add 吗 at sentence end to make a yes-or-no question."

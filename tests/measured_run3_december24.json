@@ -1,0 +1,414 @@
+{
+ "2": {
+  "english": [
+   "Li Ming: Hello, I am Li Ming.",
+   "Wang Fang: Hi, I am Wang Fang.",
+   "Li Ming: Nice to meet you.",
+   "Wang Fang: Nice to meet you too."
+  ],
+  "dialogs": [
+   [
+    "你好，我是李明。",
+    "Li Ming: Hello, I am Li Ming."
+   ],
+   [
+    "嗨，我是王芳。",
+    "Wang Fang: Hi, I am Wang Fang."
+   ],
+   [
+    "很高兴认识你。",
+    "Li Ming: Nice to meet you."
+   ],
+   [
+    "我也很高兴认识你。",
+    "Wang Fang: Nice to meet you too."
+   ]
+  ],
+  "words": [
+   [
+    "你好",
+    "hello"
+   ],
+   [
+    "我是",
+    "I am"
+   ],
+   [
+    "很高兴",
+    "nice to"
+   ],
+   [
+    "认识",
+    "meet"
+   ],
+   [
+    "也",
+    "too"
+   ]
+  ],
+  "title": "How to learn names"
+ },
+ "6": {
+  "english": [
+   "Li Ming: What is your name?",
+   "Wang Fang: I am Wang Fang. You?",
+   "Li Ming: I am Li Ming. Nice to meet you.",
+   "Wang Fang: Nice to meet you, too. Goodbye."
+  ],
+  "dialogs": [
+   [
+    "叫什么名字？",
+    "What is your name?"
+   ],
+   [
+    "我王芳，你？",
+    "I am Wang Fang. You?"
+   ],
+   [
+    "李明，很高兴。",
+    "Li Ming, Nice to meet you."
+   ],
+   [
+    "再见。",
+    "Goodbye."
+   ]
+  ],
+  "words": [
+   [
+    "什么",
+    "what"
+   ],
+   [
+    "叫",
+    "call"
+   ],
+   [
+    "名字",
+    "name"
+   ],
+   [
+    "我",
+    "I"
+   ],
+   [
+    "你",
+    "you"
+   ],
+   [
+    "高兴",
+    "happy"
+   ],
+   [
+    "再见",
+    "goodbye"
+   ]
+  ]
+ },
+ "7": {
+  "english": [
+   "Li Ming: I am Li Ming.",
+   "Wang Fang: I am Wang Fang.",
+   "Li Ming: Nice to meet you.",
+   "Wang Fang: I am also happy."
+  ],
+  "dialogs": [
+   [
+    "我叫李明，",
+    "Li Ming: I am Li Ming."
+   ],
+   [
+    "我叫王芳，",
+    "Wang Fang: I am Wang Fang."
+   ],
+   [
+    "高兴认识你，",
+    "Li Ming: Nice to meet you."
+   ],
+   [
+    "我也高兴。",
+    "Wang Fang: I am also happy."
+   ]
+  ],
+  "words": [
+   [
+    "我",
+    "I/me"
+   ],
+   [
+    "叫",
+    "am called"
+   ],
+   [
+    "高兴",
+    "happy"
+   ],
+   [
+    "认识",
+    "meet"
+   ],
+   [
+    "你",
+    "you"
+   ],
+   [
+    "也",
+    "also"
+   ]
+  ]
+ },
+ "8": {
+  "english": [
+   "Li Ming: Hello, how are you?",
+   "Wang Fang: I'm good, and you?",
+   "Li Ming: I'm fine, have you eaten?",
+   "Wang Fang: I've eaten, thanks.",
+   "Li Ming: Hello, are you busy today?",
+   "Wang Fang: Not bad, and you?",
+   "Li Ming: I'm good, the weather is nice.",
+   "Wang Fang: Yes, it's great.",
+   "Li Ming: Hello, are you free this afternoon?",
+   "Wang Fang: I am, and you?",
+   "Li Ming: I'm free, let's go for coffee.",
+   "Wang Fang: Great, let's go."
+  ],
+  "talk_a": [
+   [
+    "你好，咋样？",
+    "Hello, how are you?"
+   ],
+   [
+    "我很好，你呢？",
+    "I'm good, and you?"
+   ],
+   [
+    "我也好，吃了吗？",
+    "I'm fine, have you eaten?"
+   ],
+   [
+    "吃了，谢谢。",
+    "I've eaten, thanks."
+   ]
+  ],
+  "talk_b": [
+   [
+    "你好，今天忙吗？",
+    "Hello, are you busy today?"
+   ],
+   [
+    "还好，你呢？",
+    "Not bad, and you?"
+   ],
+   [
+    "我好，天气好。",
+    "I'm good, the weather is nice."
+   ],
+   [
+    "是啊，真好。",
+    "Yes, it's great."
+   ]
+  ],
+  "talk_c": [
+   [
+    "你好，下午空吗？",
+    "Hello, are you free this afternoon?"
+   ],
+   [
+    "有，你呢？",
+    "I am, and you?"
+   ],
+   [
+    "我空，去喝咖啡。",
+    "I'm free, let's go for coffee."
+   ],
+   [
+    "好啊，走吧。",
+    "Great, let's go."
+   ]
+  ],
+  "words": [
+   [
+    "好",
+    "good"
+   ],
+   [
+    "咋",
+    "how"
+   ],
+   [
+    "很",
+    "very"
+   ],
+   [
+    "呢",
+    "question particle"
+   ],
+   [
+    "吃",
+    "eat"
+   ],
+   [
+    "吗",
+    "question particle"
+   ],
+   [
+    "了",
+    "completed"
+   ],
+   [
+    "谢",
+    "thank"
+   ],
+   [
+    "今",
+    "today (first character)"
+   ],
+   [
+    "天",
+    "day/sky"
+   ],
+   [
+    "忙",
+    "busy"
+   ],
+   [
+    "还",
+    "still"
+   ],
+   [
+    "啊",
+    "exclamation"
+   ],
+   [
+    "真",
+    "really"
+   ],
+   [
+    "下",
+    "down"
+   ],
+   [
+    "午",
+    "noon"
+   ],
+   [
+    "空",
+    "free"
+   ],
+   [
+    "有",
+    "have"
+   ],
+   [
+    "去",
+    "go"
+   ],
+   [
+    "喝",
+    "drink"
+   ],
+   [
+    "咖",
+    "coffee (first part)"
+   ],
+   [
+    "啡",
+    "coffee (second part)"
+   ],
+   [
+    "走",
+    "walk/go"
+   ],
+   [
+    "吧",
+    "suggestion particle"
+   ],
+   [
+    "是",
+    "be"
+   ],
+   [
+    "气",
+    "air"
+   ]
+  ]
+ },
+ "10": {
+  "english": [
+   "Li Ming: Hello! How are you?",
+   "Wang Fang: I'm fine. And you?",
+   "Li Ming: I'm fine, too.",
+   "Wang Fang: Glad to hear that."
+  ],
+  "dialogs": [
+   [
+    "你好，你好吗？",
+    "Li Ming: Hello! How are you?"
+   ],
+   [
+    "我很好。你呢？",
+    "Wang Fang: I'm fine. And you?"
+   ],
+   [
+    "我也很好。",
+    "Li Ming: I'm fine, too."
+   ],
+   [
+    "太好了。",
+    "Wang Fang: Glad to hear that."
+   ]
+  ],
+  "words": [
+   [
+    "好",
+    "good"
+   ],
+   [
+    "呢",
+    "about you"
+   ],
+   [
+    "也",
+    "also"
+   ],
+   [
+    "太",
+    "too"
+   ],
+   [
+    "太好了",
+    "great"
+   ]
+  ]
+ },
+ "11": {
+  "point": "吗",
+  "grammar": "Add 吗 at end of sentence to make question.",
+  "examples": [
+   [
+    "你好吗",
+    "How are you?"
+   ],
+   [
+    "我很好",
+    "I am fine."
+   ]
+  ],
+  "homework": "Ask a classmate's name.",
+  "broken": "吗你好"
+ },
+ "12": {
+  "broken": "你好吗呢",
+  "examples": [
+   [
+    "你好吗",
+    "Hello, how are you?"
+   ],
+   [
+    "你好吗呢",
+    "Hello, how are you?"
+   ]
+  ],
+  "grammar": "Add 吗 at sentence end to make a yes‑or‑no question.",
+  "point": "吗"
+ }
+}

@@ -1,6 +1,7 @@
-"""Several talks in one answer, and the code takes the liveliest one that passes every check.
+"""Two talks in one answer, and the code takes the livelier one that passes every check.
 
-A long thinking model has room for one request a minute, so three talks in one request cost the lesson nothing more.
+A long thinking model has room for one request a minute, so two talks in one request cost the lesson nothing more.
+With three GPT-OSS ran out of its 4400 tokens in three requests of four (December 24).
 Measured on recorded talks only (docs/SCRIPT_QUALITY.md): the order below tells a live talk from a dry one, it knows nothing
 about sense. Sense is for the checks and for the reviewer.
 """
@@ -10,7 +11,8 @@ from copy import deepcopy
 
 from . import course_map, story
 
-KEYS = ("talk_a", "talk_b", "talk_c")
+KEYS = ("talk_a", "talk_b")
+MORE = (*KEYS, "talk_c")  # what a writer may send all the same
 FLAT = frozenset("好 很好 好的 好啊 不错 你好 您好 再见 谢谢 呢 对 嗯 行".split())
 NAME = re.compile(story.PEOPLE)
 WARM = re.compile("吧$|太.+了|真的?|一起|怎么了|没关系|没事")
@@ -44,10 +46,10 @@ def lively(rows):
 
 def options(data):
     """The answer once for every talk in it, each with the words of its own. Empty when the writer sent no choice."""
-    talks = [data[k] for k in KEYS if isinstance(data.get(k), list)]
+    talks = [data[k] for k in MORE if isinstance(data.get(k), list)]
     rows = data.get("dialogs")
     if not talks and isinstance(rows, list):
-        # The same three talks in one place, in a row or as three lists.
+        # Three talks in one place, in a row or as three lists.
         if len(rows) == 12 and all(isinstance(r, list) and len(r) == 2 and isinstance(r[0], str) for r in rows):
             talks = [rows[i : i + 4] for i in (0, 4, 8)]
         elif len(rows) == 3 and all(isinstance(t, list) and t and isinstance(t[0], list) for t in rows):
@@ -56,7 +58,7 @@ def options(data):
     if not talks:
         return []
     said = ["".join(re.findall("[一-鿿]", "".join(r[0] for r in t))) for t in talks]
-    rest = {k: v for k, v in data.items() if k not in (*KEYS, "dialogs", "english", "words")}
+    rest = {k: v for k, v in data.items() if k not in (*MORE, "dialogs", "english", "words")}
     out = []
     for i, talk in enumerate(talks):
         one = rest | {"dialogs": talk}

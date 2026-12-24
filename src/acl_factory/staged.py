@@ -667,6 +667,7 @@ def produce(n, api, review, pool):
             )
             defer()
         route, key = choice
+        s["writer"], easier = key, False
         api.profile = profile.setdefault("routes", {}).setdefault(key, {})
         api.profile.update(s.get("compat161", {}).get(key, {}))
         api.profile["repair_count"] = api.repair_count
@@ -764,7 +765,7 @@ def produce(n, api, review, pool):
                 if task == "grammar":
                     api.measurements["grammar_shape"] = "invalid_object"
                 data = decode(raw)
-                data = section_repair.tidy(data)
+                data = section_repair.tidy(data, api.course_plan.get("turn_max"))
                 drafting = role == "words" and draft.wanted(s, api)
                 if drafting:
                     data = draft.gather(variants.pick(data, s, api, lambda one, copy: draft.rehearse(one, copy, api, review, model, apply_section, normalize)))
@@ -857,7 +858,7 @@ def produce(n, api, review, pool):
                 and api.failure == "output"
             ):
                 code = "length" if api.truncated else "400_output"
-                s["single"] = api.talking or s.get("single", False)
+                easier = api.talking and talk.lost(s)
                 if (
                     api.truncated
                     and role == "dialogs"
@@ -905,7 +906,7 @@ def produce(n, api, review, pool):
             ):
                 # The format was right, only this answer was not. One answer in ten, from the good writer too. It may try again at once, but not forever.
                 code = "400_output"
-                s["single"] = api.talking or s.get("single", False)
+                easier = api.talking and talk.lost(s)
                 api.profile["garbled"] = api.profile.get("garbled", 0) + 1
                 if api.profile["garbled"] % 3 == 0:
                     holds[key] = now + 900
@@ -961,7 +962,7 @@ def produce(n, api, review, pool):
         except (ValueError, KeyError, TypeError, RecursionError, IndexError):
             code = "schema"
             fmt = False
-            s["single"] = api.talking or s.get("single", False)
+            easier = api.talking and talk.lost(s)
         if not ok and not provider_error:
             s["fails"][role] = s["fails"].get(role, 0) + 1
             if code == "fields" and role != "dialogs" and role in s.get("locked", {}):
@@ -972,10 +973,8 @@ def produce(n, api, review, pool):
                 s["fix"].setdefault(role, ["strict JSON schema"])
         elif ok:
             s["profiles"].pop(task, None)
-        if talked in draft.PARTS and sum(api.calls.values()) > before:
+        if talked in draft.PARTS and sum(api.calls.values()) > before and not easier:
             draft.note_try(s, talked, model, ok)
-            if ok:
-                s.pop("single", None)
         s["trace"].append(task + "/" + model + "/" + code)
         if code in ("valid", "fields", "schema", "rejected", "part_pass"):
             s["spent"] = s.get("spent", 0) + 1

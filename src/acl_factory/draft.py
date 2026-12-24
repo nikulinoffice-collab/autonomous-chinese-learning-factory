@@ -135,14 +135,25 @@ def pieces(sentence, table, listed, known):
     return None if best[-1][0] else best[-1][3]
 
 
-def listed_words(rows, api):
+def split_up(rows, lines):
+    """今 and 天 when the lines say 今天. The writer cut whole words into characters, and the course knows them as words."""
+    whole = [z for line in lines if isinstance(line, str) for z in course_map.words(line)]
+    return {
+        r[0] for r in rows
+        if isinstance(r, list) and r and isinstance(r[0], str) and len(r[0]) == 1 and r[0] not in whole
+        and (longer := {z for z in whole if r[0] in z}) and longer <= {*starter.GLOSS, *starter.NAMES}
+    }
+
+
+def listed_words(rows, api, lines=()):
     """The writer's own translations, without names, known words, phrases and unclear readings."""
     out = {}
+    cut = split_up(rows, lines) if isinstance(rows, list) else ()
     for row in rows if isinstance(rows, list) else ():
         try:
             z, gloss = row
             z = agents.normalize_hanzi(z, 1, 4)
-            if z in api.history or z in starter.NAMES or readings.unclear(z, (z,) if z in starter.GLOSS else ()):
+            if z in cut or z in api.history or z in starter.NAMES or readings.unclear(z, (z,) if z in starter.GLOSS else ()):
                 continue
             out[z] = starter.GLOSS.get(z) or agents.english(section_repair.clean(gloss, "words"), 5)
         except (TypeError, ValueError, KeyError, IndexError):
@@ -351,7 +362,7 @@ def take(data, s, api, review, model, apply, normalize):
             off = off or "talk 1 misses goal 1, talk 2 misses goal 2"
         elif strayed and alone:
             off = off or f"this talk is about something else, its goal: {p['goals'][0]}"
-        own = listed_words(data.get("words"), api)
+        own = listed_words(data.get("words"), api, [z for z in lines if z])
         hard = hsk.too_hard(own, p["hsk"], starter.GLOSS) if "hsk" in p else []
         own = {z: g for z, g in own.items() if z not in hard}
         words, why = survey(lines, own, api.history, good, starter.newcomer(p, api.history))
@@ -483,12 +494,12 @@ def spoken(s):
     return [agents.join_clauses(r[0]) for r in lines]
 
 
-def bring(listed, c, s, api):
+def bring(listed, c, s, api, lines=()):
     """The writer of a whole talk may bring words of its own, with a translation, as the first writer does."""
     if not listed or not movable(s, api):
         return
     have = [z for z, _ in s["body"]["words"]]
-    own = {z: g for z, g in listed_words(listed, api).items() if z not in have}
+    own = {z: g for z, g in listed_words(listed, api, lines).items() if z not in have}
     p = api.course_plan
     hard = [z for z in hsk.too_hard([*have, *own], p["hsk"], starter.GLOSS) if z in own] if "hsk" in p else []
     c["own"] = {z: g for z, g in own.items() if z not in hard}

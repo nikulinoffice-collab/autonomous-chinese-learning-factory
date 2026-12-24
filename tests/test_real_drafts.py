@@ -40,7 +40,7 @@ def test_the_good_talk_stays_with_all_its_words(tool, anytopic, eight):  # noqa:
 def test_the_rest_of_a_draft_is_written_with_its_own_words(tool, anytopic, eight):  # noqa: F811
     _, sent, _ = run(tool, [REAL["hello"], {"dialogs": WALK}], 1)
     assert sent[1].split('"known":"')[1].split('"')[0].split() == ["你", "好", "吗", "我", "很", "再见"]
-    assert "Use the words from known again and at most 2 new everyday words of HSK level 1 or easier. Step 3, words: every new word" in sent[1]
+    assert "Use the words from known again and at most 2 new everyday words in each talk of HSK level 1 or easier. Step 3, words: every new word" in sent[1]
 
 
 def test_after_three_drafts_with_too_many_words_the_words_come_first(tool):  # noqa: F811

@@ -18,7 +18,7 @@ TEA, PETS = (
 )
 ENGLISH = [f"NAME: EN{i}" for i in range(1, 5)]
 ROWS = [[f"ZH{i}", f"EN{i}"] for i in range(1, 5)]
-NEW = "1-4 Hanzi, never a phrase, US meaning 1-5 words. "
+NEW = "whole words of 1-4 Hanzi as in a dictionary, never a phrase, US meaning 1-5 words. "
 FIRST_LESSON, FIRST_TALK = 7, 5  # new words of the first talk, so that the second one finds room for its own
 
 
@@ -60,18 +60,18 @@ def form(many):
 def text(p, people, goal, words, *, when="", sample=True, many=True):
     """The task itself. Everything that changes from lesson to lesson stands around it.
 
-    many: three talks to choose from. A model that lost its way in them is asked for a single one."""
+    many: two talks to choose from. A model that lost its way in them is asked for a single one."""
     a, b = map(called, people)
     return (
-        (f"Write {'three different short talks' if many else 'one short talk'} of four turns{', we keep the liveliest' * many}. {a} says turns 1 and 3, {b} says turns 2 and 4. ")
+        (f"Write {'two different short talks' if many else 'one short talk'} of four turns{', we keep the livelier one' * many}. {a} says turns 1 and 3, {b} says turns 2 and 4. ")
         + (f"Goal of {'every' if many else 'the'} talk: {goal}. " if goal else "")
         + when
-        + f"Step 1, english: write what these two would really say, {'all twelve turns, ' * many}each turn with the name of its speaker. "
+        + f"Step 1, english: write what these two would really say, {'all eight turns, ' * many}each turn with the name of its speaker. "
         "Full natural sentences of 1-8 words, any everyday words. Each turn follows from the one before and tells, asks or feels something new. Who has just asked waits for the answer. Who answers can ask back in the same turn. "
         f"The last turn closes the talk and is no question. No line comes twice{' in a talk' * many}. "
         + "The talks begin and end in different ways. " * many
-        + f"Step 2, {'talk_a, talk_b, talk_c' if many else 'dialogs'}: say the same turns in the easiest Chinese that a native speaker would really use, "
-        f"2-{p['turn_max']} simplified Hanzi a turn, with ， inside and ？ where needed. "
+        + f"Step 2, {'talk_a and talk_b' if many else 'dialogs'}: say the same turns in the easiest Chinese that a native speaker would really use, "
+        f"2-{p['turn_max']} simplified Hanzi a turn, names not counted, with ， inside and ？ where needed. "
         "If a turn has no easy Chinese, change the turn. "
         + words
         + (f"Sample of {'one talk' if many else 'the method'}, never copy its topic or lines: " + compact(example(goal, many)) + ". " if sample else "")
@@ -84,8 +84,17 @@ def example(goal, many):
 
 
 def alone(s):
-    """An answer with three talks came broken or was cut off in this lesson. The next one brings a single talk."""
-    return bool(s.get("single"))
+    """Does this writer get the easier request for a single talk? GPT-OSS 20B always, another model after an answer that was broken or cut off."""
+    writer = s.get("writer") or ""
+    return "gpt-oss-20b" in writer or writer in s.get("one_talk", ())
+
+
+def lost(s):
+    """The two talks were too much for this writer. Its next request is easier, so it does not count as a try. True the first time only."""
+    if alone(s) or not s.get("writer"):
+        return False
+    s.setdefault("one_talk", []).append(s["writer"])
+    return True
 
 
 def span(least, most):
@@ -124,7 +133,7 @@ def again(s, p, key, prior, goal, known, room, said, near=()):
         if waiting:
             context["words"] = waiting
         if prior:
-            words = f"Use the words from known again and {span(least, free)} new everyday words{'' if first else level(p)}{', those in words first if they fit' if waiting else ''}. "
+            words = f"Use the words from known again and {span(least, free)} new everyday words{' in each talk' * many}{'' if first else level(p)}{', those in words first if they fit' if waiting else ''}. "
         else:
             words = budget(p, first)
         words += f"Step 3, words: every {'' if first and not prior else 'new '}word of the talk{'s' * many} except names, " + NEW

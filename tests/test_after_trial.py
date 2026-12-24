@@ -155,7 +155,7 @@ def test_a_later_lesson_asks_for_enough_new_words(tool):  # noqa: F811
     talks = [["你忙吗？", "Are you busy?"], ["我不忙，你呢？", "I'm not. And you?"], ["我很累。", "I'm very tired."], ["你休息吧。", "Get some rest."]]
     _, sent, _ = lesson(tool, [{"title": "How to Ask About Work", "english": ["x"] * 4, "dialogs": talks, "words": [["休息", "to rest"], ["吧", "let's"]]}] + [{}] * 3, history=history)
     assert "at least 2 and at most 5 new words" in sent[0].text
-    assert "again and at least 2 and at most 10 new everyday words of HSK level 1 or easier" in sent[1].text
+    assert "again and at least 2 and at most 10 new everyday words in each talk of HSK level 1 or easier" in sent[1].text
 
 
 # 1.4
@@ -202,16 +202,19 @@ def test_the_first_request_is_the_measured_one(tool):  # noqa: F811
     for was, now in (
         ("they learn each other's names", "learn each other's names"),  # the goal is the one of the map now
         ("2-5 English words, starts with How to or a word ending in ing. ", "2-5 English words, <=36 chars, start with How to, or with a word ending in ing, then a verb and whom or what. "),
-        # three talks to choose from
-        ("Write one short talk of four turns.", "Write three different short talks of four turns, we keep the liveliest."),
+        # two talks to choose from
+        ("Write one short talk of four turns.", "Write two different short talks of four turns, we keep the livelier one."),
         ("Goal of the talk:", "Goal of every talk:"),
-        ("really say, each turn", "really say, all twelve turns, each turn"),
+        ("really say, each turn", "really say, all eight turns, each turn"),
         ("No line comes twice. ", "No line comes twice in a talk. The talks begin and end in different ways. "),
-        ("Step 2, dialogs: say the same four turns", "Step 2, talk_a, talk_b, talk_c: say the same turns"),
+        ("Step 2, dialogs: say the same four turns", "Step 2, talk_a and talk_b: say the same turns"),
         ("every word of the talk except", "every word of the talks except"),
         ("Sample of the method, never", "Sample of one talk, never"),
         ('"dialogs":[["你有茶', '"talk_a":[["你有茶'),
-        ('["NAME: EN1","NAME: EN2","NAME: EN3","NAME: EN4"],"dialogs":' + rows, '["NAME: EN","NAME: EN"],' + ",".join(f'"{k}":{rows}' for k in ("talk_a", "talk_b", "talk_c"))),
+        ('["NAME: EN1","NAME: EN2","NAME: EN3","NAME: EN4"],"dialogs":' + rows, '["NAME: EN","NAME: EN"],' + ",".join(f'"{k}":{rows}' for k in ("talk_a", "talk_b"))),
+        # it counted the names, and split today into 今 and 天
+        ("simplified Hanzi a turn, with", "simplified Hanzi a turn, names not counted, with"),
+        ("1-4 Hanzi, never a phrase", "whole words of 1-4 Hanzi as in a dictionary, never a phrase"),
         # the writer counted English words
         ("its speaker. Each turn follows from the one before. ", "its speaker. Full natural sentences of 1-8 words, any everyday words. Each turn follows from the one before and tells, asks or feels something new. "),
         ("change the turn. US English 1-8 words. ", "change the turn. "),
@@ -222,7 +225,7 @@ def test_the_first_request_is_the_measured_one(tool):  # noqa: F811
     assert new == old
     # The second one takes the words of the first and at most as many new ones as the lesson has room for.
     second = sent[1].text
-    assert "Use the words from known again and at most 7 new everyday words. Step 3, words: every new word of the talks except names, 1-4 Hanzi, never a phrase, US meaning 1-5 words. " in second
+    assert "Use the words from known again and at most 7 new everyday words in each talk. Step 3, words: every new word of the talks except names, whole words of 1-4 Hanzi as in a dictionary, never a phrase, US meaning 1-5 words. " in second
     assert "Sample of one talk" in second and '"title"' not in second and '"vocab"' not in second
 
 
@@ -291,7 +294,6 @@ REFUSED = [
     "你怎么样？ / 我很好，你呢？ / 我也很好。 / 好。",  # nobody said 你好 in the lesson, now the request asks for it
     "你怎么样？ / 我很好，你呢？ / 我也好。 / 好的，回见。",  # 回见 is on no list
     "你今天好吗？ / 我很好，你呢？ / 我也很好，谢谢。 / 好的，再见。",  # more than twelve new words with the first talk
-    "你好，叫啥？ / 我叫李明，你呢？ / 我叫汤姆。 / 很高兴认识你。",  # 啥 is above the level
     "你好吗？ / 我很好，你呢？ / 我也很好。 / 太好了。",  # more than twelve new words
 ]
 

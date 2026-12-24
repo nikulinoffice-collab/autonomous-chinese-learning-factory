@@ -223,9 +223,9 @@ LARGE = "openai/gpt-oss-120b"
 
 
 def test_broken_json_does_not_send_the_writer_away(tool, monkeypatch):  # noqa: F811
-    """Two of thirty measured answers were broken. The next model writes at once, and the first one is not shut out."""
+    """Two of thirty measured answers were broken. The same model gets an easier request at once, the next one writes only after that."""
     asked, passed = groq_lesson(tool, monkeypatch, [BROKEN, whole(DRINKS, DRINKS), BROKEN, whole(MEET, AGAIN), GRAMMAR, FINE, ASK, OK], [])
-    assert passed and asked[0] == LARGE and asked[1] != LARGE and LARGE in asked[2:5]
+    assert passed and asked[:2] == [LARGE, LARGE] and asked[2] != LARGE
 
 
 def test_a_writer_that_only_breaks_json_rests(tool, monkeypatch):  # noqa: F811

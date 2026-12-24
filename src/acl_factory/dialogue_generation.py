@@ -252,7 +252,7 @@ def accept(data, s, api, review, apply, author, partial=False):
     base = c.setdefault("words", s["body"]["words"])
     if len(missing) == 4:
         c["new"] = True  # written as a whole, in a length edit too
-        draft.bring(listed, c, s, api)
+        draft.bring(listed, c, s, api, [r[0] for r in rows if isinstance(r, list) and r])
     forbidden = {z for z, _ in prior}
     used = {row[0] for row in c["rows"] if row}
     errors, refused = {}, []

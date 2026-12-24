@@ -826,7 +826,7 @@ NAME = {"ideas": "How are you, What is your name, Nice to meet you", "scene": "H
 def test_the_missing_basic_word_is_added_without_a_request(tool, first, added):
     data, sent, _ = run(tool, [first, *[{}] * 7], 1, calls=8)
     words = [z for z, _ in data["body"]["words"]]
-    assert words == [z for z, _ in first["words"]] + [added] and "Write three different short talks" in sent[1]
+    assert words == [z for z, _ in first["words"]] + [added] and "Write two different short talks" in sent[1]
     assert data["body"]["words"][-1] == [added, starter.GLOSS[added]]
     assert starter.questions(words) >= 2
 
