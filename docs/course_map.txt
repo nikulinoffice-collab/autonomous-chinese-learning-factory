@@ -1,862 +1,1152 @@
-; Draft of the course map for 1000 lessons. The factory does not read it yet.
-; A week is seven lessons: four with new words, one of grammar only, one of practice, one of testing.
-; "# theme", then four skills "name for the owner | goal of talk 1 | goal of talk 2", then "= name | pattern | rule".
-; There are no titles, words or talks here on purpose: the factory makes them up.
-# Знакомство
+; Черновик карты курса: 143 недели, 1000 уроков. Уровни, грамматика и темы сверены с программой HSK 2025 года.
+; Фабрика карту пока не читает: ждём решения владельца (docs/TASKS.md).
+; Здесь нет готовых уроков, диалогов и списков слов. Из китайского записаны только грамматические формы и служебные слова.
+; # уровень HSK | тема недели
+; 4 строки: умение | цель первого разговора | цель второго разговора
+; + мелкие формы, которые вставляются в эти четыре урока
+; = урок грамматики: название | образец | правило по-английски
+; Остальные 2 дня недели фабрика делает сама: практика и проверка.
+
+# HSK 1 | Знакомство
 Познакомиться | learn each other's names | ask how the other is
 Поблагодарить и попрощаться | thank the other and answer the thanks | say goodbye
 Сказать, кто ты | ask whether the other is a teacher | find out that both are students
-Спросить, занят ли человек | ask whether the other is busy | ask whether the other is tired
+Спросить, занят ли человек | ask whether the other is busy | find out that the other is resting
++ 我, 你, 他, 我们; 什么; 呢; 小 and 第; 您
 = Кто есть кто: 是 | A 是 B | 是 links two nouns, as in 我是学生, and is not used before an adjective alone
-# Откуда ты
+
+# HSK 1 | Откуда ты и что любишь
 Сказать, откуда ты | ask where the other is from | find out whether a third person is American too
-Предложить чай или воду | offer something to drink | choose between tea and coffee
-Сказать, что тебе нравится | ask whether the other likes tea | find out that both like coffee
-Предложить поесть | ask whether the other wants rice or noodles | suggest eating together
+Предложить чай или воду | offer something to drink | find out that the other wants tea, not milk
+Сказать, что тебе нравится | ask whether the other likes Chinese tea | find out that both like it
+Предложить поесть | ask what the other wants to eat | offer rice or noodles
++ 哪; 也; 吧; 想 and 要
 = Вопрос с 吗 | sentence + 吗 | 吗 at the end turns a statement into a yes or no question, the word order stays the same
-# Вещи и люди вокруг
+
+# HSK 1 | Вещи и люди вокруг
 Спросить, что это | ask what this is | ask what that is
 Спросить, кто это | ask who a person is | find out that this person is a friend
 Сказать, чья вещь | ask whose cup this is | give it back to its owner
 Сказать, чего у тебя нет | ask whether the other has water | say that you have none and offer tea
-= Отрицание с 不 | 不 + verb or adjective | 不 goes right before the word it denies, but 有 takes 没
-# Семья
-Рассказать о родителях | ask what the other's mom does | ask what the other's dad does
-Показать семейное фото | ask who is in the picture | ask whether the children are the other's
++ 这 and 那; 谁; 有; 些; 大家; 那边
+= Отрицание: 不 и 没 | 不 + verb or adjective, 没 + 有 | 不 goes right before the word it denies, but 有 takes 没
+
+# HSK 1 | Семья и возраст
+Рассказать о родителях | ask what the other's mom does | ask where the other's dad works
+Рассказать о детях | ask whether the other has children | ask how old the son is
 Сказать, есть ли братья и сёстры | ask whether the other has a brother | ask whether the other has a sister
-Спросить о доме | ask where the other's home is | ask who is at home now
-= Чей: частица 的 | owner + 的 + thing | 的 stands between the owner and the thing, and is often dropped before family members, as in 我妈妈
-# Числа и возраст
-Посчитать до десяти | count cups together | ask how many people are coming
-Спросить возраст ребёнка | ask how old a child is | tell your own child's age
-Назвать номер телефона | ask for a phone number | repeat the number to check it
 Сказать, сколько человек в семье | ask how many people are in the family | compare the two families
-= Счёт предметов: 个 | number + 个 + noun | a counting word stands between a number and a noun, and two of something is 两, not 二
-# Время и дни
++ 几 and 多少; 岁; 口; 和; 二 and 两; 家 as in 一家公司; 只
+= Чей: частица 的 | owner + 的 + thing | 的 stands between the owner and the thing, and is often dropped before family members, as in 我妈妈
+
+# HSK 1 | Числа и время
+Назвать номер телефона | ask for a phone number | repeat the number to check it
 Спросить, который час | ask what time it is | find out that it is time to go
 Назвать день недели | ask what day it is today | ask what day tomorrow is
-Договориться о встрече | ask whether the other is free tomorrow | agree on the hour
-Сказать дату рождения | ask when the other's birthday is | find out that it is this month
+Договориться о встрече | ask whether the other has time tomorrow | agree on the hour
++ numbers up to 1000; 年, 月, 日, 星期; 点, 分, 半; 几号; A不A questions
 = Место времени в предложении | person + time + verb | the time word stands before the verb, right after or before the person, never at the end
-# Куда идём
-Спросить, куда человек идёт | ask where the other is going | find out that both go the same way
-Позвать с собой | invite the other to the shop | ask when to go
+
+# HSK 1 | Куда идём и на чём
+Спросить, куда человек идёт | ask where the other is going | find out that both go there
+Найти нужное место | ask where the shop is | find out that it is in front of the school
+Выбрать, на чём ехать | ask how the other goes to the hospital | decide to take a taxi
 Сказать, где ты сейчас | ask on the phone where the other is | say when you come home
-Найти человека | ask whether somebody is at school | find out where that person is
-= Где: глагол 在 | person or thing + 在 + place | 在 says where somebody or something is, without 是
-# Первые покупки
++ 哪儿; 上, 下, 里, 外, 前, 后; 去 + verb; 坐车去
+= Где что: 在 и 有 | thing + 在 + place, place + 有 + thing | 在 says where a known thing is, 有 says what there is at a place
+
+# HSK 1 | Покупки и еда
 Спросить цену | ask how much the apples are | ask how much the milk is
 Купить фрукты | say what you want to buy | say how many you want
 Сказать, что дорого | say that it is too expensive | ask for a cheaper one
-Заплатить | ask how much it is altogether | pay and say thanks
-= Вопросы 几 и 多少 | 几 + counting word + noun, 多少 + noun | 几 asks about a small number and needs a counting word, 多少 asks about any number
-# Что ты умеешь
-Сказать, на каком языке говоришь | ask whether the other speaks Chinese | say that you speak only a little
-Попросить говорить медленнее | say that you did not understand | ask to say it once more
-Спросить, как это по-китайски | ask how to say a word in Chinese | ask what a Chinese word means
-Сказать, умеешь ли готовить | ask whether the other can cook | ask which dish the other can make
-= Умею: 会 | 会 + verb | 会 before a verb means having learned how to do it
-# Настроение и вкус
-Сказать, вкусно ли | ask how the food is | ask how the tea is
-Сказать, что тебе холодно или жарко | ask whether the other is cold | offer hot water
-Похвалить человека | say that new clothes look good | praise the other's Chinese
-Сказать, что ты рад | ask why the other is so happy | share the good news
-= Описание без «есть»: 很 | person or thing + 很 + adjective | an adjective needs no 是, a plain statement takes 很, which is often weak in meaning
-# Распорядок дня
-Рассказать об утре | ask when the other gets up | ask what the other eats in the morning
-Рассказать о вечере | ask what the other does in the evening | ask when the other goes to bed
-Сказать, когда начинается работа | ask when work starts | ask when work is over
-Спросить, как часто | ask whether the other drinks coffee every day | ask how often the other cooks
-= Вопросительное слово на своём месте | 谁, 什么, 哪里, 几点 stay where the answer will stand | Chinese does not move the question word to the front, 你去哪里 answers with 我去学校
-# Погода
+Поесть в китайском кафе | ask what there is to eat | order dumplings and tea
++ 块 and 元; 太…了; 一些 and 一点儿; 给 + person + thing; 再 + verb
+= Счётные слова: 个, 本, 杯, 件 | number + counting word + noun | a counting word stands between a number and a noun, and two of something is 两, not 二
+
+# HSK 1 | Погода и самочувствие
 Спросить о погоде | ask how the weather is today | ask whether it will rain tomorrow
+Сказать, что тебе холодно или жарко | ask whether the other is cold | offer hot water
+Сказать, что заболел | ask what is wrong | say that you are going to the doctor
+Навестить больного | ask how the patient feels | bring fruit
++ 怎么样; 非常, 真, 有点儿; 不要; 了 of change; 看病, 生病
+= Описание без «есть»: 很 | person or thing + 很 + adjective | an adjective needs no 是, a plain statement takes 很, which is often weak in meaning
+
+# HSK 1 | Учёба и язык
+Сказать, на каком языке говоришь | ask whether the other speaks Chinese | say that you speak only a little
+Спросить, как это по-китайски | ask how to say a word in Chinese | ask how to write it
+Рассказать о своих уроках | ask what the other studies | ask how many classes there are today
+Рассказать о школе | ask which school the child goes to | ask whether the school is big
++ 怎么 + verb; verb + 一下; 对; 还; 说话, 上课
+= Могу: 会, 能 и 可以 | 会, 能 or 可以 + verb | 会 is a learned skill, 能 is being able now, 可以 is being allowed
+
+# HSK 1 | Работа и отдых
+Сказать, кем работаешь | ask what the other does | ask whether the company is big
+Рассказать о вечере | ask what the other does in the evening | ask when the other goes to bed
+Рассказать, что любишь делать дома | ask what the other likes to do at home | suggest watching a film
+Сказать, умеешь ли готовить | ask whether the other can cook | ask which dish the other can make
++ 在 and 正在 + verb + 呢; 都; 上班, 下课, 睡觉; 有的; 下班; 喂 on the phone
+= Завершённое действие: 了 | verb + 了 + object | 了 after the verb says that the action is completed, usually with a counted object, as in 我买了两本书
+
+# HSK 2 | День и привычки
+Рассказать об утре | ask when the other gets up | ask what the other eats in the morning
+Спросить, как часто | ask whether the other drinks coffee every day | ask how often the other cooks
+Сказать, когда начинается работа | ask when work starts | ask when work is over
+Провести вечер с семьёй | ask what the family does after dinner | ask who cooks today
++ 每; 常, 经常, 有时; 一起; 一…就…; 都…了; 已经…了; 名
+= Откуда и докуда: 从…到… | 从 A 到 B | 从 marks the start and 到 the end, for places and for time
+
+# HSK 2 | Дорога и транспорт
+Спросить дорогу | ask where the subway is | ask whether it is far
+Объяснить, где повернуть | ask where to turn | say what is on the left
+Поехать на автобусе | ask whether this bus goes to the park | ask at which stop to get off
+Рассказать, как доехал | ask how the flight was | ask whether it was tiring
++ 往; 离; 左 and 右; 要, 快要, 就要…了; 位 and 间; 前面; verb + 出来, 回去
+= Сюда и туда: 来 и 去 после глагола | verb + 来 or 去 | 来 is movement toward the speaker, 去 is movement away, as in 进来 and 出去
+
+# HSK 2 | Одежда и внешность
+Спросить размер | ask for a bigger size | ask whether it fits
+Выбрать цвет | ask which colors there are | choose between black and white
+Похвалить человека | say that new clothes look good | praise the other's Chinese
+Описать человека | ask what a friend looks like | find that person in a crowd
++ 最; 红色的 without a noun; 这么 and 那么; 穿着; A 没有 B + adjective; 条; 高高兴兴; 好多; 万; 包 as in 一包
+= Сравнение: 比 | A 比 B + adjective | 比 stands between the two things, and 很 is not used before the adjective
+
+# HSK 2 | Здоровье
+Сказать, что болит | ask what is wrong with the child | say where it hurts
+Сказать, что стало лучше | ask whether the other feels better | thank for the care
+Попросить лекарство | ask for something for a headache | ask how many times a day to take it
+Заняться спортом | ask whether the other runs or swims | ask to come along
++ 别; 因为…所以…; 次; 他头疼; verb + length of time; 还是 in questions; 游泳, 跑步; 睡一小时; 为什么
+= Как получается: 得 | verb + 得 + adjective | 得 after a verb introduces how well it is done, as in 说得很好
+
+# HSK 2 | Праздники и гости
+Поздравить с днём рождения | say happy birthday | ask how old the other is now
+Подарить подарок | give a present | ask whether the other likes it
+Спросить, как встречают Новый год | ask where the other spends the New Year | ask what the family eats then
+Узнать фамилию | ask politely for the family name | ask how to address a teacher
++ 给 + person; 送给; 请, 让, 叫 + person + verb; 还是…吧; 虽然…但是…; 跳舞, 帮忙; 什么的; 啊
+= Подробность о прошлом: 是…的 | 是 + time, place or manner + verb + 的 | it asks when, where or how something known to have happened was done
+
+# HSK 2 | Учёба, работа и увлечения
+Попросить говорить медленнее | say that you did not understand | ask to say it once more
+Рассказать, где учился | ask where the other learned Chinese | ask how many years it took
+Рассказать о хобби | ask what the other does for fun | find a hobby that both have
+Рассказать о прежней работе | ask what job the other had last year | ask why the other left it
++ verb + 完, 好, 懂, 错; 看看; 跟; 可能; 自己; 就; 几 and 多 in 十多个; 地 as in 慢慢地说; 没有B like 他没有我高
+= Опыт: 过 | verb + 过 | 过 says that somebody has done it at least once in life, and the denial is 没 + verb + 过
+
+# HSK 3 | Погода и времена года
 Посоветовать взять зонт | say that it is raining outside | offer an umbrella
 Поговорить о временах года | ask which season the other likes | ask what the other does then
 Сказать, что ветрено или идёт снег | ask how the weather is at home | find out that it is snowing there
-= Завершённое действие: 了 | verb + 了 + object | 了 after the verb says that the action is completed, usually with a counted object, as in 我买了两本书
-# Дом
+Сравнить погоду дома и здесь | ask whether winters at home are colder | say which weather suits you
++ 比…更 and 还; 一会儿…一会儿…; 刚 and 刚刚; 极了; 东, 南, 西, 北; 有些; 常常
+= Начало и продолжение: 起来 и 下去 | verb or adjective + 起来 or 下去 | 起来 says that something begins and goes on, 下去 that it continues further
+
+# HSK 3 | Дом
 Показать комнату | ask where the bathroom is | ask whose room this is
-Найти ключи | ask where the keys are | find them on the table
+Найти телефон дома | ask where the phone is | find it under the sofa
 Назвать мебель | ask what the other needs for a new home | ask where to put the chair
 Пригласить войти | welcome a guest at the door | offer a seat and a drink
-= Слова места: 里, 上, 前面 | thing + 里, 上 or 前面 | the place word follows the thing, as in 桌子上, the reverse of English
-# В кафе
-Сделать заказ | order a coffee | ask for it without sugar
-Спросить, что есть | ask what cakes there are | ask which one is the best
-Найти место | ask whether a seat is free | ask to sit by the window
-Взять с собой | say that it is to go | ask when it will be ready
-= Хочу: 要 и 想 | 要 or 想 + verb | 想 before a verb is a wish, 要 is a firm intention or need
-# Одежда
-Спросить размер | ask for a bigger size | ask whether it fits
-Выбрать цвет | ask which colors there are | choose between black and white
-Примерить | ask to try it on | ask how it looks
-Вернуть покупку | say that the shoes are too small | change them for another pair
-= Какой: 的 после прилагательного | adjective + 的 + noun | a longer description takes 的 before the noun, as in 很漂亮的衣服
-# Телефон
++ 桌子上放着书; 中间; 张, 把, 双; 需要; 放在; 其他 and 别的; 家 and 子 as endings; 不大不小
+= Что сделать с вещью: 把 | person + 把 + thing + verb + result | 把 moves a known thing before the verb, and the verb needs a result or direction after it
+
+# HSK 3 | По телефону
 Начать разговор по телефону | ask whether somebody is there | ask who is calling
 Сказать, что занят | say that you are in a meeting | promise to call back
 Оставить сообщение | say that the person is out | leave a message for that person
-Добавить в мессенджер | ask to add the other in WeChat | ask to send the address
-= Действие сейчас: 在 перед глаголом | person + 在 + verb | 在 before a verb means doing it right now, often with 呢 at the end
-# Как пройти
-Спросить дорогу | ask where the subway is | ask whether it is far
-Объяснить, где повернуть | ask where to turn | say what is on the left
-Сказать, что заблудился | say that you are lost | show the place on a map
-Найти вход | ask which door to use | ask which floor it is on
-= Откуда и докуда: 从…到… | 从 A 到 B | 从 marks the start and 到 the end, for places and for time
-# Транспорт
-Поехать на метро | ask which line to take | ask where to change
-Поехать на такси | tell the driver the address | ask to go faster
-Поехать на автобусе | ask whether this bus goes to the park | ask at which stop to get off
-Опоздать на транспорт | say that the bus has left | ask when the next one comes
-= Каким способом: 怎么 | 怎么 + verb | 怎么 right before a verb asks how it is done, as in 怎么去
-# Учёба
-Спросить об уроках | ask what the other studies | ask how many classes there are today
-Попросить объяснить | ask what a character means | ask how to write it
-Одолжить ручку | ask to borrow a pen | give it back
-Сказать, что трудно, а что легко | ask whether Chinese is hard | ask which part is easy
-= Место слов 也 и 都 | 也 and 都 + verb or adjective | 也 and 都 stand after the person and before the verb, and 也 comes before 都
-# Работа
-Сказать, кем работаешь | ask what the other does | ask where the office is
-Рассказать о коллегах | ask how many people work there | ask what the boss is like
-Сказать, нравится ли работа | ask whether the other likes the job | ask what is tiring about it
-Попросить выходной | ask for a day off | say when you will be back
-= Где делаешь: 在 + место перед глаголом | person + 在 + place + verb | the place of an action stands before the verb, as in 我在家工作
-# Свободное время
-Рассказать о хобби | ask what the other does for fun | find a hobby that both have
-Поговорить о книгах | ask what the other is reading | ask to borrow the book
-Позвать в парк | suggest a walk | agree where to meet
-Сказать, что скучно | say that you are bored | suggest a game
-= Нравится делать: 喜欢 + глагол | 喜欢 + verb + object | 喜欢 is followed directly by the next verb, with nothing between them
-# Самочувствие
-Сказать, что болит | ask what is wrong | say where it hurts
-Сказать, что простудился | ask whether the other has a cold | tell the other to rest
-Сказать, что стало лучше | ask whether the other feels better | thank for the care
-Попросить лекарство | ask for something for a headache | ask how many pills to take
-= Перемена: 了 в конце | sentence + 了 | 了 at the end of a sentence means that the situation is new, as in 下雨了
-# Животные
-Рассказать о питомце | ask whether the other has a pet | ask what its name is
-Погулять с собакой | ask whether the dog bites | ask how old it is
-Поговорить в зоопарке | ask which animal the other wants to see | ask what pandas eat
-Попросить присмотреть за котом | ask to feed the cat | say when to feed it
-= Не сделал: 没 | 没 or 没有 + verb | a past action that did not happen takes 没, never 不, and drops the 了 of completion
-# День рождения
-Поздравить | say happy birthday | ask how old the other is now
-Подарить подарок | give a present | ask whether the other likes it
-Пригласить на праздник | invite the other to a party | ask who else is coming
-Разрезать торт | ask to make a wish | offer a piece of cake
-= Когда: …的时候 | verb or sentence + 的时候 | 的时候 closes the part that says when, and this part comes first
-# Планы на выходные
+Обменяться контактами | ask for an e-mail address | ask to send the photos
++ …的话; 一直; 马上; …以前 and …以后; 声; 不一会儿; 句
+= Порядок действий: 先…再… | 先 + verb, 再 + verb | 先 marks the first action and 再 the next one
+
+# HSK 3 | В ресторане
+Сказать, чего ты не ешь | say that you do not eat meat | ask for a dish that is not spicy
+Посоветоваться с официантом | ask what is good here | ask how big the portion is
+Научиться есть палочками | show how to hold them | try to pick up a peanut
+Попросить счёт | ask for the bill | argue who pays
++ 或者; 一点儿也不; 碗 and 盘; 只; 一共; 公斤, 斤; 不怎么样
+= Кроме: 除了…以外 | 除了 A 以外, 都 or 还 | 都 leaves A out, 还 adds something to A
+
+# HSK 3 | Планы на выходные
 Обсудить субботу | ask about plans for Saturday | suggest going to the sea
 Изменить план | say that you cannot come | find another day
 Договориться, кто что берёт | ask who brings food | ask who drives
-Рассказать, как прошли выходные | ask how the weekend was | ask who was there
-= Могу: 会, 能 и 可以 | 会, 能 or 可以 + verb | 会 is a learned skill, 能 is being able now, 可以 is being allowed
-# В ресторане
-Забронировать столик | book a table for four | give a name and a phone number
-Сказать, чего ты не ешь | say that you do not eat meat | ask for a dish that is not spicy
-Посоветоваться с официантом | ask what is good here | ask how big the portion is
-Попросить счёт | ask for the bill | argue who pays
-= Немного: 一点儿 и 有点儿 | adjective + 一点儿, 有点儿 + adjective | 有点儿 goes before the adjective and complains, 一点儿 goes after it and compares or asks
-# На рынке
-Поторговаться | ask for a lower price | agree on a price for two
-Выбрать свежее | ask whether the fish is fresh | ask when it came in
-Купить на вес | ask for half a kilo | ask to add a little more
-Сравнить два прилавка | ask where it is cheaper | decide where to buy
-= Вместе с кем: 跟…一起 | A 跟 B 一起 + verb | the companion stands before the verb, not at the end as in English
-# Внешность
-Описать человека | ask what a friend looks like | find that person in a crowd
+Рассказать, как прошли выходные | ask how the weekend was | show what you bought
++ 可是; 一定 and 必须; 然后; 愿意; 见面, 放假; 咱们; 只是; 好什么 as a denial
+= Если: 如果…就… | 如果 + condition, 就 + result | 就 stands after the person in the second part, right before the verb
+
+# HSK 3 | Внешность и характер
 Сказать, на кого похож | ask whom the child looks like | compare the eyes
 Сменить причёску | notice a new haircut | ask where it was done
-Сказать, что устал на вид | say that the other looks tired | find out why
-= Запрет: 别 и 不要 | 别 or 不要 + verb | 别 and 不要 ask somebody not to do something, 别 is shorter and more spoken
-# Характер
 Описать друга | ask what kind of person a friend is | tell a story that shows it
 Сказать, что человек стеснительный | ask why somebody is so quiet | say how to start a talk with that person
-Похвалить за терпение | thank the other for being patient | say what you learned from it
-Сказать о своих слабостях | admit that you are always late | promise to be on time
-= Причина: 因为…所以… | 因为 + reason, 所以 + result | the reason comes first, and Chinese may keep both words where English uses one
-# Соседи
++ 看起来; 比较, 特别, 挺; 不但…而且…; 别人; 看上去; 不比; 个个
+= И то и другое: 又…又… | 又 + adjective + 又 + adjective | two qualities at once, both good or both bad
+
+# HSK 3 | Соседи и переезд
 Познакомиться с соседом | say that you have just moved in | ask how long the other has lived here
 Попросить потише | ask to turn the music down | apologize for the noise
 Одолжить соль | ask a neighbor for salt | bring something back as thanks
-Попросить принять посылку | ask to take in a parcel | come to pick it up
-= До и после: 以前 и 以后 | time or action + 以前 or 以后 | 以前 and 以后 stand after the time or action, the reverse of English before and after
-# Вчерашний день
-Рассказать, где был | ask where the other was yesterday | ask who came along
-Рассказать, что купил | ask what the other bought | ask how much it cost
-Объяснить, почему не пришёл | ask why the other did not come | say that you forgot
-Рассказать забавный случай | tell what happened on the bus | ask what happened then
-= Каждый: 每…都 | 每 + counting word + noun + 都 + verb | 每 usually needs 都 later in the sentence
-# На поезде
+Рассказать, как изменился район | ask what was here before | ask what is new here
++ 搬到; 从…起; 一块儿; 不是…吗; 老 as in 老王; 结婚; 毛, 角
+= Раньше или позже ожидания: 就 и 才 | time + 就 or 才 + verb | 就 feels early or quick, 才 feels late or slow, and 才 takes no 了
+
+# HSK 3 | В дороге
 Купить билет | ask for a ticket to Shanghai | choose a window seat
 Найти своё место | say that somebody sits in your seat | check the seat number
-Спросить о времени прибытия | ask when the train arrives | ask whether it is late
-Поговорить с попутчиком | ask how far the other rides | share a snack
-= Мнение: 觉得 | person + 觉得 + sentence | 觉得 introduces an opinion or a feeling, and the denial usually stands before 觉得
-# В гостинице
+Перейти улицу | ask why nobody goes yet | wait for the green light
+Встретить гостя | recognize the guest | offer to carry the bag
++ 只有; 该…了; 辆; 向; 到处; 刻 as in 一刻; 米
+= Результат: 到, 住, 走 | verb + 到, 住 or 走 | 到 says that the action reached its goal, 住 that something stays fixed, 走 that it is gone
+
+# HSK 3 | В гостинице
 Заселиться | say that you have booked a room | show the passport
 Спросить о завтраке | ask when breakfast is | ask where it is served
 Сказать, что что-то не работает | say that there is no hot water | ask for another room
 Выселиться | ask when to leave the room | leave the suitcase until evening
-= Для кого: 给 + человек | 给 + person + verb | 给 before the verb names the person who gets the call, the letter or the meal
-# В аэропорту
-Зарегистрироваться на рейс | ask where to check in | ask about the weight of the bag
-Пройти контроль | ask whether water is allowed | take out the computer
-Узнать о задержке | ask why the flight is late | ask when it leaves
-Встретить гостя | recognize the guest | ask how the flight was
-= Сравнение: 比 | A 比 B + adjective | 比 stands between the two things, and 很 is not used before the adjective
-# У врача
-Записаться на приём | ask for an appointment | say what the problem is
++ 层; 为; 不用; 大概; 洗澡; 不必; 种
+= Хватит этого или только это: 只要 и 只有 | 只要…就…, 只有…才… | 只要 names a condition that is enough, 只有 the only one that works
+
+# HSK 3 | У врача
+Записаться на приём | ask when the doctor is free | say what the problem is
 Ответить врачу | say how long it has hurt | say what you have eaten
 Понять совет врача | ask what not to eat | ask when to come again
-Навестить больного | ask how the patient feels | bring fruit
-= Как получается: 得 | verb + 得 + adjective | 得 after a verb introduces how well it is done, as in 说得很好
-# В аптеке и дома больным
-Купить лекарство | ask for cough medicine | ask how to take it
-Объяснить аллергию | say what you are allergic to | ask for something else
-Измерить температуру | ask whether there is a fever | decide whether to go to hospital
-Позаботиться о близком | offer to cook soup | tell the other to sleep
-= Как долго | verb + 了 + length of time | the length of time stands after the verb, as in 我学了两年
-# Деньги
-Обменять деньги | ask for the exchange rate | ask to change a hundred dollars
-Оплатить телефоном | ask whether you can pay by phone | say that it did not go through
-Одолжить денег | ask to borrow fifty yuan | promise when to give it back
-Сказать, что экономишь | ask why the other does not buy it | say what you are saving for
-= Или: 还是 и 或者 | A 还是 B in questions, A 或者 B in statements | 还是 asks to choose, 或者 names two possibilities in a statement
-# Посылки и почта
-Отправить посылку | ask how much it costs to send | ask how many days it takes
-Получить посылку | say your pickup code | sign for the parcel
-Исправить адрес | say that the address is wrong | give the right one
-Пожаловаться на поломку | say that the cup arrived broken | ask for a new one
-= Опыт: 过 | verb + 过 | 过 says that somebody has done it at least once in life, and the denial is 没 + verb + 过
-# Готовим дома
-Собрать продукты | ask what is in the fridge | decide what is missing
-Объяснить рецепт | ask what to do first | ask how long to cook it
-Готовить вместе | ask the other to wash the vegetables | ask to taste the soup
-Исправить ошибку | say that it is too salty | say how to save the dish
-= Далеко ли: 离 | A 离 B + 远, 近 or distance | 离 measures the distance between two points, 从 marks where a movement starts
-# Спорт
+Навестить друга в больнице | ask when the friend can go home | tell the friend what is new at work
++ 根据; 差不多; 离开三天了; 坏了 and 极了; 贵得很; 当然
+= Получится или нет: 得 и 不 внутри глагола | verb + 得 or 不 + result | it says whether the result can be reached, as in 听得懂 and 听不懂
+
+# HSK 3 | Офис и коллеги
+Рассказать о коллегах | ask how many people work there | ask what the boss is like
+Попросить выходной | ask for a day off | say when you will be back
+Освоиться в первый день | ask where to sit | ask whom to ask for help
+Попросить распечатать | ask how the printer works | say that the paper has run out
++ 关于; 总是; 把 + thing + verb + result; 在…上, 下, 中; 员 as in 服务员; 完成; 封, 页
+= Надо: 应该, 得 и 必须 | 应该, 得 or 必须 + verb | 应该 is advice, 得 read děi is a need you cannot avoid, 必须 is a strict must
+
+# HSK 3 | Школа и экзамены
+Подготовиться к экзамену | ask how much is left to learn | make a plan for the week
+Узнать результат | ask your child what the score is | praise the work, not only the mark
+Поговорить о любимом предмете | ask which subject is the favorite | ask what makes it interesting
+Поучаствовать в школьном празднике | ask who sings at the school party | offer to help
++ 为了; 一…也没…; 遍; 其实; 怎样; 节, 段
+= Всё больше: 越来越 и 越…越… | 越来越 + adjective, 越 A 越 B | 越来越 is change with time, in 越…越… the second thing grows with the first
+
+# HSK 3 | Спорт
 Позвать на тренировку | invite the other to play ball | ask what shoes are needed
 Поговорить о матче | ask who won | say who played best
 Начать бегать | ask how far the other runs | agree to run together
 Научиться плавать | say that you cannot swim | ask who can teach you
-= Счётные слова: 杯, 碗, 本, 张 | number + counting word + noun | each kind of thing has its own counting word: 本 for books, 张 for flat things, 杯 for cups
-# Кино
++ 打球打得很好; 比…早来十分钟; 回; 几乎
+= Одинаково: A 跟 B 一样 | A 跟 B 一样 + adjective | the two are equal, and the adjective may follow 一样
+
+# HSK 3 | Кино и музыка
 Выбрать фильм | ask which film to see | ask what it is about
-Купить билеты в кино | ask for two seats together | ask when it starts
 Обсудить фильм | ask how the film was | ask which part was the best
-Поговорить об актёре | ask who the actor is | ask what else that actor has played in
-= Вот-вот случится: 快要…了 | 快要 or 要 + verb + 了 | the action will happen very soon, and 了 is needed at the end
-# Музыка
 Сказать, что слушаешь | ask what the other is listening to | ask to send the song
-Научиться играть | ask how long the other has played guitar | ask to play one song
-Пойти в караоке | invite the other to karaoke | choose a song for two
-Поговорить о концерте | ask how the concert was | ask whether the tickets were expensive
-= Порядок действий: 先…再… | 先 + verb, 再 + verb | 先 marks the first action and 再 the next one
-# Китайский Новый год
+Пойти в караоке | invite the other to sing together | choose a song for two
++ 对…感兴趣; 觉得 and 认为; 又 and 再; 终于
+= Одновременно: 一边…一边… | 一边 + verb + 一边 + verb | one person does two actions at the same time
+
+# HSK 3 | Животные и парк
+Рассказать о питомце | ask whether the other has a pet | ask what its name is
+Погулять с собакой | ask whether the dog is afraid of people | ask how often it goes out
+Поговорить в зоопарке | ask which animal the other wants to see | ask what pandas eat
+Беречь парк | ask where to throw away the bottle | ask a child not to pick the flowers
++ 开着门睡觉; 来了一只猫; 头 and 只; 好像
+= Страдательный залог: 被 | thing + 被 + doer + verb + result | 被 is mostly used when something unwelcome happened to somebody or something
+
+# HSK 3 | Китайский Новый год
 Поздравить с Новым годом | wish a happy new year | answer with a wish
 Подготовиться к празднику | ask what to buy | ask who cleans the house
 Поговорить о красных конвертах | ask what the red envelope is for | give one to a child
-Рассказать, как празднуют | ask what people eat | ask where everybody meets
-= Уже: 已经…了 | 已经 + verb or amount + 了 | 已经 stands before the verb and usually goes with 了
-# Интернет
+Рассказать, как празднуют | ask how people in the south celebrate | ask how it is different in the north
++ 对…来说; 一般来说; 在…看来; 三四个
+= Кто угодно, что угодно: 谁都, 什么都 | question word + 都 or 也 + verb | a question word before 都 covers everything, and with 不 or 没 it means nothing at all
+
+# HSK 4 | Вчерашний день
+Рассказать, где был | ask where the other was yesterday | ask who came along
+Рассказать, что купил | ask what the other bought | ask how much it cost
+Объяснить, почему не пришёл | ask why the other did not come | say that you forgot
+Рассказать забавный случай | tell what happened on the bus | ask what happened then
++ 忽然 and 竟然; 本来
+= Оказывается: 原来 | 原来 + discovered fact | 原来 shows that the speaker has just understood something, or tells how it was before
+
+# HSK 4 | На рынке
+Поторговаться | ask for a lower price | agree on a price for two
+Выбрать свежее | ask whether the fish is fresh | ask when it came in
+Купить на вес | ask for half a kilo | ask to add a little more
+Спросить о скидке | ask what is on sale today | ask until when the offer lasts
++ 稍微; 有的是; 些 and 点儿 after an adjective
+= Не дотягивает: 不如 | A 不如 B + adjective | A is not as good as B, and the adjective may be left out when it means good
+
+# HSK 4 | Транспорт
+Поехать на метро | ask which line to take | ask where to change
+Поехать на такси | tell the driver the address | ask how long it takes to get there
+Опоздать на транспорт | say that the bus has left | ask when the next one comes
+Поговорить о правилах дороги | ask how fast one may drive | ask what the sign means
++ 来得及 and 来不及; 趟; 赶紧; 大约
+= Чуть не: 差点儿 | 差点儿 + verb | something almost happened but did not, most often something bad
+
+# HSK 4 | Деньги
+Обменять деньги | ask for the exchange rate | ask to change a hundred dollars
+Оплатить телефоном | ask whether you can pay by phone | say that it did not go through
+Одолжить денег | ask to borrow fifty yuan | promise when to give it back
+Сказать, что экономишь | ask why the other does not buy it | say what you are saving for
++ 够; 至少; 光; 百分之十; 把…一下
+= Во сколько раз и какая часть | number + 倍, 百分之 + number | 倍 counts how many times as much, and in 百分之 the whole comes before the part
+
+# HSK 4 | Посылки и почта
+Отправить посылку | ask how much it costs to send | ask how many days it takes
+Получить посылку | say your pickup code | sign for the parcel
+Исправить адрес | say that the address is wrong | give the right one
+Пожаловаться на поломку | say that the cup arrived broken | ask for a new one
++ 按时; 十来个; 左右 and 前后; 再次; 一大杯, 一小袋
+= Что сделать с вещью 2: 把…了 | person + 把 + thing + verb + 了, 一下 or how many times | after 把 the verb is never bare, even 了, 一下 or a number of times is enough, as in 把信寄了
+
+# HSK 4 | Готовим дома
+Собрать продукты | ask what is in the fridge | decide what is missing
+Объяснить рецепт | ask what to do first | ask how long to cook it
+Готовить вместе | ask the other to wash the vegetables | ask to taste the soup
+Исправить ошибку | say that it is too salty | say how to save the dish
++ 顿; 加上; 全 and 共; 让你去你就去
+= Согласно: 按照 | 按照 + rule, plan or habit + verb | 按照 names the standard that the action follows
+
+# HSK 4 | В аптеке и дома больным
+Купить лекарство | ask for cough medicine | ask how to take it
+Объяснить аллергию | say what you are allergic to | ask for something else
+Измерить температуру | ask whether there is a fever | decide whether to go to hospital
+Позаботиться о близком | offer to cook soup | tell the other to sleep
++ 疼死了; 再也不; 重新
+= Ни в коем случае: 千万 | 千万 + 别 or 要 + verb | a strong warning or request, usually to somebody else
+
+# HSK 4 | Интернет
 Подключиться к вайфаю | ask for the password | say that it is slow
 Найти в сети | ask how to find a good restaurant | read the reviews together
 Поделиться видео | ask whether the other has seen a video | ask who made it
 Исправить компьютер | say that the computer does not start | ask what was done before
-= Дать кому что: два дополнения | person + 给, 送 or 告诉 + person + thing | after these verbs the person comes first and the thing second
-# Потерянные вещи
++ 只好; 说不定; 不怎么; 确实; 不光
+= Посредством: 通过 | 通过 + means, main sentence | 通过 names the way by which something was reached or learned
+
+# HSK 4 | Потерянные вещи
 Заявить о потере | say that you have lost your wallet | say what is inside
 Вспомнить, где оставил | ask where the other saw it last | go through the places of the day
 Вернуть найденное | ask whether the phone is the other's | ask for proof that it is
 Заменить документ | ask how to get a new passport | ask what to pay for it
-= Самый и ещё более: 最 и 更 | 更 or 最 + adjective | 更 compares with something already named, 最 picks one out of all
-# Помощь
++ 到底 and 究竟; 当…的时候; 赶快
+= Даже: 连…都… | 连 + the extreme case + 都 or 也 + verb | the most surprising example stands between 连 and 都
+
+# HSK 4 | Помощь
 Попросить помочь с вещами | ask to carry a box | say where to put it
 Предложить помощь незнакомцу | ask whether somebody needs help | explain the ticket machine
 Отказаться от помощи вежливо | say that you can do it yourself | thank all the same
 Отблагодарить | say what the help meant to you | invite the other to dinner for it
-= Не такой: A 没有 B | A 没有 B + adjective | the usual way to say that A is less than B, not A 不比 B
-# Приглашения
++ 正好; 互相; 用得了 and 用不了; 被表扬; 不是没 as a double denial
+= И…и… об одном: 既…又… | 既 A, 又 B | one person or thing has both qualities, more formal than 又…又…
+
+# HSK 4 | Приглашения
 Позвать в гости | invite the other home | explain how to get there
 Отказаться и предложить другой день | say why you cannot come | offer another evening
 Прийти в гости | take off your shoes at the door | praise the home
 Уйти из гостей | say that it is late | thank for the evening
-= Одинаково: A 跟 B 一样 | A 跟 B 一样 + adjective | the two are equal, and the adjective may follow 一样
-# Извинения
++ 等…; 去就去吧; 也许
+= Если только: 要是…就… | 要是 + condition, 就 + result | 要是 is the spoken 如果, and 要是…就好了 is a wish about something that is not so
+
+# HSK 4 | Извинения
 Извиниться за опоздание | say why you are late | promise it will not happen again
 Признать ошибку | admit that you sent the wrong file | say how you will fix it
 Помириться | say that you were wrong yesterday | accept the apology
 Извиниться за испорченную вещь | say that you broke a cup | offer to buy a new one
-= Сколько раз: 次 и 遍 | verb + number + 次 or 遍 | 次 counts times, 遍 counts complete runs from beginning to end
-# Сравниваем
++ 故意; 却; 没什么好说的; 就是了
+= Не то, а это: 不是…而是… | 不是 A, 而是 B | it corrects a wrong idea and puts the right one in its place
+
+# HSK 4 | Сравниваем
 Сравнить два города | ask which city is bigger | ask where life is cheaper
 Сравнить телефоны | ask which one takes better pictures | decide which one to buy
-Сравнить погоду дома и здесь | ask whether winters at home are colder | say which weather suits you
 Сравнить братьев | ask which brother is taller | ask who is more like the father
-= Уступка: 虽然…但是… | 虽然 + fact, 但是 + contrast | Chinese uses 但是 or 可是 in the second part even though 虽然 is already there
-# Аренда квартиры
+Сравнить жизнь раньше и теперь | ask what was harder before | ask what is better now
++ 跟…相比; 更加 and 尤其; 不仅…还…; 一天比一天; 够…的
+= Никогда: 从来 | 从来 + 不 or 没 + verb | 从来 with 不 says that it never happens, with 没 and 过 that it has never happened
+
+# HSK 4 | Аренда квартиры
 Посмотреть квартиру | ask what the rent is | ask what is included in it
 Спросить о районе | ask whether it is noisy at night | ask how far the subway is
 Договориться о сроке | ask to rent for one year | ask when you can move in
 Поговорить с хозяином | say that the lamp is broken | ask who pays for the repair
-= Попробовать: удвоение глагола | verb + verb, or verb + 一下 | a doubled verb sounds light and short, as in 看看 and 尝一下
-# Ремонт
++ 在…方面; 此外 and 另外; 各
+= Что бы ни: 不管…都… | 不管 + question or choice, 都 + result | 不管 must be followed by a question word or a choice, never by a plain statement
+
+# HSK 4 | Ремонт
 Вызвать мастера | say what is leaking | agree on a time for the visit
 Объяснить поломку | say when it broke | say what you have already tried
 Узнать цену ремонта | ask what the repair will cost | decide between repair and a new one
-Проверить работу | check that the light works again | ask about the guarantee
-= Надо: 应该 и 得 | 应该 or 得 + verb | 应该 is advice or duty, 得 read děi is a need you cannot avoid
-# Уборка
+Проверить работу | check that the light works again | ask what to do if it breaks again
++ 修好了好用; 怎么都不; 不是…就是…
+= Иначе: 否则 | advice or fact, 否则 + bad result | 否则 opens the second part and says what happens otherwise
+
+# HSK 4 | Уборка
 Разделить домашние дела | ask who washes the dishes | agree who takes out the trash
 Навести порядок к приходу гостей | say what is still dirty | ask the other to hurry
 Избавиться от лишнего | ask whether an old lamp can go | decide whom to give it to
 Попросить убрать за собой | ask whose clothes are on the floor | ask to put them away
-= Если: 如果…就… | 如果 + condition, 就 + result | 就 stands after the person in the second part, right before the verb
-# Дети
++ 干干净净; 你忙你的吧; 袋, 盒, 台; 一脸; 说什么也得
+= Раз уж: 既然…就… | 既然 + known fact, 就 + conclusion | the first part is already known to both speakers
+
+# HSK 4 | Дети
 Поговорить о малыше | ask whether the baby walks already | ask how the baby sleeps
 Уговорить ребёнка поесть | ask why the child does not eat | promise something after dinner
 Забрать ребёнка из садика | ask how the day was | ask what the child drew
-Найти няню | ask whether the nanny is free on Friday | explain what the child likes
-= Раньше или позже ожидания: 就 и 才 | time + 就 or 才 + verb | 就 feels early or quick, 才 feels late or slow, and 才 takes no 了
-# Школа
+Найти, кто посидит с ребёнком | ask whether a friend is free on Friday | explain what the child likes
++ 选他当班长; 叫 and 让 as 被; 拿…来说
+= Вызвать чувство: 让 и 使 | cause + 让 or 使 + person + feeling | the cause comes first, and 使 is more written
+
+# HSK 4 | Школа
+Поделиться, как учишь язык | ask how the other learns new words | trade a saying that keeps you going
 Поговорить с учителем ребёнка | ask how the child is doing | ask what to practice at home
-Обсудить домашнее задание | ask how much homework there is | help with one task
-Поговорить о любимом предмете | ask which subject is the favorite | ask what makes it interesting
-Рассказать о школьном дне | ask what the children eat at school | ask what they do after class
-= Подробность о прошлом: 是…的 | 是 + time, place or manner + verb + 的 | it asks when, where or how something known to have happened was done
-# Экзамены
-Подготовиться к экзамену | ask how much is left to learn | make a plan for the week
 Подбодрить перед экзаменом | ask why the other is nervous | wish good luck
-Узнать результат | ask what the score is | celebrate or comfort
 Рассказать, что не сдал | say that you did not pass | decide to try again
-= Просить и велеть: 让 и 叫 | A 让 or 叫 B + verb | the person who is told stands between 让 and the next verb
-# Поиск работы
++ 只要努力就行; 表扬 + person + verb; 偶尔
+= Боюсь, что: 恐怕 | 恐怕 + sentence | 恐怕 is a soft guess, mostly about something unwelcome
+
+# HSK 4 | Поиск работы
 Найти вакансию | ask where the other saw the job ad | ask what they are looking for
 Рассказать об опыте | ask how long the other has worked | ask why the other left the last job
 Спросить об условиях | ask about working hours | ask about vacation
 Сообщить о решении | say that you got the job | ask when to start
-= Результат: 到 | verb + 到 | 到 after a verb says that the action reached its goal, as in 看到 and 找到
-# Офис
-Освоиться в первый день | ask where to sit | ask whom to ask for help
-Попросить распечатать | ask how the printer works | say that the paper has run out
-Пообедать с коллегами | ask where people eat | order together
-Уйти пораньше | ask to leave an hour early | say who will finish the work
-= Результат: 完 и 好 | verb + 完, verb + 好 | 完 says that the action is finished, 好 that it is finished and ready
-# Встречи и созвоны
++ 作为; 一方面…另一方面…; 任何
+= Во-первых: 首先…其次…最后 | 首先 A, 其次 B, 最后 C | they put points in order and suit a speech or a text better than a chat
+
+# HSK 4 | Встречи и созвоны
 Назначить встречу | find an hour that suits both | book a room
 Начать онлайн-встречу | ask whether the others can hear you | wait for the last person
 Перенести встречу | say why the time does not work | offer a new time
 Подвести итог | repeat what was decided | say who does what
-= Одновременно: 一边…一边… | 一边 + verb + 一边 + verb | one person does two actions at the same time
-# Клиенты
-Встретить клиента | meet a guest at the station | ask about the trip
-Показать товар | ask what the customer needs | show how it works
-Ответить на вопрос о доставке | ask when the order arrives | explain why it takes longer
-Успокоить недовольного клиента | listen to the complaint | offer a way to put it right
-= И то и другое: 又…又… | 又 + adjective + 又 + adjective | two qualities at once, both good or both bad
-# Поездка по Китаю
++ 将; 于是; 并且
+= Кто отвечает: 由 | task + 由 + person + verb | 由 names the one who is responsible for the action
+
+# HSK 4 | Поездка по Китаю
 Составить маршрут | choose three cities | ask how many days each needs
 Собрать чемодан | ask what to take | say what can stay at home
 Спросить совет у местного | ask what tourists usually miss | ask where local people eat
-Рассказать о поездке | show the photos | say what surprised you
-= Всё больше: 越来越 | 越来越 + adjective or verb of feeling | the change grows with time, so 很 is not used with it
-# Достопримечательности
+Рассказать о поездке | show the photos | say what you liked best
++ 场; 有山有水; 敢
+= По мере: 随着 | 随着 + change, main sentence | 随着 is followed by a noun phrase that names a change, not by a full sentence
+
+# HSK 4 | Достопримечательности
 Подняться на Великую стену | ask how to get there early | ask how the other's legs are
 Сходить в музей | ask whether pictures are allowed | ask how old a vase is
 Взять экскурсию | ask in which language the tour is | ask where the group meets
 Попросить сфотографировать | ask a stranger to take a picture | ask for one more
-= Сюда и туда: 来 и 去 после глагола | verb + 来 or 去 | 来 is movement toward the speaker, 去 is movement away, as in 进来 and 出去
-# Природа
++ 之一; 自; 吃什么都行; 幅
+= О чём: 关于 и 对于 | 关于 + topic, 对于 + object of attitude | 关于 names what a text or talk is about, 对于 whom or what the attitude concerns
+
+# HSK 4 | Природа
 Пойти в горы | ask how high the mountain is | decide when to turn back
 Поехать на море | ask whether the water is warm | ask who can watch the bags
-Поставить палатку | find a flat place | ask what to do if it rains
-Посмотреть на звёзды | ask which star is the brightest | make a wish
-= Состояние: 着 | verb + 着 | 着 shows a state that goes on, as in 门开着, while 在 before the verb shows an action in progress
-# Кухни Китая
+Устроить пикник | find a nice place by the river | ask what to do if it rains
+Посмотреть на звёзды | ask which star is the brightest | explain why it is easier to see them far from the city
++ 多么…啊; 棵; 然而
+= Даже если: 即使…也… | 即使 + supposed case, 也 + result | the case may not be real, unlike 虽然, which names a fact
+
+# HSK 4 | Кухни Китая
 Рассказать о местном блюде | ask what a city is famous for | ask how the dish is made
 Попробовать острое | ask how spicy it is | ask for water or milk
-Научиться есть палочками | show how to hold them | try to pick up a peanut
+Позавтракать по-китайски | ask what people eat in the morning | try something from a street stall
 Сравнить север и юг | ask what people in the north eat | ask what people in the south eat
-= Что сделать с вещью: 把 | person + 把 + thing + verb + result | 把 moves a known thing before the verb, and the verb needs a result or direction after it
-# Чай
++ 无论…都…; 十分; 不…也不 like 不酸也不甜
+= Обычно и часто: 往往 и 常常 | 往往 or 常常 + verb | 往往 is a regular pattern under known conditions, 常常 only says that it is frequent and fits the future too
+
+# HSK 4 | Чай
 Выбрать чай | ask how green and black tea differ | smell and choose one
-Заварить чай | ask how hot the water should be | ask how long to wait
+Налить чай гостю | ask whether the tea is too hot | show that the cup is empty
 Сходить в чайный дом | ask why the first water is poured away | learn how to thank with two fingers
 Купить чай в подарок | ask which tea older people like | ask for a nice box
-= Довести до результата: 把…干净 | 把 + thing + verb + adjective | the adjective after the verb says what the thing is like afterwards, as in 把手洗干净
-# Подарки
++ 与; 等 at the end of a list; 这就是说
+= Вовсе не: 并 + отрицание | 并 + 不 or 没 + verb | 并 before the denial corrects what the listener may have thought
+
+# HSK 4 | Подарки
 Выбрать подарок | ask what the friend likes | decide how much to spend
 Вручить подарок | say that it is only something small | say when to open it
-Понять запреты | ask why a clock is a bad present | choose something safer
+Понять запреты | ask why an umbrella is a bad present | choose something safer
 Поблагодарить за подарок | say what you like about it | say how you use it
-= Страдательный залог: 被 | thing + 被 + doer + verb + result | 被 is mostly used when something unwelcome happened to somebody or something
-# Дружба
++ 好 + aim; 带着点儿吧; 仅
+= Вплоть до: 甚至 | sentence, 甚至 + stronger example | 甚至 adds the example that goes furthest
+
+# HSK 4 | Дружба
 Встретить старого друга | recognize each other in the street | ask how the years have been
 Рассказать, как подружились | ask how the two met | ask what they do together
 Поддержать друга | ask why the friend is sad | offer to be there
-Поссориться и поговорить | say what hurt you | hear the other side
-= Кроме: 除了…以外 | 除了 A 以外, 都 or 还 | 都 leaves A out, 还 adds something to A
-# Свидание
-Пригласить на свидание | ask whether the other is free on Friday | choose a place
-Поговорить на первом свидании | ask what the other likes to do | find something in common
-Сделать комплимент | say what you noticed about the other | answer a compliment modestly
-Договориться о следующей встрече | say that you had a good time | ask to meet again
-= Едва…как: 一…就… | 一 + verb, 就 + verb | the second action follows the first at once or every time
-# Свадьба
-Рассказать о помолвке | tell that you are getting married | ask how it happened
-Получить приглашение | ask when and where the wedding is | ask what to wear
-Поздравить молодожёнов | wish them happiness | ask how they met
-Поговорить о свадебных обычаях | ask why everything is red | ask how much money to give
-= К кому: 对 | 对 + person + adjective or verb | 对 names the person toward whom a feeling or an action is directed
-# Воспоминания
-Рассказать о детстве | ask where the other grew up | ask what games the children played
-Посмотреть старые фото | ask who the girl in the photo is | ask what year it was
-Вспомнить первого учителя | ask what the teacher was like | say what you still remember
-Вернуться в родной город | ask what has changed | find what is still the same
-= Восклицание: 多 и 多么 | 多 or 多么 + adjective + 啊 | it expresses strong feeling, while 多 in a question asks to what degree
-# Мечты
-Рассказать о мечте | ask what the other wanted to be as a child | ask what the dream is now
-Спланировать большую поездку | ask where the other would go first | ask with whom
-Поговорить о новом доме | ask what kind of home the other dreams of | ask what must be in it
-Сделать первый шаг | ask what stops the other | decide what to do this week
-= Начало действия: 起来 | verb or adjective + 起来 | 起来 after a verb says that something begins and goes on, as in 笑起来
-# Привычки
-Бросить вредную привычку | ask why the other still smokes | agree on a small step
+Помириться с другом | say what hurt you | hear the other side
++ 相互; 老; 还朋友呢; 一心一意
+= Разве: 难道 | 难道 + sentence + 吗 | a question with 难道 expects the answer no and sounds surprised or reproachful
+
+# HSK 4 | Привычки
+Бросить вредную привычку | ask why the other still eats sweets at night | agree on a small step
 Завести полезную привычку | ask how the other learned to get up early | try it for a week
 Поговорить о времени в телефоне | ask how many hours a day it is | leave the phones aside at dinner
 Рассказать о семейных привычках | ask what the family does on Sundays | ask who started it
-= Цель: 为了 | 为了 + aim, main sentence | the aim comes first, then what is done for it
-# Правила
++ 不过; X 是 X, 就是…; 活一天是一天; X是X去得 like 说是说得
+= Приходится: 不得不 | person + 不得不 + verb | two denials make a must, there is no other choice
+
+# HSK 4 | Правила
 Спросить, можно ли | ask whether you may park here | ask where it is allowed
 Объяснить правила дома | say when it must be quiet | say where shoes stand
 Сделать замечание | tell somebody that this is a line | accept an excuse
-Поговорить о правилах дороги | ask how fast one may drive | ask what the sign means
-= Лишь бы: 只要…就… | 只要 + condition, 就 + result | the condition is enough by itself for the result
-# Мнения
+Попросить не курить здесь | point to the sign | show where it is allowed
++ 不去也得去; 由 and 让 for who decides; 就是…也…
+= Несмотря на: 尽管…还是… | 尽管 + fact, 还是 + verb | the fact is admitted, and the action happens all the same
+
+# HSK 4 | Забота о природе
+Сортировать мусор | ask where a bottle goes | ask where old clothes go
+Экономить воду и свет | ask who left the light on | agree on a rule at home
+Отказаться от пластика | bring your own bag | ask for a drink without a straw
+Посадить дерево | choose where it will grow | ask how to care for it
++ 为了…而…; 者; 重新
+= Вследствие: 由于…因此… | 由于 + cause, 因此 + result | it is the written pair for cause and result, 因此 opens the second part
+
+# HSK 4 | Города и народы Китая
+Поговорить о столице | ask what to see in Beijing | ask how big the city is
+Поговорить о народах Китая | ask how many peoples live in China | ask what one of them is known for
+Поговорить о китайских видах спорта и искусства | ask what tai chi is good for | ask what people sing in the opera
+Найти друга из другой страны | ask how to find a pen friend | ask what surprised the friend most
++ 有名的 …之一; 此
+= Письменное 而 | A + 而 + B | 而 joins two parts and may add or contrast, as in 简单而有用
+
+# HSK 5 | Мнения
 Спросить мнение | ask what the other thinks of a plan | ask what could be better
 Высказать мнение мягко | say that you see it differently | leave room for the other's view
 Объяснить выбор | ask why the other chose this one | name two reasons
 Передумать | say that you have changed your mind | say what convinced you
-= Не только, но и: 不但…而且… | 不但 A, 而且 B | the second part adds something stronger than the first
-# Согласие и спор
++ 相当 and 过于; 真有你的
+= Прямо-таки: 简直 | 简直 + strong statement | 简直 exaggerates, it is almost so but not quite
+
+# HSK 5 | Свидание
+Пригласить на свидание | ask whether the other is free on Friday | choose a place
+Поговорить на первом свидании | ask what the other likes to do | find something in common
+Сделать комплимент | say what you noticed about the other | answer a compliment modestly
+Договориться о следующей встрече | say that you had a good time | ask to meet again
++ 说来就来
+= Давно и вот-вот: 早已 и 即将 | 早已 or 即将 + verb | 早已 says that it was so long ago, 即将 that it will be very soon, both are written
+
+# HSK 5 | Свадьба
+Рассказать о помолвке | tell that you are getting married | ask how it happened
+Получить приглашение | ask when and where the wedding is | ask what to wear
+Поздравить молодожёнов | wish them happiness | ask how they met
+Поговорить о свадебных обычаях | ask why everything is red | ask how much money to give
++ 朵 and 束; 周; 颗
+= Лично: 亲自 | person + 亲自 + verb | 亲自 stresses that somebody does it in person and leaves it to nobody else
+
+# HSK 5 | Воспоминания
+Рассказать о детстве | ask where the other grew up | ask what games the children played
+Посмотреть старые фото | ask who the girl in the photo is | ask what year it was
+Вспомнить первого учителя | ask what the teacher was like | say what you still remember
+Вернуться в родной город | ask what has changed | find what is still the same
++ 想着想着; 说着说着; 看一眼
+= Когда-то: 曾经 | 曾经 + verb + 过 or 了 | 曾经 says that something was so in the past and usually is no longer
+
+# HSK 5 | Мечты
+Рассказать о мечте | ask what the other wanted to be as a child | ask what the dream is now
+Спланировать большую поездку | ask where the other would go first | ask with whom
+Поговорить о новом доме | ask what kind of home the other dreams of | ask what must be in it
+Сделать первый шаг | ask what stops the other | decide what to do this week
++ 梦下去; 可 for stress
+= Рано или поздно: 早晚 | 早晚 + 会 or 要 + verb | 早晚 says that something will happen in any case, only the time is unknown
+
+# HSK 5 | Согласие и спор
 Согласиться частично | say which part is right | say which part is not
 Возразить вежливо | say that there may be a mistake | show where it is
 Найти компромисс | say what matters most to each | meet in the middle
 Закончить спор | say that both have a point | change the subject
-= Когда-то и никогда: 曾经 и 从来 | 曾经 + verb + 过, 从来 + 不 or 没 + verb | 曾经 says that something was so in the past, 从来 with 不 or 没 says that it never is or was
-# Советы
++ X 也不是, Y 也不是; 什么钱不钱
+= Всё равно: 反正 | condition or fact, 反正 + what does not change | 反正 says that the result stays the same whatever happens
+
+# HSK 5 | Советы
 Попросить совета | describe a hard choice | ask which way seems better
 Дать совет другу | ask what was already tried | suggest one step
 Отговорить от ошибки | ask why the hurry | name the risk
 Рассказать, помог ли совет | say what happened next | thank for the advice
-= Лучше бы: 最好 | person + 最好 + verb | 最好 before a verb is advice, the best thing to do
-# Новости
++ 不管怎样说; 不吃白不吃; 闲着也是闲着
+= А не то: 不然 и 要不然 | advice, 不然 or 要不然 + bad result | the spoken way to say what happens otherwise
+
+# HSK 5 | Новости
 Обсудить новость | ask whether the other has heard the news | ask where it was reported
 Проверить слух | ask who said it | find out that it is not true
 Рассказать местную новость | say what is being built nearby | ask when it opens
 Выбрать, что читать | ask which news the other follows | ask why not the others
-= Говорят, что: 听说 и 据说 | 听说 or 据说 + sentence | the speaker passes on what others say, and 据说 takes no person before it
-# Жизнь в городе
++ 本 as in 本市
+= Говорят, что: 据说 | 据说 + sentence | 据说 passes on what is reported and takes no person before it
+
+# HSK 5 | Жизнь в городе
 Поговорить о пробках | ask how long the way to work takes | look for another way
 Обсудить шум и толпу | ask how the other rests in a big city | share a quiet place
 Показать свой район | show the favorite shop | ask what the area lacks
 Выбрать между центром и окраиной | say what is good about the center | say what is good about the suburbs
-= Чем…тем: 越…越… | 越 + verb or adjective, 越 + verb or adjective | the second thing grows together with the first
-# Жизнь в деревне
++ 沿着; 早高峰一到就堵; 大的大, 小的小
+= Тем самым: 从而 | action, 从而 + result | 从而 opens the second part, and both parts have the same doer
+
+# HSK 5 | Жизнь в деревне
 Погостить в деревне | ask what grows in the garden | help to pick vegetables
 Сравнить жизнь в деревне и городе | ask what the other misses | ask what is better there
 Поговорить о местных людях | ask whether everybody knows everybody | hear about an old neighbor
 Решить, переезжать ли | ask what work there is | think about the children's school
-= Получится или нет: 得 и 不 внутри глагола | verb + 得 or 不 + result | it says whether the result can be reached, as in 听得懂 and 听不懂
-# Забота о природе
-Сортировать мусор | ask where a bottle goes | ask where batteries go
-Экономить воду и свет | ask who left the light on | agree on a rule at home
-Отказаться от пластика | bring your own bag | ask for a drink without a straw
-Посадить дерево | choose where it will grow | ask how to care for it
-= Только при условии: 只有…才… | 只有 + condition, 才 + result | nothing else is enough, unlike 只要, which names one enough condition
-# Вещи и время
++ 群; 木头 and 石头; 匹; 架
+= Понемногу: 渐渐 | 渐渐 + verb or change | 渐渐 is a slow change that is noticed step by step
+
+# HSK 5 | Вещи и время
 Починить вместо покупки | ask whether the bag can be saved | say why you keep it
 Продать старое | set a price for a bicycle | answer a buyer's question
 Купить подержанное | ask what is wrong with it | ask why it is being sold
 Обменяться вещами | offer a book for a book | ask how long to keep it
-= Даже: 连…都… | 连 + the extreme case + 都 or 也 + verb | the most surprising example stands between 连 and 都
-# Технологии дома
++ 用不着; 同; 买什么买
+= Зря и даром: 白 | 白 + verb | 白 before a verb means in vain, or without paying
+
+# HSK 5 | Технологии дома
 Настроить новое устройство | ask which button to press | say what the screen shows
 Помочь родителям с телефоном | explain how to make the letters bigger | explain how to send a photo
 Поговорить об умном доме | ask what the speaker can do | ask whether it always listens
 Решить, что обновить | ask whether the old computer is enough | compare two prices
-= Сам: 自己 | person + 自己 + verb, verb + 自己 | 自己 before the verb means by oneself, after the verb it means oneself
-# Цифровая жизнь
++ 按什么就是什么
+= Для чего: 为的是 | action, 为的是 + aim | the action comes first and 为的是 names its aim
+
+# HSK 5 | Цифровая жизнь
 Отдохнуть от экрана | say how the phone tires you | plan a day without it
 Защитить пароль | say that somebody entered your account | ask what to change first
 Распознать обман | read a strange message together | decide not to press the link
 Поговорить о соцсетях | ask why the other stopped posting | ask whether it feels better
-= Совсем ничего: 什么都不 | question word + 都 or 也 + 不 or 没 + verb | the question word before 都 covers everything, and the verb denies it all
-# Покупки в интернете
++ 时刻
+= Совсем не: 根本 | 根本 + 不 or 没 + verb | 根本 before a denial makes it complete
+
+# HSK 5 | Покупки в интернете
 Выбрать по отзывам | ask whether the reviews are real | look at buyers' photos
 Отследить заказ | ask where the parcel is now | change the delivery time
 Вернуть товар | say why it does not suit | ask when the money comes back
 Поймать скидку | ask when the sale starts | ask whether it is really cheaper
-= С чьей точки зрения: 对…来说 | 对 + person + 来说, sentence | it names the person for whom the statement is true
-# Жалобы
++ 批; 便; 好也是它, 坏也是它
+= Как и ждали или вопреки: 果然 и 居然 | 果然 or 居然 + fact | 果然 says that it went as expected, 居然 that nobody would have thought so
+
+# HSK 5 | Жалобы
 Пожаловаться в ресторане | say that this is not what you ordered | ask to change the dish
 Пожаловаться на обслуживание | say how long you have waited | ask for the manager
 Написать отзыв | say what was good and what was not | ask how many stars to give
 Ответить на жалобу | thank for telling you | say what will change
-= Не то, а это: 不是…而是… | 不是 A, 而是 B | it corrects a wrong idea and puts the right one in its place
-# Безопасность
++ 可气的是
+= Вместо кого: 替 | 替 + person + verb | 替 is doing something in the place of another, or feeling for another
+
+# HSK 5 | Безопасность
 Предупредить об опасности | say that the floor is wet | ask to hold the child's hand
 Поговорить о дороге ночью | ask to write when home | offer to walk along
-Проверить дом перед отъездом | ask whether the gas is off | give a neighbor the key
+Проверить дом перед отъездом | ask whether the windows are closed | give a neighbor the key
 Объяснить, что делать при пожаре | ask where the exit is | say why not to take the elevator
-= Ни в коем случае: 千万 | 千万 + 别 or 要 + verb | a strong warning or request, usually to somebody else
-# Происшествия
++ 立刻 and 连忙; 急忙
+= На всякий случай: 万一 | 万一 + unlikely bad case, what to do | 万一 names a small but serious chance
+
+# HSK 5 | Происшествия
 Вызвать помощь | say what happened | say where you are
 Рассказать об аварии | ask whether anybody is hurt | say who was driving
 Ответить полиции | say what you saw | say what time it was
 Успокоить пострадавшего | tell the other not to move | say that help is coming
-= Чуть не: 差点儿 | 差点儿 + verb | something almost happened but did not, most often something bad
-# Страховка и бумаги
++ 被车给撞了
+= Сразу видно, что: 可见 | facts, 可见 + conclusion | 可见 draws a conclusion from what has just been said
+
+# HSK 5 | Страховка и бумаги
 Выбрать страховку | ask what it covers | ask what it does not cover
 Заполнить анкету | ask what to write here | ask where to sign
 Собрать документы | ask which papers are missing | ask for a copy
 Продлить визу | ask when it ends | ask how early to come
-= На всякий случай: 万一 | 万一 + unlikely bad case, what to do | 万一 names a small but serious chance
-# Здоровый образ жизни
++ 册; 写有
+= Стараться: 尽量 | 尽量 + verb | 尽量 before the verb means as far as one can
+
+# HSK 5 | Здоровый образ жизни
 Изменить питание | ask what the other stopped eating | ask what replaces sugar
 Начать заниматься | ask how to begin after a long break | set a goal for a month
 Пройти обследование | ask which tests are needed | ask what the results say
 Сравнить китайскую и западную медицину | ask when the other sees which doctor | ask whether needles hurt
-= Стараться: 尽量 | 尽量 + verb | 尽量 before the verb means as far as one can
-# Сон и стресс
++ 越…越…; 不锻炼不行
+= Без этого нет и того: 没有…就没有… | 没有 A, 就没有 B | the first thing is what the second depends on
+
+# HSK 5 | Сон и стресс
 Пожаловаться на бессонницу | ask since when the other sleeps badly | look for the cause
 Поговорить о нагрузке | ask what weighs most | decide what can wait
 Научиться отдыхать | ask how the other switches off | plan a slow weekend
 Сказать «нет» лишней работе | say that you have no time for it | offer another way
++ 困得不得了; 静下来; 格外
 = До такой степени: 得 + предложение | verb or adjective + 得 + sentence | what follows 得 shows how far it goes, as in 累得不想说话
-# Чувства
+
+# HSK 5 | Чувства
 Рассказать о радости | ask what made the day good | share the joy
 Признаться в страхе | say what you are afraid of | hear how the other got over it
 Поговорить о зависти | say whom you envy | see what that person lacks
 Поддержать в горе | say that you are sorry | offer to help with small things
-= Вызвать чувство: 让 и 使 | cause + 让 or 使 + person + feeling | the cause comes first, and 使 is more written
-# Воспитание
++ 高兴得跳了起来; 极其
+= Ужасно как: 不得了 | adjective or feeling + 得 + 不得了 | 不得了 after 得 says that the feeling is extremely strong
+
+# HSK 5 | Воспитание
 Обсудить наказание | ask what the child did | agree how to talk about it
 Научить ребёнка делиться | ask why the children are fighting | find a fair way
 Дать ребёнку карманные деньги | ask how much is right | ask what the child bought
 Отпустить ребёнка одного | ask how far the school is | set a rule for calling
-= И…и… об одном: 既…又… | 既 A, 又 B | one person or thing has both qualities, more formal than 又…又…
-# Поколения
++ 打不得 and 说不得; X也X不得 like 打也打不得
+= Сколько ни: 再…也… | 再 + verb or adjective, 也 + result | however much it is so, the result does not change
+
+# HSK 5 | Поколения
 Поговорить с бабушкой | ask how people lived then | ask how she met grandfather
 Понять родителей | ask why they worry | explain how you see it
 Научиться семейному рецепту | ask how grandmother makes it | write down the secret
 Обсудить разницу взглядов | ask at what age people married then | ask what is different now
-= Намного: 比…得多 | A 比 B + adjective + 得多 or 多了 | the size of the difference stands after the adjective, never before it
-# Старость
++ 如此
+= С тех пор: 自从 и 以来 | 自从 + time or event, time + 以来 | both count from a point in the past up to now
+
+# HSK 5 | Старость
 Поговорить о пенсии | ask what the other does all day | ask whether work is missed
 Позаботиться о пожилых родителях | ask who can visit when | decide about a helper
-Позвать дедушку гулять | ask how his knees are | choose a short way
+Позвать дедушку гулять | ask how his legs are | choose a short way
 Учиться в любом возрасте | ask why somebody started to paint at seventy | want to try too
-= По мере: 随着 | 随着 + change, main sentence | 随着 is followed by a noun phrase that names a change, not by a full sentence
-# Образование
++ 慢慢地; 老是; 刚好
+= Всё время: 始终 | 始终 + verb | 始终 says that nothing changed from beginning to end, and it is about the past, not the future
+
+# HSK 5 | Образование
 Выбрать школу | ask how the two schools differ | ask what the child wants
 Обсудить оценки | ask whether marks matter so much | ask what else counts
 Поговорить об онлайн-учёбе | ask what is hard about it | ask how to stay awake
 Сравнить учёбу в двух странах | ask how long the school day is | ask how exams work
-= Посредством: 通过 | 通过 + means, main sentence | 通过 names the way by which something was reached or learned
-# Университет
++ 以及
+= Думал: 以为 и 认为 | person + 以为 or 认为 + sentence | 以为 is a belief that turned out wrong, 认为 is a considered opinion
+
+# HSK 5 | Университет
 Выбрать специальность | ask what the other wants to study | ask what one can do with it
 Заселиться в общежитие | meet the roommate | share the wardrobe
 Сдать работу вовремя | ask how many pages are left | ask for two more days
 Поговорить о выпуске | ask what comes after university | promise to stay in touch
-= О чём: 关于 и 对于 | 关于 + topic, 对于 + object of attitude | 关于 names what a text or talk is about, 对于 whom or what the attitude concerns
-# Стажировка
++ 届
+= Предположим: 假如 | 假如 + case, 就 + result | 假如 is the written 如果 and likes cases that are not real
+
+# HSK 5 | Стажировка
 Найти стажировку | ask how the other got it | ask what they pay
 Получить первое задание | ask what exactly to do | ask when it is needed
 Попросить обратную связь | ask what was good | ask what to improve
 Решить, остаться ли | say what the company offered | say what makes you unsure
-= Думал: 以为 и 认为 | person + 以为 or 认为 + sentence | 以为 is a belief that turned out wrong, 认为 is a considered opinion
-# Карьера
++ 尽快
+= По данным: 据 и 依据 | 据 + source, 依据 + rule or facts | 据 names where the information comes from, 依据 the ground for a decision
+
+# HSK 5 | Карьера
 Попросить повышения | say what you have done this year | hear the answer
 Сменить профессию | ask what the other is tired of | ask what must be learned
 Рассказать об успехе | ask how the project went | say who helped
 Поговорить о работе и семье | ask how the other finds time | decide what to give up
++ 通常 and 时常
 = Стать: 成 и 为 после глагола | verb + 成 or 为 + noun | the result of the change stands after 成 or 为, as in 变成 and 成为
-# Собеседование
+
+# HSK 5 | Собеседование
 Представиться на собеседовании | say in short who you are | say why you came
 Рассказать о сильных сторонах | ask what the other is best at | ask for an example
 Ответить на трудный вопрос | ask about a failure | say what it taught
 Задать свои вопросы | ask about the team | ask when they decide
-= Иначе: 否则 и 不然 | advice or fact, 否则 or 不然 + bad result | they open the second part and say what happens otherwise
-# Переговоры
-Открыть переговоры | say what each side wants | agree what to discuss first
-Обсудить цену оптом | ask for a discount for a thousand pieces | ask for faster payment
-Обсудить сроки | say why the date is too early | agree on two steps
-Закрыть сделку | repeat the terms | shake hands
-= Опираясь на: 靠 и 凭 | 靠 or 凭 + support + verb | 靠 is what one lives or succeeds by, 凭 is the ground or proof one acts on
-# Своё дело
-Рассказать об идее | ask what the business sells | ask who needs it
-Открыть кафе | ask what it costs to begin | choose the place
-Нанять первого сотрудника | ask what kind of person is needed | agree on a trial week
-Пережить плохой месяц | ask why there are fewer customers | think of one change
-= Во сколько раз и какая часть | number + 倍, 百分之 + number | 倍 counts how many times as much, and in 百分之 the whole comes before the part
-# Личные финансы
-Составить бюджет | ask where the money goes | choose what to cut
-Поговорить о кредите | ask what the bank wants | ask how many years it takes
-Начать откладывать | ask how much a month | ask what it is for
-Разделить расходы | ask how friends split a trip | settle who owes whom
-= Продолжать: 下去 | verb + 下去 | 下去 after a verb means going on with what has begun
-# Книги
-Посоветовать книгу | ask what kind of books the other likes | say what this one is about
-Обсудить героя | ask whether the hero was right | ask what the other would do
-Поговорить о бумажных и электронных книгах | ask which the other prefers | ask why
-Сходить в библиотеку | ask how many books one may take | ask for how long
-= Оказывается: 原来 | 原来 + discovered fact | 原来 shows that the speaker has just understood something, or tells how it was before
-# История семьи
-Рассказать, откуда род | ask what the family name means | ask where the family came from
-Нарисовать семейное дерево | ask how two people are related | find a forgotten cousin
-Рассказать о семейной вещи | ask whose watch it was | ask how it came to you
-Расспросить о переезде | ask why the grandparents left | ask what they took along
-= Согласно: 按照 | 按照 + rule, plan or habit + verb | 按照 names the standard that the action follows
-# Традиции
-Отметить Праздник середины осени | ask why mooncakes are round | look at the moon together
-Отметить Праздник драконьих лодок | ask what is inside the rice dumpling | ask who wins the race
-Помянуть предков | ask what people bring to the graves | ask how the family remembers
-Сравнить праздники двух стран | ask what the other celebrates in winter | find what they share
-= Лучше уж: 宁可…也不… | 宁可 A, 也不 B | A is unpleasant, but the speaker chooses it to avoid B
-# Приметы
-Поговорить о счастливых числах | ask why eight is lucky | ask which number people avoid
-Поговорить о знаке года | ask which animal the other is | ask what people say about it
-Объяснить примету | ask why not to give an umbrella | decide whether to believe it
-Поговорить о везении | ask whether the other believes in luck | tell of a lucky day
-= Что бы ни: 不管…都… | 不管 + question or choice, 都 + result | 不管 must be followed by a question word or a choice, never by a plain statement
-# Иероглифы
-Разобрать иероглиф на части | ask what the left part means | guess the meaning of another one
-Запомнить похожие иероглифы | ask how two of them differ | make up a picture for each
-Написать красиво | ask how to hold the brush | ask which stroke comes first
-Напечатать по-китайски | ask how to type a character | choose the right one from the list
-= Разве: 难道 | 难道 + sentence + 吗 | a question with 难道 expects the answer no and sounds surprised or reproachful
-# Речь и диалекты
-Не понять местный говор | ask in which dialect somebody speaks | ask for standard Chinese
-Сравнить слова севера и юга | ask how people there say it | find a funny difference
-Поговорить об акценте | ask where the accent is from | say that it sounds good
-Выучить слово из диалекта | ask how to say thank you there | use it in a shop
-= Догадаться и вывести наружу: 出来 | verb + 出来 | 出来 after a verb says that something hidden is recognized or something new appears
-# Юмор
-Рассказать анекдот | ask whether the other knows this one | explain why it is funny
-Понять игру слов | ask what sounds the same | find the two meanings
-Пошутить над собой | tell how you mixed up two words | hear a story in return
-Понять, когда шутка неуместна | ask why nobody laughed | say sorry for the joke
-= Обычно и часто: 往往 и 常常 | 往往 or 常常 + verb | 往往 is a regular pattern under known conditions, 常常 only says that it is frequent and fits the future too
-# Искусство
-Поговорить о картине | ask what the other sees in it | ask what the painter wanted to say
-Сходить на выставку | ask which room to start with | choose the favorite work
-Начать рисовать | ask what one needs | show the first drawing
-Поговорить о каллиграфии | ask how to look at it | ask how many years one learns
-= Превратить: 把…成 | 把 + thing + verb + 成 + new thing | it says what the thing is turned into or taken for, as in 把美元换成人民币
-# Театр и опера
-Сходить в театр | ask what is playing | ask how long it lasts
-Понять пекинскую оперу | ask what the red face means | ask how to follow the story
-Поговорить об игре актёров | ask who moved the other most | say which scene stayed in mind
-Сыграть в любительском театре | ask which part the other got | practice one line together
-= Даже если: 即使…也… | 即使 + supposed case, 也 + result | the case may not be real, unlike 虽然, which names a fact
-# Фотография
-Сделать хороший снимок | ask where the light is better | ask to step back a little
-Выбрать лучшие кадры | ask which one to print | ask why that one
-Сфотографировать незнакомца | ask for permission | promise to send the picture
-Рассказать историю снимка | ask where it was taken | ask what happened a minute later
-= Раз уж: 既然…就… | 既然 + known fact, 就 + conclusion | the first part is already known to both speakers
-# Волонтёрство
-Предложить свою помощь | ask what help is needed | ask how many hours a week
-Помочь в приюте | ask which dog is new | ask how to win its trust
-Собрать вещи для других | ask what to bring | ask where it goes
-Рассказать, что это дало | ask why the other does it | invite the other to come along
-= Вследствие: 由于…因此… | 由于 + cause, 因此 + result | it is the written pair for cause and result, 因此 opens the second part
-# Доводы
-Выстроить довод | say what you claim | support it with an example
-Найти слабое место | ask where the number comes from | show what does not follow
-Принять чужой довод | say which argument convinced you | say what is still open
-Спорить о деле, а не о человеке | say that it became personal | come back to the question
-= Если бы только: 要是…就好了 | 要是 + wish + 就好了 | it is a wish about something that is not so
-# Причины и последствия
-Разобрать, почему не вышло | ask where it went wrong | tell the cause from the excuse
-Предвидеть последствия | ask what happens if nothing changes | name the worst case
-Объяснить цепочку событий | ask how one thing led to another | find the first cause
-Взять ответственность | say what was your part in it | say what you do next
-= Боюсь, что: 恐怕 | 恐怕 + sentence | 恐怕 is a soft guess, mostly about something unwelcome
-# Предположения
-Представить другую жизнь | ask what the other would do without money worries | ask what would stay the same
-Угадать причину молчания | ask why somebody does not answer | choose the kindest guess
-Оценить вероятность | ask how sure the other is | ask what would change that
-Придумать запасной план | ask what to do if it fails | decide who does what then
-= Во-первых: 首先…其次…最后 | 首先 A, 其次 B, 最后 C | they put points in order and suit a speech or a text better than a chat
-# Намёки и вежливость
-Понять скрытый отказ | ask what we will see really means | decide how to answer
-Попросить косвенно | hint that the window is open | understand the hint
-Сохранить лицо другому | correct a boss without shame | thank for the tact
-Выбрать уровень вежливости | ask how to address an older person | ask how to begin a letter
-= Что касается: 至于 | sentence, 至于 + new topic, sentence | 至于 turns to another topic connected with the one before
-# Публичная речь
-Подготовить тост | ask for whom the toast is | cut it to one minute
-Справиться с волнением | say what you fear most | practice before one listener
-Удержать внимание | ask where the listeners got lost | begin with a story
-Ответить на вопрос из зала | ask to repeat the question | say honestly that you do not know
-= Чем…лучше: 与其…不如… | 与其 A, 不如 B | both are possible, and the speaker prefers B
-# Презентация
-Объяснить график | ask what the line shows | ask why it falls in May
-Сделать выводы | ask what is the main point | drop what is not needed
-Показать новый продукт | ask how it differs from the old one | answer about the price
-Провести презентацию вдвоём | decide who opens | agree on a sign to go on
-= Кто отвечает: 由 | task + 由 + person + verb | 由 names the one who is responsible for the action
-# Проекты
-Разделить большую задачу | ask where to begin | break it into three parts
-Сообщить о задержке | say what is late | offer a new date
-Оценить риски | ask what can go wrong | ask how to notice it early
-Закончить проект | ask what remains | say what to do better next time
-= Вовсе не: 并 + отрицание | 并 + 不 or 没 + verb | 并 before the denial corrects what the listener may have thought
-# Руководство людьми
-Дать задание | say what the result should be | ask what the other needs for it
-Похвалить по делу | say what exactly was good | say what it changed
-Поговорить о плохой работе | ask what gets in the way | agree on a date to look again
-Довериться сотруднику | ask why the boss does everything alone | hand over one task
-= Все, кто: 凡是…都… | 凡是 + noun phrase, 都 + verb | it covers every case without exception
-# Конфликты
-Выслушать обе стороны | ask each what happened | find where the stories meet
-Снизить накал | ask to talk later | come back calm
-Попросить посредника | explain the quarrel to a third person | ask for a fair way out
-Восстановить доверие | ask what is needed to begin again | promise one clear thing
-= Приходится: 不得不 | person + 不得不 + verb | two denials make a must, there is no other choice
-# Договоры
-Прочитать договор | ask what one point means | ask what happens if somebody leaves early
-Изменить условие | say which point does not suit | offer other words
-Подписать | check the names and dates | ask for a copy for each side
-Нарушить срок | say why the date was missed | agree how to make up for it
-= С точки зрения: 从…来看 | 从 + side + 来看, sentence | it names the side from which something is judged
-# Закон и права
-Узнать свои права | ask what the shop must do | ask where to complain
-Посоветоваться с юристом | tell the matter in short | ask what the chances are
-Стать свидетелем | ask whether you must come | say only what you saw
-Поспорить о справедливости | ask whether the rule is fair | ask whom it protects
-= Тем более: 何况 | sentence, 何况 + stronger case | 何况 adds a case for which the statement is even more true
-# Экономика вокруг нас
-Поговорить о ценах | ask what has become dearer | ask how the family copes
-Поговорить о ценах на жильё | ask why young people rent | ask when it is better to buy
-Обсудить работу будущего | ask which jobs disappear | ask which new ones come
-Объяснить спрос и предложение | ask why flowers cost more in February | find another example
-= Как будто: 好像 и 似乎 | 好像 or 似乎 + sentence | both say that it seems so, and 似乎 is more written
-# Общество потребления
-Купить и пожалеть | ask why the other bought it | think how to wait a day next time
-Жить с меньшим | ask what the other gave away | ask what is really missed
-Поговорить о брендах | ask what one pays for | compare two shirts
-Отличить нужду от желания | ask what happens without it | cross out one thing
-= То, что: 所 + глагол + 的 | 所 + verb + 的 + noun | 所 before the verb makes a written phrase for what is done, as in 我所知道的
-# Реклама
-Разобрать рекламу | ask what it really promises | ask whom it speaks to
-Придумать лозунг | ask what makes the product special | choose the shorter one
-Обсудить рекламу у блогера | ask whether it is honest | ask how to tell
-Запустить рекламу | ask where the customers are | ask what it brought
-= Вплоть до: 甚至 | sentence, 甚至 + stronger example | 甚至 adds the example that goes furthest
-# Медиа и правда
-Сравнить два источника | ask what each paper says | ask what both leave out
-Распознать подделку | ask what is strange in the picture | look for the first source
-Поговорить о пристрастности | ask how the headline colors the story | say it in neutral words
-Дать интервью | ask what may be written | correct a wrong quotation
-= Стоит лишь: 一旦…就… | 一旦 + turning point, 就 + result | 一旦 marks a moment after which things are different
-# Наука
-Объяснить опыт | ask what was tested | ask how it came out
-Поговорить об открытии | ask what is new about it | ask what it can be used for
-Усомниться в выводе | ask how many people took part | ask what else could explain it
-Заинтересовать ребёнка наукой | ask why the sky is blue | try a small test at home
-= Письменное 于 | verb or adjective + 于 + place, time or comparison | 于 stands after the verb in written Chinese, as in 生于一九九零年
-# Искусственный интеллект
-Поручить задачу машине | ask what it does well | ask what must be checked
-Поговорить о доверии к машине | ask whether to believe its answer | find a mistake in it
-Обсудить учёбу с помощником | ask where help ends and cheating begins | agree on a rule
-Представить мир через десять лет | ask what people will still do themselves | say what you would never hand over
-= Чтобы и чтобы не: 以便 и 以免 | sentence, 以便 + aim, 以免 + bad case | 以便 opens the aim and 以免 what is to be avoided, both in the second part
-# Космос
-Поговорить о полёте на Луну | ask what people look for there | ask whether the other would go
-Объяснить расстояния | ask how long light travels | find a simple comparison
-Обсудить жизнь на других планетах | ask whether we are alone | ask what we would say first
-Поспорить о цене космоса | ask whether the money is well spent | name what it gave us
-= Несмотря на: 尽管…还是… | 尽管 + fact, 还是 + verb | the fact is admitted, and the action happens all the same
-# Медицина и выбор
-Обсудить операцию | ask how risky it is | ask whether there is another way
-Попросить второе мнение | say what the first doctor said | ask what this one sees differently
-Поговорить о прививках | ask what the other has heard | sort fact from fear
-Обсудить тайну болезни | ask whether to tell the patient | think what one would want oneself
-= Письменное 而 | A + 而 + B | 而 joins two parts and may add or contrast, as in 简单而有用
-# Город будущего
-Обсудить стройку | ask who wins from the new road | ask who loses
-Спроектировать двор | ask what children need | ask what old people need
-Сберечь старый квартал | ask why it should stay | look for a new use
-Поговорить о транспорте без машин | ask how people would get around | ask what to do with parking lots
-= Причина после следствия: 之所以…是因为… | result with 之所以, 是因为 + reason | the result comes first and the reason is stressed
-# История Китая
-Рассказать об императоре | ask what he is known for | ask what people think of him now
-Поговорить о Шёлковом пути | ask what was carried along it | ask how long the way was
-Объяснить поговорку из истории | ask who said it first | ask when people use it now
-Сходить по следам истории | ask what stood here | ask what is left of it
-= Письменный страдательный залог: 被…所 | A + 被 or 为 + B + 所 + verb | 所 before the verb makes the passive written, as in 被人所知
-# Литература
-Прочитать стихотворение | ask what picture it paints | ask which word matters most
-Поговорить о классическом романе | ask why people still read it | ask with whom to begin
-Перевести строку | ask what gets lost | choose between exact and beautiful
-Написать рассказ | ask who tells the story | ask how it ends
-= Словно: 仿佛…似的 | 仿佛 or 好像 + sentence + 似的 | 似的 closes a comparison with something that is not real
-# Философия на каждый день
-Поговорить о Конфуции | ask what he said about learning | ask whether it still holds
-Поговорить о пути и покое | ask what doing nothing means here | find an example from the day
-Спросить о смысле работы | ask why the other works | ask what would be enough
-Обсудить свободу выбора | ask whether we really choose | tell of one choice
-= Не более чем: 无非 | 无非 + 是 + noun or verb | 无非 makes it small, nothing beyond this
-# Чэнъюи
++ 的确
+= Опираясь на: 凭 | 凭 + ability, proof or paper + verb | 凭 names what gives somebody the right or the chance to act
+
+# HSK 5 | Клиенты
+Встретить клиента | meet a guest at the station | ask about the trip
+Показать товар | ask what the customer needs | show how it works
+Ответить на вопрос о доставке | ask when the order arrives | explain why it takes longer
+Успокоить недовольного клиента | listen to the complaint | offer a way to put it right
++ 较
+= Состоит из: 由…组成 | whole + 由 + parts + 组成 | the whole comes first and the parts stand between 由 and 组成
+
+# HSK 5 | Чэнъюи
 Узнать идиому из четырёх иероглифов | ask what the story behind it is | ask what it means today
 Употребить идиому к месту | ask whether it fits here | replace a wrong one
 Рассказать притчу о змее с ногами | ask why he lost | find such a case at work
 Поговорить о том, зачем они нужны | ask when an idiom helps | ask when it sounds stiff
-= Письменное «то»: 则 | condition or contrast, 则 + result | 则 is the written word where speech uses 就, and it can also set two cases against each other
-# Поговорки
-Сравнить английскую и китайскую поговорки | ask for a saying about patience | find one with the same sense
-Поспорить с поговоркой | ask whether it is always true | tell a case against it
-Утешить поговоркой | say that good may come of bad | hear what came of it
-Понять поговорку старших | ask what grandfather meant | ask when he said it
-= В конце концов: 毕竟 | 毕竟 + basic fact | 毕竟 reminds of a fact that explains or excuses the rest
-# Жизнь между двумя странами
-Рассказать о первом годе за границей | ask what was hardest | ask who helped
-Поговорить о тоске по дому | ask what is missing here | cook something from home
-Объяснить, где дом | ask where the other feels at home | ask what makes it so
-Вырастить двуязычного ребёнка | ask who speaks which language | ask what to do when the child mixes them
-= Будь то…или: …也好，…也好 | A 也好, B 也好, 都 + result | whichever of the two, the result is the same
-# Одиночество и общение
-Заметить, что человек одинок | ask how the other spends the evenings | invite the other to join in
-Найти свой круг в новом городе | ask where one meets people | go somewhere together the first time
-Побыть одному с пользой | ask why the other likes to travel alone | ask when it becomes too quiet
-Написать первым после долгого молчания | ask how to begin after years | read the answer together
-= Разве что: 除非…否则… | 除非 + the only condition, 否则 + what happens without it | 除非 names the one case that would change the result
-# Победы и поражения
++ 或是…或是…
+= С точки зрения: 从…来看 | 从 + side + 来看, sentence | it names the side from which something is judged
+
+# HSK 5 | Презентация
+Объяснить график | ask what the line shows | ask why it falls in May
+Сделать выводы | ask what is the main point | drop what is not needed
+Показать новый продукт | ask how it differs from the old one | answer about the price
+Провести презентацию вдвоём | decide who opens | agree on a sign to go on
++ 行 and 根
+= Порядок слов перед глаголом | who + when + where + how + with whom + verb | several details stand before the verb in the order time, place, manner
+
+# HSK 5 | Своё дело
+Рассказать об идее | ask what the business sells | ask who needs it
+Открыть кафе | ask what it costs to begin | choose the place
+Нанять первого сотрудника | ask what kind of person is needed | agree on a trial week
+Пережить плохой месяц | ask why there are fewer customers | think of one change
++ 开起来
+= Стоит лишь: 一旦…就… | 一旦 + turning point, 就 + result | 一旦 marks a moment after which things are different
+
+# HSK 5 | Философия на каждый день
+Поговорить о Конфуции | ask what he said about learning | ask whether it still holds
+Поговорить о пути и покое | ask what doing nothing means here | find an example from the day
+Спросить о смысле работы | ask why the other works | ask what would be enough
+Обсудить свободу выбора | ask whether we really choose | tell of one choice
++ 绝对
+= Поэтому: 因而 | cause, 因而 + result | 因而 opens the second part and is the written 所以
+
+# HSK 5 | Книги
+Посоветовать книгу | ask what kind of books the other likes | say what this one is about
+Обсудить героя | ask whether the hero was right | ask what the other would do
+Поговорить о бумажных и электронных книгах | ask which the other prefers | ask why
+Сходить в библиотеку | ask how many books one may take | ask for how long
++ 有着; 集
+= Словно: 仿佛…似的 | 仿佛 or 好像 + sentence + 似的 | 似的 closes a comparison with something that is not real
+
+# HSK 5 | История семьи
+Рассказать, откуда род | ask what the family name means | ask where the family came from
+Нарисовать семейное дерево | ask how two people are related | find a forgotten cousin
+Рассказать о семейной вещи | ask whose watch it was | ask how it came to you
+Расспросить о переезде | ask why the grandparents left | ask what they took along
++ 找来找去
+= Друг друга и так: 彼此 и 如此 | 彼此 + verb, 如此 + adjective | 彼此 means each other, 如此 is the written 这样
+
+# HSK 5 | Традиции
+Отметить Праздник середины осени | ask why mooncakes are round | look at the moon together
+Отметить Праздник драконьих лодок | ask what is inside the rice dumpling | ask who wins the race
+Помянуть близких | ask what people bring to the graves in spring | ask how the family remembers
+Сравнить праздники двух стран | ask what the other celebrates in winter | find what they share
++ 自古以来
+= Как будто: 好像 и 似乎 | 好像 or 似乎 + sentence | both say that it seems so, and 似乎 is more written
+
+# HSK 5 | Приметы
+Поговорить о счастливых числах | ask why eight is lucky | ask which number people avoid
+Поговорить о знаке года | ask which animal the other is | ask what people say about it
+Объяснить примету | ask why the character for luck hangs upside down | decide whether to believe it
+Поговорить о везении | ask whether the other believes in luck | tell of a lucky day
++ 没大没小; 把A当B
+= Хочешь не хочешь: 不…不… | 不 A 不 B | two denials in a row mean that without A there is no B, as in 不见不散
+
+# HSK 5 | Иероглифы
+Разобрать иероглиф на части | ask what the left part means | guess the meaning of another one
+Запомнить похожие иероглифы | ask how two of them differ | make up a picture for each
+Написать красиво | ask how to hold the brush | ask which stroke comes first
+Напечатать по-китайски | ask how to type a character | choose the right one from the list
++ 一笔一画; 副
+= Превратить: 把…成 | 把 + thing + verb + 成 + new thing | it says what the thing is turned into or taken for, as in 把美元换成人民币
+
+# HSK 5 | История Китая
+Рассказать об императоре | ask what he is known for | ask what people think of him now
+Поговорить о Шёлковом пути | ask what was carried along it | ask how long the way was
+Объяснить поговорку из истории | ask who said it first | ask when people use it now
+Сходить по следам истории | ask what stood here | ask what is left of it
++ 听得出来; 想来想去
+= Незаметно для себя: A 着 A 着 | verb + 着 twice, sentence | while doing something, another thing happened by itself
+
+# HSK 5 | Юмор
+Рассказать анекдот | ask whether the other knows this one | explain why it is funny
+Понять игру слов | ask what sounds the same | find the two meanings
+Пошутить над собой | tell how you mixed up two words | hear a story in return
+Понять, когда шутка неуместна | ask why nobody laughed | say sorry for the joke
++ 说笑就笑
+= Туда-сюда: 来…去… | verb + 来 + the same verb + 去 | the action is repeated many times, often without result
+
+# HSK 5 | Искусство
+Поговорить о картине | ask what the other sees in it | ask what the painter wanted to say
+Сходить на выставку | ask which room to start with | choose the favorite work
+Начать рисовать | ask what one needs | show the first drawing
+Поговорить о каллиграфии | ask how to look at it | ask how many years one learns
++ 幅 and 支
+= Живой порядок слов: тема впереди | topic, comment | the known thing comes first and then what is said about it, as in 这本书我看过
+
+# HSK 5 | Театр и опера
+Сходить в театр | ask what is playing | ask how long it lasts
+Понять пекинскую оперу | ask what the red face means | ask how to follow the story
+Поговорить об игре актёров | ask who moved the other most | say which scene stayed in mind
+Сыграть в любительском театре | ask which part the other got | practice one line together
++ 场上站着
+= Есть в себе: 有着 | subject + 有着 + quality or relation | 有着 is the written 有 for something lasting, such as a history or a meaning
+
+# HSK 5 | Фотография
+Сделать хороший снимок | ask where the light is better | ask to step back a little
+Выбрать лучшие кадры | ask which one to print | ask why that one
+Сфотографировать незнакомца | ask for permission | promise to send the picture
+Рассказать историю снимка | ask where it was taken | ask what happened a minute later
++ 把门一开
+= В сторону: 朝 и 沿着 | 朝 + direction, 沿着 + line + verb | 朝 is facing or moving toward something, 沿着 is following a road or a shore
+
+# HSK 5 | Волонтёрство
+Предложить свою помощь | ask what help is needed | ask how many hours a week
+Помочь в приюте | ask which dog is new | ask how to win its trust
+Собрать вещи для других | ask what to bring | ask where it goes
+Рассказать, что это дало | ask why the other does it | invite the other to come along
++ 不是…还是…; 跳起来
+= Напротив: 反而 | expected cause, 反而 + opposite result | 反而 says that the result is the reverse of what one would expect
+
+# HSK 5 | Победы и поражения
 Поговорить о чемпионе | ask how many hours a day are needed | ask what had to be given up
 Проиграть достойно | ask what the winner did better | congratulate the winner
 Решить, когда остановиться | ask whether to go on after an injury | listen to the body or to the dream
 Вдохновить команду перед игрой | say why you can win | give each one a task
-= Напротив: 反而 | expected cause, 反而 + opposite result | 反而 says that the result is the reverse of what one would expect
-# Счастье
++ 比他高一头
+= Пусть даже: 哪怕…也… | 哪怕 + extreme case, 也 + result | it is the spoken form of 即使 and likes the most extreme case
+
+# HSK 5 | Стихия
+Поговорить о землетрясении | ask what to do when the ground shakes | ask how people helped each other
+Переждать бурю | ask when the storm comes | decide to stay at home
+Объяснить явление природы | ask why there are rainbows | ask when one can see them
+Поговорить о воде | ask where the city takes its water | ask what happens when there is too little
++ 一…便…
+= Что хочешь, то и…: 什么…什么… | verb + 什么 + 就 + verb + 什么 | the second 什么 points back to the first, as in 想吃什么就吃什么
+
+# HSK 5 | Легенды
+Рассказать, почему на Луне заяц | ask what the hare does there | ask who lives with it
+Рассказать легенду о драконе | ask what the dragon stands for | ask how it differs from dragons in the West
+Рассказать о влюблённых на небе | ask why they meet once a year | ask what people do on that day
+Пересказать сказку детства | ask what story the other loved as a child | tell how it ends
++ 从前
+= В конце концов: 毕竟 | 毕竟 + basic fact | 毕竟 reminds of a fact that explains or excuses the rest
+
+# HSK 5 | Старые дома и изобретения
+Рассказать о старом дворе | ask how many families lived there | ask why the gate faces south
+Посмотреть старый мост | ask when it was built | ask how it was built without machines
+Поговорить о бумаге и компасе | ask who invented them | ask how they reached Europe
+Поговорить о старой медицине | ask how a doctor long ago found the illness | ask what is still used
++ 由此可见
+= Подводя итог: 总之 | points, 总之 + conclusion | 总之 opens the last sentence, which gathers what was said before
+
+# HSK 5 | Страны и обмен
+Рассказать об учёбе по обмену | ask how the student was chosen | ask what the host family is like
+Поговорить о торговле | ask what the country sells abroad | ask what it buys
+Поговорить о населении | ask why cities grow | ask why villages get empty
+Принять гостей из другой страны | ask what the guests should see | ask what they must not miss
++ 双方
+= Не только не, а наоборот: 不但不…反而… | 不但不 or 不但没有 A, 反而 B | the expected thing did not happen, the opposite did
+
+# HSK 6 | Доводы
+Выстроить довод | say what you claim | support it with an example
+Найти слабое место | ask where the number comes from | show what does not follow
+Принять чужой довод | say which argument convinced you | say what is still open
+Спорить о деле, а не о человеке | say that it became personal | come back to the question
++ 这也不是, 那也不是; 你一句, 我一句
+= Необязательно: 未必 | 未必 + verb or adjective | 未必 is a polite doubt, it is not certain to be so
+
+# HSK 6 | Причины и последствия
+Разобрать, почему не вышло | ask where it went wrong | tell the cause from the excuse
+Предвидеть последствия | ask what happens if nothing changes | name the worst case
+Объяснить цепочку событий | ask how one thing led to another | find the first cause
+Взять ответственность | say what was your part in it | say what you do next
++ 因
+= Что касается: 至于 | sentence, 至于 + new topic, sentence | 至于 turns to another topic connected with the one before
+
+# HSK 6 | Предположения
+Представить другую жизнь | ask what the other would do without money worries | ask what would stay the same
+Угадать причину молчания | ask why somebody does not answer | choose the kindest guess
+Оценить вероятность | ask how sure the other is | ask what would change that
+Придумать запасной план | ask what to do if it fails | decide who does what then
++ 除
+= Пусть даже и так: 就算 | 就算 + case, 也 + result | 就算 is the spoken 即使 and grants the case only for the sake of the talk
+
+# HSK 6 | Намёки и вежливость
+Понять скрытый отказ | ask what we will see really means | decide how to answer
+Попросить косвенно | hint that the window is open | understand the hint
+Сохранить лицо другому | correct a boss without shame | thank for the tact
+Выбрать уровень вежливости | ask how to address an older person | ask how to begin a letter
++ 啦 and 嘛
+= На самом деле всё же: 倒是 | person or thing + 倒是 + statement | 倒是 admits one good point against what was expected
+
+# HSK 6 | Публичная речь
+Подготовить тост | ask for whom the toast is | cut it to one minute
+Справиться с волнением | say what you fear most | practice before one listener
+Удержать внимание | ask where the listeners got lost | begin with a story
+Ответить на вопрос из зала | ask to repeat the question | say honestly that you do not know
++ 一番; 恰好
+= Невольно: 不禁 | person + 不禁 + verb | 不禁 says that somebody cannot help doing or feeling it
+
+# HSK 6 | Проекты
+Разделить большую задачу | ask where to begin | break it into three parts
+Сообщить о задержке | say what is late | offer a new date
+Оценить риски | ask what can go wrong | ask how to notice it early
+Закончить проект | ask what remains | say what to do better next time
++ 到…为止
+= Или одно, или другое: 要么 | 要么 A, 要么 B | 要么 names two choices and leaves no third
+
+# HSK 6 | Руководство людьми
+Дать задание | say what the result should be | ask what the other needs for it
+Похвалить по делу | say what exactly was good | say what it changed
+Поговорить о плохой работе | ask what gets in the way | agree on a date to look again
+Довериться сотруднику | ask why the boss does everything alone | hand over one task
++ 看你的了; 到我头上来了
+= Все, кто: 凡是…都… | 凡是 + noun phrase, 都 + verb | it covers every case without exception
+
+# HSK 6 | Конфликты
+Выслушать обе стороны | ask each what happened | find where the stories meet
+Снизить накал | ask to talk later | come back calm
+Попросить посредника | explain the quarrel to a third person | ask for a fair way out
+Восстановить доверие | ask what is needed to begin again | promise one clear thing
++ 放着好好的日子不过
+= Ясно же, что: 明明 | 明明 + fact, contrast | 明明 says that the fact is plain, yet somebody acts or speaks against it
+
+# HSK 6 | Переговоры
+Открыть переговоры | say what each side wants | agree what to discuss first
+Обсудить цену большой партии | ask for a discount for a thousand pieces | ask for faster payment
+Обсудить сроки | say why the date is too early | agree on two steps
+Закрыть сделку | repeat the terms | shake hands
++ 卷
+= Опять и опять: 一再 и 再三 | 一再 or 再三 + verb | both mean again and again, and 再三 may also follow the verb, as in 考虑再三
+
+# HSK 6 | Договоры
+Прочитать договор | ask what one point means | ask what happens if somebody leaves early
+Изменить условие | say which point does not suit | offer other words
+Подписать | check the names and dates | ask for a copy for each side
+Нарушить срок | say why the date was missed | agree how to make up for it
++ 该谁的归谁
+= Разве что: 除非…否则… | 除非 + the only condition, 否则 + what happens without it | 除非 names the one case that would change the result
+
+# HSK 6 | Закон и права
+Узнать свои права | ask what the shop must do | ask where to complain
+Посоветоваться с юристом | tell the matter in short | ask what the chances are
+Стать свидетелем | ask whether you must come | say only what you saw
+Поспорить о справедливости | ask whether the rule is fair | ask whom it protects
++ 涨了又涨
+= Имена на 化 и 性 | word + 化, word + 性 | 化 makes a change out of a word, as in 现代化, and 性 a quality, as in 重要性
+
+# HSK 6 | Экономика вокруг нас
+Поговорить о ценах | ask what has become dearer | ask how the family copes
+Поговорить о ценах на жильё | ask why young people rent | ask when it is better to buy
+Обсудить работу будущего | ask which jobs disappear | ask which new ones come
+Объяснить спрос и предложение | ask why flowers cost more in February | find another example
++ 买了就买了
+= Да ладно и решено: 算了 и 得了 | sentence + 算了 or 得了 | both close a matter, 算了 gives it up and 得了 settles for something
+
+# HSK 6 | Личные финансы
+Составить бюджет | ask where the money goes | choose what to cut
+Поговорить о кредите | ask what the bank wants | ask how many years it takes
+Начать откладывать | ask how much a month | ask what it is for
+Разделить расходы | ask how friends split a trip | settle who owes whom
++ 特 and 较为
+= Нарочно ради этого: 特意 и 特地 | person + 特意 or 特地 + verb | they say that something was done just for this purpose or this person
+
+# HSK 6 | Общество потребления
+Купить и пожалеть | ask why the other bought it | think how to wait a day next time
+Жить с меньшим | ask what the other gave away | ask what is really missed
+Поговорить о брендах | ask what one pays for | compare two shirts
+Отличить нужду от желания | ask what happens without it | cross out one thing
++ 听他说得
+= Неожиданно: 不料 | expectation, 不料 + what happened | 不料 opens the second part, and things go against the plan
+
+# HSK 6 | Реклама
+Разобрать рекламу | ask what it really promises | ask whom it speaks to
+Придумать лозунг | ask what makes the product special | choose the shorter one
+Обсудить рекламу у блогера | ask whether it is honest | ask how to tell
+Запустить рекламу | ask where the customers are | ask what it brought
++ 超, 反 and 无 before a noun
+= Письменное 于 | verb or adjective + 于 + place, time or comparison | 于 stands after the verb in written Chinese, as in 生于一九九零年
+
+# HSK 6 | Медиа и правда
+Сравнить два источника | ask what each paper says | ask what both leave out
+Распознать подделку | ask what is strange in the picture | look for the first source
+Поговорить о пристрастности | ask how the headline colors the story | say it in neutral words
+Дать интервью | ask what may be written | correct a wrong quotation
++ 型 and 式 after a noun
+= Чтобы: 以便 | sentence, 以便 + aim | 以便 opens the second part and names what becomes possible
+
+# HSK 6 | Наука
+Объяснить опыт | ask what was tested | ask how it came out
+Поговорить об открытии | ask what is new about it | ask what it can be used for
+Усомниться в выводе | ask how many people took part | ask what else could explain it
+Заинтересовать ребёнка наукой | ask why the sky is blue | try a small test at home
++ 异常; 一同
+= Наконец-то и с трудом: 总算 и 好不容易 | 总算 or 好不容易 + verb | 总算 says that it worked at last, 好不容易 that it was hard
+
+# HSK 6 | Искусственный интеллект
+Поручить задачу машине | ask what it does well | ask what must be checked
+Поговорить о доверии к машине | ask whether to believe its answer | find a mistake in it
+Обсудить учёбу с помощником | ask where help ends and cheating begins | agree on a rule
+Представить мир через десять лет | ask what people will still do themselves | say what you would never hand over
++ 滴 and 扇
+= Хотя: 虽…却… | 虽 + fact, 却 + contrast | the written short form of 虽然…但是…, and 却 stands after the doer
+
+# HSK 6 | Космос
+Поговорить о полёте на Луну | ask what people look for there | ask whether the other would go
+Объяснить расстояния | ask how long light travels | find a simple comparison
+Обсудить жизнь на других планетах | ask whether we are alone | ask what we would say first
+Поспорить о цене космоса | ask whether the money is well spent | name what it gave us
++ 东一个, 西一个; 亚 and 准 before a noun
+= Как и прежде: 仍旧 и 依旧 | 仍旧 or 依旧 + verb or adjective | both say that a state has not changed in spite of time or events
+
+# HSK 6 | Медицина и выбор
+Обсудить операцию | ask how risky it is | ask whether there is another way
+Попросить второе мнение | say what the first doctor said | ask what this one sees differently
+Поговорить о прививках | ask what the other has heard | sort fact from fear
+Обсудить тайну болезни | ask whether to tell the patient | think what one would want oneself
++ 一时; 不时
+= Всегда так было: 一向 | 一向 + verb or adjective | 一向 names a habit or a quality that holds from the past until now
+
+# HSK 6 | Город будущего
+Обсудить стройку | ask who wins from the new road | ask who loses
+Спроектировать двор | ask what children need | ask what old people need
+Сберечь старый квартал | ask why it should stay | look for a new use
+Поговорить о транспорте без машин | ask how people would get around | ask what to do with parking lots
++ 好一个; 枝
+= То, что: 所 + глагол + 的 | 所 + verb + 的 + noun | 所 before the verb makes a written phrase for what is done, as in 我所知道的
+
+# HSK 6 | Литература
+Прочитать стихотворение | ask what picture it paints | ask which word matters most
+Поговорить о классическом романе | ask why people still read it | ask with whom to begin
+Перевести строку | ask what gets lost | choose between exact and beautiful
+Написать рассказ | ask who tells the story | ask which ending is better
++ 不急不慢
+= То так, то этак: 一时…一时… | 一时 A, 一时 B | two states change places in a short time
+
+# HSK 6 | Речь и диалекты
+Не понять местный говор | ask in which dialect somebody speaks | ask for standard Chinese
+Сравнить слова севера и юга | ask how people there say it | find a funny difference
+Поговорить об акценте | ask where the accent is from | say that it sounds good
+Выучить слово из диалекта | ask how to say thank you there | use it in a shop
++ 左一句右一句
+= Недолго думая: 干脆 | 干脆 + verb | 干脆 is a quick and firm decision after other ways did not work
+
+# HSK 6 | Поговорки
+Сравнить английскую и китайскую поговорки | ask for a saying about patience | find one with the same sense
+Поспорить с поговоркой | ask whether it is always true | tell a case against it
+Утешить поговоркой | say that good may come of bad | hear what came of it
+Понять поговорку старших | ask what grandfather meant | ask when he said it
++ 早不来, 晚不来; 好你个老王
+= Другие и я сам: 人家 | 人家 + verb | 人家 is other people or a certain person, and in soft speech the speaker
+
+# HSK 6 | Жизнь между двумя странами
+Рассказать о первом годе за границей | ask what was hardest | ask who helped
+Поговорить о тоске по дому | ask what is missing here | cook something from home
+Объяснить, где дом | ask where the other feels at home | ask what makes it so
+Вырастить двуязычного ребёнка | ask who speaks which language | ask what to do when the child mixes them
++ 想这想那; 赶忙
+= Будь то…или: …也好，…也好 | A 也好, B 也好, 都 + result | whichever of the two, the result is the same
+
+# HSK 6 | Одиночество и общение
+Заметить, что человек одинок | ask how the other spends the evenings | invite the other to join in
+Найти свой круг в новом городе | ask where one meets people | go somewhere together the first time
+Побыть одному с пользой | ask why the other likes to travel alone | ask when it becomes too quiet
+Написать первым после долгого молчания | ask how to begin after years | read the answer together
++ 偷偷
+= Насквозь: 透了 | adjective or verb + 透了 | 透了 says that it is so to the very end, mostly about bad things
+
+# HSK 6 | Еда, земля и энергия
+Проверить, что ешь | ask what is written on the package | ask how long it keeps
+Поговорить о солнце и ветре | ask where the power of a town comes from | ask what happens at night
+Пережить наводнение | ask how the town was warned | ask how it was built up again
+Рассказать о реке и горах | ask where the Yellow River begins | ask why it is yellow
++ 根 and 串
+= Большей частью: 大都 | group + 大都 + verb | 大都 means most of them, and the group stands before it
+
+# HSK 6 | Счастье
 Спросить, что делает счастливым | ask what a good day is | ask what is not needed for it
 Поговорить о деньгах и счастье | ask how much is enough | tell of somebody content with little
 Научиться благодарить | ask what was good today | thank somebody long forgotten
 Простить | ask whether to forgive | say what it changes
-= Пусть даже: 哪怕…也… | 哪怕 + extreme case, 也 + result | it is the spoken form of 即使 and likes the most extreme case
-# Взгляд вперёд
++ 那倒是; 好容易
+= Одно вызвало другое: 把 без человека | cause + 把 + person + verb + result | in this use of 把 a thing or an event makes somebody feel or become so, as in 这件事把他急坏了
+
+# HSK 6 | Взгляд вперёд
 Поставить цель на год | ask what matters most this year | choose the first month
 Написать письмо себе будущему | ask what to tell oneself | ask what to ask
 Поговорить о том, что оставить детям | ask what the other wants to pass on | ask what the children want
 Принять неизвестность | ask how to plan when all changes | say what stays true
-= Подводя итог: 总之 | points, 总之 + conclusion | 总之 opens the last sentence, which gathers what was said before
-# Итоги пути
++ 说归说, 做归做
+= Да будет так: …就…了 | verb + 了 + 就 + verb + 了 | the same verb twice accepts what has happened, as in 错了就错了
+
+# HSK 6 | Итоги пути
 Рассказать, как учил китайский | ask how it began | ask what helped most
 Посоветовать новичку | ask what to learn first | say which mistakes are normal
 Поспорить о трудной теме по-китайски | say what you think of slow life | answer the other's objection
 Решить, что дальше | ask what the other wants to do with Chinese | plan the next year
-= Живой порядок слов: тема впереди | topic, comment | the known thing comes first and then what is said about it, as in 这本书我看过
++ 你看你
+= Слово за словом: порядок частей длинного предложения | time, place, cause, then doer and verb | written Chinese puts the frame first and the main point last
