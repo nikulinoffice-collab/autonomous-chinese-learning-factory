@@ -1,0 +1,542 @@
+[
+{
+"n": 1,
+"model": "openai/gpt-oss-120b",
+"answer": {
+"title": "How to greet and learn names",
+"english": [
+"Li Ming: Your name?",
+"Wang Fang: I'm Wang Fang, you?",
+"Li Ming: I'm Li Ming.",
+"Wang Fang: Nice meeting."
+],
+"dialogs": [
+[
+"你好，你叫?",
+"Your name?"
+],
+[
+"我叫，你呢?",
+"I'm Wang Fang, you?"
+],
+[
+"我叫。",
+"I'm Li Ming."
+],
+[
+"很高兴认识你。",
+"Nice meeting."
+]
+],
+"words": [
+[
+"你",
+"you"
+],
+[
+"好",
+"hello"
+],
+[
+"叫",
+"called"
+],
+[
+"我",
+"I"
+],
+[
+"很",
+"very"
+],
+[
+"高兴",
+"glad"
+],
+[
+"认识",
+"meet"
+]
+]
+}
+},
+{
+"n": 2,
+"model": "nvidia/nemotron-3.5-super-vl:free",
+"answer": {
+"english": [
+"Li Ming: Hello, I am Li Ming.",
+"Wang Fang: Hello, I am Wang Fang.",
+"Li Ming: What's your name?",
+"Wang Fang: My name is Wang Fang."
+],
+"dialogs": [
+[
+"你好，我是李明。",
+"Li Ming: Hello, I am Li Ming."
+],
+[
+"你好，我是王芳。",
+"Wang Fang: Hello, I am Wang Fang."
+],
+[
+"你叫什么？",
+"Li Ming: What's your name?"
+],
+[
+"我是王芳。",
+"Wang Fang: My name is Wang Fang."
+]
+],
+"words": [
+[
+"好",
+"good"
+],
+[
+"是",
+"am"
+],
+[
+"你",
+"you"
+],
+[
+"叫",
+"call"
+],
+[
+"什么",
+"what"
+],
+[
+"我",
+"I"
+]
+],
+"title": "How to Say Your Name"
+}
+},
+{
+"n": 3,
+"model": "particle-ai/particle-1:free",
+"answer": {
+"status": 429
+}
+},
+{
+"n": 4,
+"model": "google/gemma-4-31b-it:free",
+"answer": {
+"status": 429
+}
+},
+{
+"n": 5,
+"model": "google/gemma-4-26b-a4b-it:free",
+"answer": {
+"status": 429
+}
+},
+{
+"n": 6,
+"model": "nvidia/nemotron-3.5-super-vl:free",
+"answer": {
+"english": [
+"Li Ming: Hello, I am Li Ming. What is your name? ",
+"Wang Fang: Hello, I am Wang Fang. What is your name?",
+"Li Ming: Nice to meet you.",
+"Wang Fang: Nice to meet you too."
+],
+"dialogs": [
+[
+"你好，我是李明。你叫什么？",
+"Hello, I am Li Ming. What is your name?"
+],
+[
+"你好，我是王芳。你叫什么？",
+"Hello, I am Wang Fang. What is your name?"
+],
+[
+"很高兴认识你。",
+"Nice to meet you."
+],
+[
+"我也很高兴认识你。",
+"Nice to meet you too."
+]
+]
+}
+},
+{
+"n": 7,
+"model": "nvidia/nemotron-3.5-super-vl:free",
+"answer": {
+"english": [
+"Li Ming: Hello, I am Li Ming. I am American.",
+"Wang Fang: Hello, I am Wang Fang. I am Chinese.",
+"Li Ming: You are Wang Fang.",
+"Wang Fang: You are Li Ming."
+],
+"dialogs": [
+[
+"你好，我是李明。我是美国人。",
+"Li Ming: Hello, I am Li Ming. I am American."
+],
+[
+"你好，我是王芳。我是中国人。",
+"Wang Fang: Hello, I am Wang Fang. I am Chinese."
+],
+[
+"你是王芳。",
+"Li Ming: You are Wang Fang."
+],
+[
+"你是李明。",
+"Wang Fang: You are Li Ming."
+]
+]
+}
+},
+{
+"n": 8,
+"model": "nvidia/nemotron-3.5-super-vl:free",
+"answer": {
+"english": [
+"Li Ming: Hello, I am Li Ming.",
+"Wang Fang: Hello, I am Wang Fang.",
+"Li Ming: What's your name?",
+"Wang Fang: I am Wang Fang."
+],
+"dialogs": [
+[
+"你好，我是李明。",
+"Li Ming: Hello, I am Li Ming."
+],
+[
+"你好，我是王芳。",
+"Wang Fang: Hello, I am Wang Fang."
+],
+[
+"你叫什么？",
+"Li Ming: What's your name?"
+],
+[
+"我是王芳。",
+"Wang Fang: I am Wang Fang."
+]
+]
+}
+},
+{
+"n": 9,
+"model": "openai/gpt-oss-20b",
+"answer": {
+"english": [
+"Li Ming: Hello, what's your name?",
+"Wang Fang: I'm Wang Fang, and you?",
+"Li Ming: I'm Li Ming.",
+"Wang Fang: Nice to meet you."
+],
+"dialogs": [
+[
+"你好，你叫什么？",
+"Li Ming: Hello, what's your name?"
+],
+[
+"我叫王芳，你呢？",
+"Wang Fang: I'm Wang Fang, and you?"
+],
+[
+"我叫李明。",
+"Li Ming: I'm Li Ming."
+],
+[
+"很高兴认识你。",
+"Wang Fang: Nice to meet you."
+]
+]
+}
+},
+{
+"n": 10,
+"model": "nvidia/nemotron-3.5-super-vl:free",
+"answer": {
+"english": [
+"Li Ming: How are you? ",
+"Wang Fang: Fine, thanks. And you?",
+"Li Ming: Fine too.",
+"Wang Fang: See you later."
+],
+"dialogs": [
+[
+"你好吗？",
+"Li Ming: How are you?"
+],
+[
+"很好，谢谢。你呢？",
+"Wang Fang: Fine, thanks. And you?"
+],
+[
+"我也很好。",
+"Li Ming: Fine too."
+],
+[
+"再见。",
+"Wang Fang: See you later."
+]
+]
+}
+},
+{
+"n": 11,
+"model": "nvidia/nemotron-3.5-super-vl:free",
+"answer": {
+"dialogs": [
+[
+"我叫安娜。",
+"My name is Anna."
+]
+]
+}
+},
+{
+"n": 12,
+"model": "nvidia/nemotron-3.5-super-vl:free",
+"answer": {
+"english": [
+"Li Ming: Hello! How are you? Wang Fang: I am fine, thanks! Li Ming: Fine!"
+],
+"dialogs": [
+[
+"你好，你好吗？",
+"Li Ming: Hello! How are you?"
+],
+[
+"我很好，谢谢！",
+"Wang Fang: I am fine, thanks!"
+],
+[
+"我也很好。",
+"Li Ming: Fine!"
+]
+]
+}
+},
+{
+"n": 13,
+"model": "nvidia/nemotron-3.5-super-vl:free",
+"answer": {
+"english": [
+"Li Ming: Hello! How are you?",
+"Wang Fang: I'm fine, thanks. And you?",
+"Li Ming: I'm fine too. Nice to meet you.",
+"Wang Fang: Nice to meet you too."
+],
+"dialogs": [
+[
+"你好，你好吗？",
+"Li Ming: Hello! How are you?"
+],
+[
+"我很好，谢谢。你呢？",
+"Wang Fang: I'm fine, thanks. And you?"
+],
+[
+"我也很好。很高兴认识你。",
+"Li Ming: I'm fine too. Nice to meet you."
+],
+[
+"我也很高兴认识你。",
+"Wang Fang: Nice to meet you too."
+]
+]
+}
+},
+{
+"n": 14,
+"model": "nvidia/nemotron-3.5-super-vl:free",
+"answer": {
+"english": [
+"Li Ming: Hello, I am Li Ming.",
+"Wang Fang: Hello, I am Wang Fang.",
+"Li Ming: Your name is Wang Fang.",
+"Wang Fang: Yes, my name is Wang Fang."
+],
+"dialogs": [
+[
+"你好，我是李明。",
+"Li Ming: Hello, I am Li Ming."
+],
+[
+"你好，我是王芳。",
+"Wang Fang: Hello, I am Wang Fang."
+],
+[
+"你叫王芳。",
+"Li Ming: Your name is Wang Fang."
+],
+[
+"对，我是王芳。",
+"Wang Fang: Yes, my name is Wang Fang."
+]
+],
+"words": [
+[
+"好",
+"good"
+],
+[
+"你",
+"you"
+],
+[
+"我",
+"I"
+],
+[
+"叫",
+"called"
+],
+[
+"是",
+"am"
+],
+[
+"名",
+"name"
+]
+],
+"title": "How to Say Your Name"
+}
+},
+{
+"n": 15,
+"model": "openai/gpt-oss-120b",
+"answer": {
+"english": [
+"Li Ming: What's your name?",
+"Wang Fang: I'm Wang Fang.",
+"Li Ming: I'm Li Ming.",
+"Wang Fang: Nice to meet you."
+],
+"dialogs": [
+[
+"你，叫什么名字？",
+"Li Ming: What's your name?"
+],
+[
+"我，叫王芳。",
+"Wang Fang: I'm Wang Fang."
+],
+[
+"我，叫李明。",
+"Li Ming: I'm Li Ming."
+],
+[
+"很高兴，认识你。",
+"Wang Fang: Nice to meet you."
+]
+]
+}
+},
+{
+"n": 16,
+"model": "nvidia/nemotron-3.5-super-vl:free",
+"answer": {
+"english": [
+"Li Ming: Hello! How are you? Wang Fang: I'm fine, thank you. Li Ming: How about you? Wang Fang: I'm fine too."
+],
+"dialogs": [
+[
+"你好，你好吗？",
+"Li Ming: Hello! How are you?"
+],
+[
+"我很好，谢谢。",
+"Wang Fang: I'm fine, thank you."
+],
+[
+"你呢？",
+"Li Ming: How about you?"
+],
+[
+"我也很好。",
+"Wang Fang: I'm fine too."
+]
+]
+}
+},
+{
+"n": 17,
+"model": "nvidia/nemotron-3.5-super-vl:free",
+"answer": {
+"dialogs": [
+[
+"你叫什么名字",
+"What's your name?"
+]
+]
+}
+},
+{
+"n": 18,
+"model": "nvidia/nemotron-3.5-super-vl:free",
+"answer": {
+"english": [
+"Li Ming: Hello! How are you?",
+"Wang Fang: I'm fine, thank you. And you?",
+"Li Ming: I'm fine too. Nice to meet you.",
+"Wang Fang: Nice to meet you too."
+],
+"dialogs": [
+[
+"你好，你好吗？",
+"Li Ming: Hello! How are you?"
+],
+[
+"我很好，谢谢。你呢？",
+"Wang Fang: I'm fine, thank you. And you?"
+],
+[
+"我也很好。很高兴认识你。",
+"Li Ming: I'm fine too. Nice to meet you."
+],
+[
+"我也很高兴认识你。",
+"Wang Fang: Nice to meet you too."
+]
+]
+}
+},
+{
+"n": 19,
+"model": "openai/gpt-oss-120b",
+"answer": {
+"english": [
+"Li Ming: Hello, how are you?",
+"Wang Fang: I am very good.",
+"Li Ming: Are you busy?",
+"Wang Fang: I am not busy."
+],
+"dialogs": [
+[
+"你好，你好吗？",
+"Hello, how are you?"
+],
+[
+"我很好。",
+"I am very good."
+],
+[
+"你忙吗？",
+"Are you busy?"
+],
+[
+"我不忙。",
+"I am not busy."
+]
+]
+}
+}
+]
