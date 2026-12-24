@@ -332,10 +332,12 @@ def settle(z, words):
         elif w == "心得" and re.search("[开伤担小热耐粗细]$", said):
             out[at + 1] = "de"
         elif w == "为":
-            if re.search("以[^为]+$|[称视选分变定改译化作成认列评聘]$", said) or "所" in words[k:]:
+            if rest.startswith("的是"):  # 他努力工作, 为的是孩子
+                sound = "wèi"
+            elif re.search("以[^为]+$|(?<![工合写动])[称视选分变定改译化作成认列评聘]$", said) or "所" in words[k:]:
                 sound = "wéi"
             elif after:
-                sound = "wèi" if re.match(PERSON + "|的是", rest) or any("v" in kind(x) for x in words[k + 1 :]) else "wéi"
+                sound = "wèi" if re.match(PERSON, rest) or any("v" in kind(x) for x in words[k + 1 :]) else "wéi"
         elif w == "长":
             if re.match("[大高胖得成满出]", rest):
                 sound = "zhǎng"

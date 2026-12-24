@@ -46,6 +46,7 @@ def test_right_sentences_pass_every_check(number, good, bad):
     ("妈妈高兴地说", "mā ma gāo xìng de shuō"), ("我用不着", "wǒ yòng bù zháo"), ("门开着", "mén kāi zhe"), ("为了你", "wèi le nǐ"), ("他当选为班长", "tā dāng xuǎn wéi bān zhǎng"),
     ("他穿着红衣服", "tā chuān zhe hóng yī fu"), ("把手给我", "bǎ shǒu gěi wǒ"), ("衣服很脏", "yī fu hěn zāng"), ("那个教堂很大", "nà ge jiào táng hěn dà"),
     ("一场足球比赛", "yì chǎng zú qiú bǐ sài"), ("他受过教育", "tā shòu guo jiào yù"), ("出了事", "chū le shì"),
+    ("我早来为的是见你", "wǒ zǎo lái wèi de shì jiàn nǐ"), ("他努力工作为的是孩子", "tā nǔ lì gōng zuò wèi de shì hái zi"), ("他工作为我们大家", "tā gōng zuò wèi wǒ men dà jiā"), ("他被称为老师", "tā bèi chēng wéi lǎo shī"),
 ])
 def test_the_words_around_a_character_decide_its_reading(z, want):
     assert agents.reading(z) == want
