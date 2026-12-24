@@ -181,7 +181,7 @@ def test_the_free_words_of_a_rule_include_those_of_its_pattern():
     assert {"把", "一下"} <= {*course_map.pieces(RULES[355][1])}
 
 
-# 1. The whole way through the factory of two lessons that could never end. The answers are written by hand.
+# 1. The whole way through the factory of three lessons that could never end. The answers are written by hand.
 @pytest.mark.parametrize("step,title,talk1,talk2,grammar,examples", [
     (136, "How to Praise Good Chinese",
      [["你的中文说得真好", "Your Chinese is really good."], ["谢谢，我说得最慢", "Thanks, I'm the slowest speaker."], ["学中文有意思吗", "Is learning Chinese fun?"], ["很有意思，我学得很快", "It's fun, and I learn fast."]],
@@ -193,9 +193,14 @@ def test_the_free_words_of_a_rule_include_those_of_its_pattern():
      [["你买过这条裤子吗", "Have you ever bought these pants?"], ["买过，花了五块钱", "I have, they cost five yuan."], ["妈妈让你买过吗", "Did your mom ever let you buy them?"], ["没有，她不喜欢", "No, she doesn't like them."]],
      "过 after a verb says that somebody has done it at least once.",
      [["我没自己做过饭", "I have never cooked by myself."], ["他八点起来过", "He once got up at eight."]]),
+    (438, "How to Plan Your Evening",
+     [["你晚上是否写日记", "Do you write in your diary at night?"], ["首先吃晚餐，其次写日记", "First I have dinner, second I write in my diary."], ["最后呢，你做什么", "And last, what do you do?"], ["最后我说晚安", "Last, I say good night."]],
+     [["怎么找一个好日子", "How do I find a good day?"], ["首先看月份，其次看日期", "First look at the month, second at the date."], ["最后呢，看什么", "And last, what do I look at?"], ["最后看日常工作", "Last, look at your daily work."]],
+     "首先 opens a list of points that go in order.",
+     [["首先要多听，其次要多说", "First listen a lot, second speak a lot."], ["最后要多写", "Last, write a lot."]]),
 ])
 def test_a_lesson_about_a_small_word_can_be_finished(tool, step, title, talk1, talk2, grammar, examples):  # noqa: F811
-    answers = [{"title": title, "dialogs": talk1}, {"dialogs": talk2}, {"grammar": grammar, "homework": "Tell a friend about your day", "examples": examples}, FINE, OK]
+    answers = [{"title": title, "dialogs": talk1}, {"dialogs": talk2}, {"grammar": grammar, "homework": "Tell a friend about your day", "examples": examples}, FINE, OK, OK]
     data, sent, passed, plan, _ = run(tool, answers, step)
-    assert passed and len(sent) == 5, sent[-1]
+    assert passed and len(sent) == (6 if step == 438 else 5), sent[-1]  # the reviewer reads a long lesson in two parts
     assert dict(data["body"]["words"]) == plan["meanings"] and data["body"]["grammar"] == grammar

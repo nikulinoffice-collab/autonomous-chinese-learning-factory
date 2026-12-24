@@ -18,7 +18,7 @@ WEEK_ONE = [["你好", "你", "叫", "什么", "名字", "我", "呢"], ["很", 
 def course(steps, chosen=()):
     """Released lessons up to this step. The words come from the start list and the syllabus, or as chosen."""
     chosen = list(chosen)
-    pool = [*starter.GLOSS, *(z for z, n in sorted(hsk.table().items(), key=lambda x: x[1]) if n and len(z) <= 4)]
+    pool = [*starter.GLOSS, *(z for z, n in sorted(hsk.table().items(), key=lambda x: x[1]) if n and len(z) <= 4 and z != "嗯")]
     history, mem = [], {}
     for step in range(steps):
         plan, review = course_engine.select_material(course_engine.target(step), history, mem)
