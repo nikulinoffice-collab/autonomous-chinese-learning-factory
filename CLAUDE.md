@@ -45,6 +45,7 @@
 - Звук: `aura.py` (английский), `yunxi.py` (китайский), `tones.py`, `audio_qc.py`.
 - Работа и выпуск: `autonomous.py`, `recovery.py`, `watchdog.py`, `distribution.py`.
 - База и бот: `supabase/migrations`, `supabase/functions`. Проба на настоящих моделях: `scripts/script_trial.py`.
+- Уроки, написанные Claude по карте (решение владельца 24 декабря, см. начало `docs/TASKS.md`): `lessons/`, проверка `tests/test_written_lessons.py`. В код фабрики их не вписывать.
 - `docs/STEP*.md` это история решений. Читать только нужный файл, более новый важнее.
 
 ## Тесты
