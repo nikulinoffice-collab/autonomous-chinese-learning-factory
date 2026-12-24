@@ -62,7 +62,7 @@ def test_every_written_lesson_is_accepted_unchanged(tool):  # noqa: F811
         if plan["kind"] != "learn":
             review = course_engine.select_due(n, mem, 7, {z for z, _ in body["words"]})
         assert plan["goals"] == course_map.lesson(n - 1)["goals"]
-        unit = agents.parse(json.dumps(body), review, plan | {"policy": 152}, data["marks"])
+        unit = agents.parse(json.dumps(body), review, plan | {"policy": 152}, data.get("marks"))
         blocks = lesson_script(n, unit)
         estimate(blocks)
         assert script_qa.audit(n, blocks, unit)["quiz"] >= 4
