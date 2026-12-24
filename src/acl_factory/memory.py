@@ -169,6 +169,7 @@ def approved(job):
                 "course_map.txt",
                 "hsk.py",
                 "hsk.txt",
+                "official.json",
                 "lesson_v2.py",
                 "standard.json",
                 "neutral.json",

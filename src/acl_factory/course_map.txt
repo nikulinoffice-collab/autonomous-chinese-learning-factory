@@ -5,7 +5,7 @@
 ; Дни 1–5, всегда пять уроков: сначала уроки с новыми словами, потом уроки грамматики.
 ; умение | цель первого разговора | цель второго разговора
 ; + мелкие формы для грамматической части этих уроков (older forms again: новых нет, повторение)
-; = урок грамматики: название | образец | правило по-английски
+; = урок грамматики: название | образец | правило по-английски | как узнать правило в предложении (знаки объяснены в course_map.py), если одних слов из названия мало
 ; ~ день 6, практика: раздел экзамена и материал. День 7: проверка недели, её фабрика строит сама.
 ; > неделя без новых слов: какие разделы экзамена тренирует каждый из семи уроков, старые слова выбирает фабрика.
 ; Ниже разделы экзамена по официальным образцам: L слушание, R чтение, W письмо, S говорение.
@@ -76,7 +76,7 @@
 Сказать, кто ты | ask whether the other is a teacher | find out that both are students
 Спросить, занят ли человек | ask whether the other is busy | find out that the other is resting
 + 我, 你, 您, 他, 她 with 们; 什么; 你呢; 小 before a family name
-= Кто есть кто: 是 | A 是 B | 是 links two nouns, as in 我是学生, and is not used before an adjective alone
+= Кто есть кто: 是 | A 是 B | 是 links two nouns, as in 我是学生, and is not used before an adjective alone | 是
 ~ L1 greetings and names | R1 name cards
 
 # HSK 1 | Откуда ты и что любишь
@@ -85,7 +85,7 @@
 Сказать, что тебе нравится | ask whether the other likes Chinese tea | find out that both like it
 Предложить поесть | ask what the other wants to eat | offer rice or noodles
 + 哪国人 with 哪; 也; 吧; 想 and 要
-= Вопрос с 吗 | sentence + 吗 | 吗 at the end turns a statement into a yes or no question, the word order stays the same
+= Вопрос с 吗 | sentence + 吗 | 吗 at the end turns a statement into a yes or no question, the word order stays the same | 吗
 ~ L2 countries and drinks | R2 a student card with a name and a country
 
 # HSK 1 | Вещи и люди вокруг
@@ -94,7 +94,7 @@
 Сказать, чья вещь | ask whose cup this is | give it back to its owner
 Сказать, чего у тебя нет | ask whether the other has water | say that you have none and offer tea
 + 这个 and 那些; 谁; 大家; 没有
-= Отрицание: 不 и 没 | 不 + verb or adjective, 没 + 有 | 不 goes right before the word it denies, but 有 takes 没
+= Отрицание: 不 и 没 | 不 + verb or adjective, 没 + 有 | 不 goes right before the word it denies, but 有 takes 没 | 不 / 没 / 没有
 ~ L3 things on a table | R3 labels on things at home
 
 # HSK 1 | Семья и возраст
@@ -112,7 +112,7 @@
 Назвать день недели | ask what day it is today | ask what day tomorrow is
 Договориться о встрече | ask whether the other has time tomorrow | agree on the hour
 + numbers up to 1000; 年, 月, 号, 星期; 点, 分, 半; 第
-= Место времени в предложении | person + time + verb | the time word stands before the verb, right after or before the person, never at the end
+= Место времени в предложении | person + time + verb | the time word stands before the verb, right after or before the person, never at the end | T … V|A
 ~ L1 phone numbers and hours | R1 a cinema board with days and times
 
 # HSK 1 | Куда идём и на чём
@@ -121,7 +121,7 @@
 Выбрать, на чём ехать | ask how the other goes to the hospital | decide to take a taxi
 Сказать, где ты сейчас | ask on the phone where the other is | say when you come home
 + 哪儿, 这儿, 那儿; 上, 下, 里, 外, 前, 后 with 边; 怎么 + verb; 坐车去 and 去买; 喂
-= Где что: 在 и 有 | thing + 在 + place, place + 有 + thing | 在 says where a known thing is, 有 says what there is at a place
+= Где что: 在 и 有 | thing + 在 + place, place + 有 + thing | 在 says where a known thing is, 有 says what there is at a place | 在 [^V]+ / 有 / 没有
 ~ L2 places and ways to get there | R2 train and plane numbers with times
 
 # HSK 1 | Покупки и еда
@@ -130,7 +130,7 @@
 Сказать, что дорого | say that it is too expensive | ask for a cheaper one
 Поесть в китайском кафе | ask what there is to eat | order dumplings and tea
 + 块 and 元; 太…了; 一些 and 一点儿; 给 + person + thing
-= Счётные слова: 个, 本, 杯, 件 | number + counting word + noun | a counting word stands between a number and a noun, and two of something is 两, not 二
+= Счётные слова: 个, 本, 杯, 件 | number + counting word + noun | a counting word stands between a number and a noun, and two of something is 两, not 二 | N C
 ~ L3 prices and fruit | R3 price tags
 
 # HSK 1 | Места вокруг
@@ -139,7 +139,7 @@
 Рассказать о магазине | ask whether the supermarket is good | ask what one can buy there
 Спросить, открыто ли | ask whether the bookshop is open now | ask when it opens tomorrow
 + 是不是 and 有没有 as a question; 非常 and 真
-= Да или нет: A不A | verb or adjective + 不 + the same word | the yes and the no stand side by side and 吗 is not added, as in 大不大
+= Да или нет: A不A | verb or adjective + 不 + the same word | the yes and the no stand side by side and 吗 is not added, as in 大不大 | ~(.{1,2})[不没]\1|(.)[不没]\2
 ~ L4 rooms and what is in them | R4 signs at a shop, a cinema and a hospital
 
 # HSK 1 | Повторение HSK 1: недели 1–8
@@ -169,7 +169,7 @@
 Позвать погулять | ask what the classmates do after class | ask whether the other comes along
 Сказать, что делаешь сейчас | ask on the phone what the other is doing | find out that the other is reading a book
 + 有的; 睡觉 and 起床
-= Прямо сейчас: 在 и 正在 | 在 or 正在 + verb + 呢 | the action is going on at this moment, and 呢 may also stand alone at the end
+= Прямо сейчас: 在 и 正在 | 在 or 正在 + verb + 呢 | the action is going on at this moment, and 呢 may also stand alone at the end | 正?在 V / V … 呢
 ~ L3 what people are doing now | R3 messages that invite to go out
 
 # HSK 1 | Работа
@@ -178,7 +178,7 @@
 Сказать, нравится ли работа | ask whether the other likes the job | say that you are very busy at work
 Рассказать о работе родных | ask where the older sister works | find out that she is a doctor
 + 都; 上班, 下班
-= Завершённое действие: 了 | verb + 了 + object | 了 after the verb says that the action is completed, usually with a counted object, as in 我买了两本书
+= Завершённое действие: 了 | verb + 了 + object | 了 after the verb says that the action is completed, usually with a counted object, as in 我买了两本书 | V 了 +
 ~ L4 jobs and working hours | R4 a few lines about a person's job
 
 # HSK 1 | Что едят в Китае
@@ -187,7 +187,7 @@
 Сказать, умеешь ли готовить | ask whether the other can cook | ask which dish the other can make
 Выпить чаю с хозяином | ask which tea the other likes | say that the tea is very good
 + 再; 还
-= Перемена: 了 в конце | sentence + 了 | 了 at the end says that things are different now, as in 我不想吃了
+= Перемена: 了 в конце | sentence + 了 | 了 at the end says that things are different now, as in 我不想吃了 | 了 $ / 了 [吗吧呢呀啊] $
 ~ L1 an order in a cafe | R1 a menu
 
 # HSK 1 | Пробный экзамен HSK 1
@@ -199,7 +199,7 @@
 Провести вечер с семьёй | ask what the family does after dinner | ask who cooks today
 + 每; 常, 经常, 有时候; 一起; 都八点了
 = Откуда и докуда: 从…到… | 从 A 到 B | 从 marks the start and 到 the end, for places and for time
-= Сразу после: 一…就… | 一 + first action, 就 + second action | the second action follows right after the first
+= Сразу после: 一…就… | 一 + first action, 就 + second action | the second action follows right after the first | 一|一下 … 就
 ~ L1 a day hour by hour | R1 a family's plan for the week | W1 days and times in the plan
 
 # HSK 2 | Дорога и транспорт
@@ -207,7 +207,7 @@
 Объяснить, где повернуть | ask where to turn | say what is on the left
 Поехать на автобусе | ask whether this bus goes to the train station | ask at which stop to get off
 + 往; 左 and 右 with 边 or 面; 从这儿走
-= Сюда и туда: 来 и 去 после глагола | verb + 来 or 去 | 来 is movement toward the speaker, 去 is movement away, as in 进来 and 出去
+= Сюда и туда: 来 и 去 после глагола | verb + 来 or 去 | 来 is movement toward the speaker, 去 is movement away, as in 进来 and 出去 | [进出回过上下起带拿送寄走跑买搬开拉打跳飞传][来去] / [进出回过上下起带拿送寄走跑买搬开拉打跳飞传] 来|去
 = Далеко ли: 离 | place + 离 + place + 远 or 近 | 离 measures how far one place is from another, as in 我家离学校很近
 ~ L2 the way to a place | R2 station signs and a map | W2 places on a map
 
@@ -216,8 +216,8 @@
 Рассказать о новом доме | ask what the new home is like | ask which room is the biggest
 Сравнить погоду | ask whether it is cloudy today | ask whether it is colder than yesterday
 + 间; 出来, 回去; 已经…了
-= Подробность о прошлом: 是…的 | 是 + time, place or manner + verb + 的 | it asks when, where or how something known to have happened was done
-= Что где стоит: 着 | place + verb + 着 + thing | 着 says how a thing stays in its place, as in 桌子上放着书
+= Подробность о прошлом: 是…的 | 是 + time, place or manner + verb + 的 | it asks when, where or how something known to have happened was done | 是 … V … 的 $ / 是 … V … 的 [吗呢吧] $ / 是 在|坐|跟|从|T|Q|怎么 … V 的
+= Что где стоит: 着 | place + verb + 着 + thing | 着 says how a thing stays in its place, as in 桌子上放着书 | 着
 ~ L3 the weather and a trip | R3 a few lines about a new home | W1 things in a room
 
 # HSK 2 | Одежда и внешность
@@ -226,7 +226,7 @@
 Описать человека | ask what a friend looks like | find that person in a crowd
 + 最; 红色的 without a noun; 这么 and 那么; 穿着; A 没有 B + adjective; 大一点儿; 条
 = Сравнение: 比 | A 比 B + adjective | 比 stands between the two things, and 很 is not used before the adjective
-= Или одно, или другое: 还是 | A + 还是 + B | 还是 offers a choice in a question, and 吗 is not added
+= Или одно, или другое: 还是 | A + 还是 + B | 还是 offers a choice in a question, and 吗 is not added | + 还是 +
 ~ L1 clothes and prices | R4 labels with colors and sizes | W2 the color and the price on a label
 
 # HSK 2 | Еда
@@ -234,8 +234,8 @@
 Оценить китайскую еду | ask what the other thinks of Chinese food | ask which dish the other likes most
 Сказать, вкусно ли получилось | ask how the cooked fish is | say that the husband cooks better
 + 什么的; 啊; 为什么
-= Как получается: 得 | verb + 得 + adjective | 得 after a verb introduces how well it is done, as in 说得很好
-= Почему: 因为…所以… | 因为 + cause, 所以 + result | the cause comes first, and either of the two words may be left out
+= Как получается: 得 | verb + 得 + adjective | 得 after a verb introduces how well it is done, as in 说得很好 | V|A 得 +
+= Почему: 因为…所以… | 因为 + cause, 所以 + result | the cause comes first, and either of the two words may be left out | 因为 / 所以
 ~ L2 an order and what people think of the food | R1 a menu with pictures | W1 food on a shopping note
 
 # HSK 2 | Здоровье
@@ -243,7 +243,7 @@
 Попросить лекарство | ask for something for a headache | ask how many times a day to take it
 Сказать, что стало лучше | ask whether the other feels better | thank for the care
 + 别; 次; 他头疼; 一包药
-= Как долго: время после глагола | verb + time | the length of time stands after the verb, as in 睡一小时
+= Как долго: время после глагола | verb + time | the length of time stands after the verb, as in 睡一小时 | V … N … 小时|分钟|天|年|月|星期|周|半|多 / V … 一会|半天|多久|很久|好久|几天 / V … 多长时间
 = Лучше так: 还是…吧 | 还是 + verb + 吧 | soft advice to take the better of two ways, as in 还是去医院吧
 ~ L3 a visit to the doctor | R2 how to take a medicine | W2 times and days on a medicine bag
 
@@ -252,8 +252,8 @@
 Рассказать о хобби | ask what the other does for fun | find a hobby that both have
 Рассказать, где был | ask whether the other has been to China | ask what was the most interesting there
 + 游泳, 跑步 and 跳舞; 跑得比我快; 跟; 就
-= Опыт: 过 | verb + 过 | 过 says that somebody has done it at least once in life, and the denial is 没 + verb + 过
-= Сделать немного: 看看 | verb + the same verb | the verb said twice sounds short and light, as in 看看 and 听听
+= Опыт: 过 | verb + 过 | 过 says that somebody has done it at least once in life, and the denial is 没 + verb + 过 | V 过
+= Сделать немного: 看看 | verb + the same verb | the verb said twice sounds short and light, as in 看看 and 听听 | D
 ~ L1 hobbies and plans | R3 a few lines about a trip | W1 an entry form for a run with a name, an age and a day
 
 # HSK 2 | Учёба
@@ -261,8 +261,8 @@
 Рассказать, где учился | ask where the other learned Chinese | ask how many years it took
 Рассказать о классе и о времени после уроков | ask how many students are in the class | ask what the children do after school
 + 自己; 慢慢地说; 这本书我看过
-= Итог действия: 完, 好, 懂, 会, 错 | verb + 完, 好, 懂, 会 or 错 | the word after the verb names the result, as in 听懂 and 写错
-= Какой именно: 的 после действия | verb phrase + 的 + noun | everything that describes the noun stands before it, as in 妈妈做的菜
+= Итог действия: 完, 好, 懂, 会, 错 | verb + 完, 好, 懂, 会 or 错 | the word after the verb names the result, as in 听懂 and 写错 | V 完|好|懂|会|错 / [听看学做写说读吃买](完|好|懂|会|错)
+= Какой именно: 的 после действия | verb phrase + 的 + noun | everything that describes the noun stands before it, as in 妈妈做的菜 | V 的 + / [穿戴住在坐站开说卖教会] … 的 +
 ~ L2 school and classes | R4 a study plan | W2 a form with a name, a class and a birthday
 
 # HSK 2 | Работа и вежливость
@@ -270,8 +270,8 @@
 Узнать фамилию | ask politely for the family name | ask how to address a teacher
 Похвалить и поблагодарить | praise the other's Chinese | thank for the help with the door
 + 名 and 位; 帮忙; 可能; 给 + person + verb
-= Попросить кого-то: 请, 让 и 叫 | 请, 让 or 叫 + person + verb | the person who is asked does the second action
-= Хотя и однако: 虽然…但是… | 虽然 + fact, 但是 or 但 + contrast | both words are used together, unlike in English
+= Попросить кого-то: 请, 让 и 叫 | 请, 让 or 叫 + person + verb | the person who is asked does the second action | 请|让|叫 + … V
+= Хотя и однако: 虽然…但是… | 虽然 + fact, 但是 or 但 + contrast | both words are used together, unlike in English | 虽然 …… 但是|但|可是|不过
 ~ L3 a request and a thank you | R1 a short note that begins with the person's title | W1 the place and the hours of a job
 
 # HSK 2 | Праздники и гости
@@ -279,8 +279,8 @@
 Подарить подарок | give a present | ask whether the other likes it
 Спросить, как встречают Новый год | ask where the other spends the New Year | ask what the family eats then
 + 送给; 高高兴兴; 万 and 好多
-= Вот-вот: 要…了, 快要…了 и 就要…了 | 要, 快要 or 就要 + verb + 了 | something happens very soon, and after a named time only 就要 fits
-= Примерное число: 几 и 多 | 几 + counting word, number + 多 + counting word | the number is not exact, 十几个 is 11 to 19 and 十多个 is a little over ten
+= Вот-вот: 要…了, 快要…了 и 就要…了 | 要, 快要 or 就要 + verb + 了 | something happens very soon, and after a named time only 就要 fits | 要|就要|快要|快 V|A|T … 了 $ / 快|快要 … 了 $
+= Примерное число: 几 и 多 | 几 + counting word, number + 多 + counting word | the number is not exact, 十几个 is 11 to 19 and 十多个 is a little over ten | 十?几十? C-点|号|岁|月 / N 多 C
 ~ L1 holiday wishes | R2 a New Year card | W2 a short wish on a card
 
 # HSK 2 | Пробный экзамен HSK 2
@@ -292,7 +292,7 @@
 Сказать, что ветрено или идёт снег | ask how the weather is at home | find out that it is snowing there
 Сравнить погоду дома и здесь | ask whether winters at home are colder | say which weather suits you
 + 比…更 and 比…还; 一会儿…一会儿…; 刚 and 刚刚; 极了; 东, 南, 西, 北; 有些
-= Начало и продолжение: 起来 и 下去 | verb or adjective + 起来 or 下去 | 起来 says that something begins and goes on, 下去 that it continues further
+= Начало и продолжение: 起来 и 下去 | verb or adjective + 起来 or 下去 | 起来 says that something begins and goes on, 下去 that it continues further | V|A 起来|下去 / .(起来|下去)
 ~ L1 the weather in two cities | W2 a sentence about your favorite season
 
 # HSK 3 | Дом
@@ -301,7 +301,7 @@
 Назвать мебель | ask what the other needs for a new home | ask where to put the chair
 Пригласить войти | welcome a guest at the door | offer a seat and a drink
 + 放在; 中间; 张, 把, 层; 需要; 其他 and 别的; 家 and 子 as word endings; 不大不小
-= Что сделать с вещью: 把 | person + 把 + thing + verb + result | 把 moves a known thing before the verb, and the verb needs a result or direction after it
+= Что сделать с вещью: 把 | person + 把 + thing + verb + result | 把 moves a known thing before the verb, and the verb needs a result or direction after it | 把 … V
 ~ R1 a short text about somebody's home | S2 a picture of a room
 
 # HSK 3 | По телефону
@@ -310,7 +310,7 @@
 Оставить сообщение | say that the person is out | leave a message for that person
 Обменяться контактами | ask for an e-mail address | ask to send the photos
 + …的话; 一直; 马上; …以前 and …以后; 不一会儿; 句 and 声; 怎样
-= Порядок действий: 先…再… | 先 + verb, 再 + verb | 先 marks the first action and 再 the next one
+= Порядок действий: 先…再… | 先 + verb, 再 + verb | 先 marks the first action and 再 the next one | 先 …… 再|然后
 ~ L2 a phone call with a message | W1 the message for a person who is out
 
 # HSK 3 | В ресторане
@@ -319,7 +319,7 @@
 Научиться есть палочками | show how to hold them | try to pick up a piece of meat
 Попросить счёт | ask for the bill | argue who pays
 + 或者; 碗 and 盘; 只 as only; 一共; 不怎么样
-= Кроме: 除了…以外 | 除了 A 以外, 都 or 还 | 都 leaves A out, 还 adds something to A
+= Кроме: 除了…以外 | 除了 A 以外, 都 or 还 | 都 leaves A out, 还 adds something to A | 除了 …… 都|还|也
 ~ R2 what people say about a restaurant | S2 a picture of people at a table
 
 # HSK 3 | Покупки
@@ -328,7 +328,7 @@
 Обменять покупку | say what is wrong with the shoes | ask for another pair
 Рассказать о покупке | ask where it was bought | ask how much cheaper it was there
 + 双; 公斤, 斤; 角, 毛
-= Ни капли: 一…也没 и 一点儿也不 | 一 + counting word + noun + 也 or 都 + 没 or 不, 一点儿也不 + adjective | the smallest amount before 也 makes the denial complete, as in 一个字也没写
+= Ни капли: 一…也没 и 一点也不 | 一 + counting word + noun + 也 or 都 + 没 or 不, 一点也不 + adjective | the smallest amount before 也 makes the denial complete, as in 一个字也没写 | 一 C … [也都] [不没].* / 一点 … [也都] [不没].* / 一 … [也都] [不没].*
 ~ L3 a talk in a clothes shop | W2 a sentence about something you bought
 
 # HSK 3 | Планы на выходные
@@ -337,7 +337,7 @@
 Договориться, кто что берёт | ask who brings food | ask who drives
 Рассказать, как прошли выходные | ask how the weekend was | show what you bought
 + 可是; 一定; 然后; 愿意; 见面, 放假; 咱们; 好什么 as a denial; 吃了饭就走
-= Если: 如果…就… | 如果 + condition, 就 + result | 就 stands after the person in the second part, right before the verb
+= Если: 如果…就… | 如果 + condition, 就 + result | 就 stands after the person in the second part, right before the verb | 如果 …… 就.*
 ~ R3 messages that change a plan | S3 what you do on a free day
 
 # HSK 3 | Внешность и характер
@@ -355,7 +355,7 @@
 Одолжить стулья | ask a neighbor for two chairs | bring something back as thanks
 Рассказать, как изменился район | ask what was here before | ask what is new here
 + 搬到; 从…起; 一块儿; 不是…吗; 老 before a family name; 离开, 结婚
-= Раньше или позже ожидания: 就 и 才 | time + 就 or 才 + verb | 就 feels early or quick, 才 feels late or slow, and 才 takes no 了
+= Раньше или позже ожидания: 就 и 才 | time + 就 or 才 + verb | 就 feels early or quick, 才 feels late or slow, and 才 takes no 了 | T … 就|才 … V|A / C … 就|才 … V|A
 ~ R1 a notice about a lost bag | S1 requests to a neighbor
 
 # HSK 3 | Повторение HSK 3: недели 1–8
@@ -367,7 +367,7 @@
 Перейти улицу | ask why nobody goes yet | wait for the green light
 Рассказать, как съездил | ask how the trip was | say that the train was late
 + 该…了; 辆; 向; 到处; 一刻; 米
-= Результат: 到, 住, 走 | verb + 到, 住 or 走 | 到 says that the action reached its goal, 住 that something stays fixed, 走 that it is gone
+= Результат: 到, 住, 走 | verb + 到, 住 or 走 | 到 says that the action reached its goal, 住 that something stays fixed, 走 that it is gone | V 到|住|走 / [看听找见遇买想收拿记带站停留抓搬偷借送](到|住|走)
 ~ L2 announcements at a station | W1 words in a message from the road
 
 # HSK 3 | В гостинице
@@ -376,7 +376,7 @@
 Сказать, что что-то не работает | say that there is no hot water | ask for another room
 Выселиться | ask when to leave the room | leave the suitcase until evening
 + 为; 不用, 不必; 大概; 差不多; 洗澡; 种
-= Хватит этого или только это: 只要 и 只有 | 只要…就…, 只有…才… | 只要 names a condition that is enough, 只有 the only one that works
+= Хватит этого или только это: 只要 и 只有 | 只要…就…, 只有…才… | 只要 names a condition that is enough, 只有 the only one that works | 只要 …… 就.* / 只有 …… 才
 ~ R2 rules of a hotel | S1 what a guest asks for
 
 # HSK 3 | У врача
@@ -385,7 +385,7 @@
 Понять совет врача | ask what not to eat | ask when to come again
 Навестить друга в больнице | ask when the friend can go home | tell the friend what is new at work
 + 根据; 离开三天了; 坏了 after an adjective; 贵得很; 当然; 想出 and 记下
-= Получится или нет: 得 и 不 внутри глагола | verb + 得 or 不 + result | it says whether the result can be reached, as in 听得懂 and 听不懂
+= Получится или нет: 得 и 不 внутри глагола | verb + 得 or 不 + result | it says whether the result can be reached, as in 听得懂 and 听不懂 | ~[听看说买做吃找写记走跑拿打睡学讲上下进出回赶来坐住用站受想猜关离][得不](懂|到|见|完|了|起|动|下|开|出|上|来|去|好|会|清|及|住|进|着)
 ~ L3 a doctor's advice | W2 a sentence for a note that asks for a sick day
 
 # HSK 3 | Офис и коллеги
@@ -394,7 +394,7 @@
 Освоиться в первый день | ask where to sit | ask whom to ask for help
 Сказать, кто хорошо работает | ask how the new colleague works | ask what the boss thinks of it
 + 关于; 总是; 在…上, 在…下, 在…中; 员 as a word ending; 完成; 封, 页; 一个一个
-= Надо: 应该, 得 и 必须 | 应该, 得 or 必须 + verb | 应该 is advice, 得 read děi is a need you cannot avoid, 必须 is a strict must
+= Надо: 应该, 得 и 必须 | 应该, 得 or 必须 + verb | 应该 is advice, 得 read děi is a need you cannot avoid, 必须 is a strict must | 应该|必须 / M
 ~ R3 a work plan for the week | S3 what work you would like and why
 
 # HSK 3 | Школа и экзамены
@@ -403,7 +403,7 @@
 Рассказать, как учился | ask which subject the other loved at school | ask what made it interesting
 Поучаствовать в школьном празднике | ask who sings at the school party | offer to help
 + 为了; 遍; 其实; 节, 段, 班, 所; 学习是很重要的
-= Всё больше: 越来越 и 越…越… | 越来越 + adjective, 越 A 越 B | 越来越 is change with time, in 越…越… the second thing grows with the first
+= Всё больше: 越来越 и 越…越… | 越来越 + adjective, 越 A 越 B | 越来越 is change with time, in 越…越… the second thing grows with the first | 越来越 / 越 … 越
 ~ L1 a teacher about an exam | W1 words in a study plan
 
 # HSK 3 | Спорт
@@ -412,7 +412,7 @@
 Начать бегать | ask how long the other runs | agree to run together
 Научиться плавать | say that you cannot swim | ask who can teach you
 + 打球打得很好; 比我早来十分钟; 回 as times; 几乎; 游泳很有意思 with a verb as the subject
-= Одинаково: A 跟 B 一样 | A 跟 B 一样 + adjective | the two are equal, and the adjective may follow 一样
+= Одинаково: A 跟 B 一样 | A 跟 B 一样 + adjective | the two are equal, and the adjective may follow 一样 | 跟|和 … 一样|不一样
 ~ R1 a short text about a match | S2 a picture of a game
 
 # HSK 3 | Кино и музыка
@@ -430,7 +430,7 @@
 Поговорить в зоопарке | ask which animal the other wants to see | ask what pandas eat
 Беречь парк | ask a child not to touch the flowers | ask the child to be quiet near the birds
 + 开着门睡觉; 来了一只猫; 少了一只; 头 as a counting word; 好像
-= Страдательный залог: 被 | thing + 被 + doer + verb + result | 被 is mostly used when something unwelcome happened to somebody or something
+= Страдательный залог: 被 | thing + 被 + doer + verb + result | 被 is mostly used when something unwelcome happened to somebody or something | 被 … V
 ~ R2 a short text about an animal | S1 sentences about a pet
 
 # HSK 3 | Природа и чистота
@@ -439,7 +439,7 @@
 Беречь воду и свет дома | ask to turn off the light | say why it matters
 Рассказать о родном крае | ask what grows there | ask when it is the most beautiful there
 + 只是; 常常
-= Не только, но и: 不但…而且… | 不但 A, 而且 B | 而且 opens the second part and adds something stronger
+= Не только, но и: 不但…而且… | 不但 A, 而且 B | 而且 opens the second part and adds something stronger | 不但 …… 而且|还|也
 ~ L3 a guide about a mountain | W2 a sentence about nature near your home
 
 # HSK 3 | Китайский Новый год
@@ -448,7 +448,7 @@
 Поговорить о красных конвертах | ask what the red envelope is for | give one to a child
 Рассказать, как празднуют | ask how people in the south celebrate | ask how it is different in the north
 + 对…来说; 一般来说; 在…看来; 三四个; 谁想去谁去
-= Кто угодно, что угодно: 谁都, 什么都 | question word + 都 or 也 + verb | a question word before 都 covers everything, and with 不 or 没 it means nothing at all
+= Кто угодно, что угодно: 谁都, 什么都 | question word + 都 or 也 + verb | a question word before 都 covers everything, and with 不 or 没 it means nothing at all | Q … 都|也
 ~ R3 a short text about the New Year | S3 how your family celebrates
 
 # HSK 3 | Пробный экзамен HSK 3
@@ -478,7 +478,7 @@
 Опоздать на транспорт | say that the bus has left | ask when the next one comes
 Поговорить о правилах дороги | ask how fast one may drive | ask what the sign means
 + 来得及 and 来不及; 趟; 赶紧; 大约
-= Чуть не: 差点儿 | 差点儿 + verb | something almost happened but did not, most often something bad
+= Чуть не: 差点 | 差点 + verb | something almost happened but did not, most often something bad | 差点|差一点
 ~ L2 announcements about a delay | W2 a trip that went wrong
 
 # HSK 4 | Деньги
@@ -487,7 +487,7 @@
 Одолжить денег | ask to borrow fifty yuan | promise when to give it back
 Сказать, что экономишь | ask why the other does not buy it | say what you are saving for
 + 够 + adjective + 的; 至少; 光 as only; 把…一下; 零点五
-= Во сколько раз и какая часть | number + 倍, 百分之 + number | 倍 counts how many times as much, and in 百分之 the whole comes before the part
+= Во сколько раз и какая часть | number + 倍, 百分之 + number | 倍 counts how many times as much, and in 百分之 the whole comes before the part | ~百分之|[一二三四五六七八九十两几百]倍
 ~ R2 what a bank asks for when one opens an account | S1 how somebody lent money to a friend
 
 # HSK 4 | Посылки и почта
@@ -496,7 +496,7 @@
 Исправить адрес | say that the address is wrong | give the right one
 Пожаловаться на поломку | say that the cup arrived broken | ask for a new one
 + 按时; 十来个; 左右 and 前后; 再次; 一大杯
-= Что сделать с вещью 2: 把…了 | person + 把 + thing + verb + 了, 一下 or how many times | after 把 the verb is never bare, even 了, 一下 or a number of times is enough, as in 把信寄了
+= Что сделать с вещью 2: 把…了 | person + 把 + thing + verb + 了, 一下 or how many times | after 把 the verb is never bare, even 了, 一下 or a number of times is enough, as in 把信寄了 | 把 … V … 了|一下|N
 ~ L1 a call from a courier | W1 a parcel in a picture
 
 # HSK 4 | Готовим дома
@@ -505,7 +505,7 @@
 Готовить вместе | ask the other to wash the vegetables | ask to taste the soup
 Исправить ошибку | say that it is too salty | say how to save the dish
 + 顿; 加上; 全 and 共; 别把菜乱放; 让你去你就去
-= Согласно: 按照 | 按照 + rule, plan or habit + verb | 按照 names the standard that the action follows
+= Согласно: 按照 | 按照 + rule, plan or habit + verb | 按照 names the standard that the action follows | 按照|按
 ~ R3 a recipe | S3 how you cook the dish you like best
 
 # HSK 4 | В аптеке и дома больным
@@ -514,7 +514,7 @@
 Измерить температуру | ask whether there is a fever | decide whether to go to hospital
 Позаботиться о близком | offer to cook soup | tell the other to sleep
 + 疼死了; 再也不; 重新; 袋, 盒
-= Ни в коем случае: 千万 | 千万 + 别 or 要 + verb | a strong warning or request, usually to somebody else
+= Ни в коем случае: 千万 | 千万 + 别 or 要 + verb | a strong warning or request, usually to somebody else | 千万 … 别|要|不要|不能|小心
 ~ L2 a talk in a pharmacy | W2 how you were ill and got well
 
 # HSK 4 | Интернет
@@ -523,7 +523,7 @@
 Рассказать о новинке | send a short video about a new invention | ask how it works
 Исправить компьютер | say that the computer does not start | ask what was done before
 + 只好; 说不定; 不怎么; 确实; 不光…还…
-= Посредством: 通过 | 通过 + means, main sentence | 通过 names the way by which something was reached or learned
+= Посредством: 通过 | 通过 + means, main sentence | 通过 names the way by which something was reached or learned | 通过 [^了]+
 ~ R1 reviews of a phone | S2 friends who look only at their phones
 
 # HSK 4 | Повторение HSK 4: недели 1–8
@@ -535,7 +535,7 @@
 Предложить помощь незнакомцу | ask whether somebody needs help | explain the ticket machine
 Отблагодарить | say what the help meant to you | invite the other to dinner for it
 + 当…的时候; 赶快; 正好; 互相
-= Даже: 连…都… | 连 + the extreme case + 都 or 也 + verb | the most surprising example stands between 连 and 都
+= Даже: 连…都… | 连 + the extreme case + 都 or 也 + verb | the most surprising example stands between 连 and 都 | 连 … 都|也
 ~ L1 a call to a lost property office | W1 a lost thing in a picture
 
 # HSK 4 | Гости и извинения
@@ -544,7 +544,7 @@
 Извиниться за опоздание | say why you are late | promise it will not happen again
 Помириться | say that you were wrong yesterday | accept the apology
 + 等 + event; 去就去吧; 也许; 故意
-= Если только: 要是…就… | 要是 + condition, 就 + result | 要是 is the spoken 如果, and 要是…就好了 is a wish about something that is not so
+= Если только: 要是…就… | 要是 + condition, 就 + result | 要是 is the spoken 如果, and 要是…就好了 is a wish about something that is not so | 要是 …… 就.*
 ~ R2 a letter of apology | S1 a story about a late guest
 
 # HSK 4 | Сравниваем
@@ -553,7 +553,7 @@
 Сравнить двух спортсменов | ask who of the two is stronger | ask why people love one of them more
 Сравнить жизнь раньше и теперь | ask what was harder before | ask what is better now
 + 跟…相比; 更加 and 尤其; 不仅…还…; 一天比一天; 你是你, 我是我
-= Никогда: 从来 | 从来 + 不 or 没 + verb | 从来 with 不 says that it never happens, with 没 and 过 that it has never happened
+= Никогда: 从来 | 从来 + 不 or 没 + verb | 从来 with 不 says that it never happens, with 没 and 过 that it has never happened | 从来 … [不没].*
 ~ L2 two people compare phones | W2 your city before and now
 
 # HSK 4 | Квартира
@@ -562,7 +562,7 @@
 Договориться о сроке | ask to rent for one year | ask when you can move in
 Вызвать мастера | say what is leaking | agree on a time for the visit
 + 在…方面; 此外 and 另外; 各; 台
-= Что бы ни: 不管…都… | 不管 + question or choice, 都 + result | 不管 must be followed by a question word or a choice, never by a plain statement
+= Что бы ни: 不管…都… | 不管 + question or choice, 都 + result | 不管 must be followed by a question word or a choice, never by a plain statement | 不管 …… 都|也
 ~ R3 ads for flats | S3 what home would suit you
 
 # HSK 4 | Дом и дети
@@ -571,7 +571,7 @@
 Уговорить ребёнка поесть | ask why the child does not eat | promise something after dinner
 Забрать ребёнка из садика | ask how the day was | ask what the child drew
 + 你忙你的吧; 一脸 and 一桌子; 拿…来说
-= Раз уж: 既然…就… | 既然 + known fact, 就 + conclusion | the first part is already known to both speakers
+= Раз уж: 既然…就… | 既然 + known fact, 就 + conclusion | the first part is already known to both speakers | 既然 …… 就.*|那.*|也
 ~ L1 parents about their child | W1 housework in a picture
 
 # HSK 4 | Школа
@@ -589,7 +589,7 @@
 Показать школу новичку | ask where the library is | say which place the students love most
 Подготовить школьный концерт | decide who sings and who tells jokes | ask what is still missing
 + 选他当班长; 叫 and 让 as 被; 用得了 and 用不了
-= И…и… об одном: 既…又… | 既 A, 又 B | one person or thing has both qualities, more formal than 又…又…
+= И…и… об одном: 既…又… | 既 A, 又 B | one person or thing has both qualities, more formal than 又…又… | 既 … 又|也
 ~ L2 news about a school event | W2 a school event you remember
 
 # HSK 4 | Поиск работы
@@ -598,7 +598,7 @@
 Спросить об условиях | ask about working hours | ask about vacation
 Сообщить о решении | say that you got the job | ask when to start
 + 作为; 一方面…另一方面…; 任何
-= Во-первых: 首先…其次…最后 | 首先 A, 其次 B, 最后 C | they put points in order and suit a speech or a text better than a chat
+= Во-первых: 首先…其次…最后 | 首先 A, 其次 B, 最后 C | they put points in order and suit a speech or a text better than a chat | 首先 …… 其次 …… 最后
 ~ R2 a job ad and a résumé | S3 how you would settle in at a new company
 
 # HSK 4 | Повторение HSK 4: недели 9–16
@@ -610,7 +610,7 @@
 Отчитаться о работе | ask how the work is going | say what is done and what is not
 Подвести итог | repeat what was decided | say who does what
 + 将 as a written 把; 于是; 并且
-= Кто отвечает: 由 | task + 由 + person + verb | 由 names the one who is responsible for the action
+= Кто отвечает: 由 | task + 由 + person + verb | 由 names the one who is responsible for the action | 由 + … V
 ~ L1 a short work call | W1 a meeting in a picture
 
 # HSK 4 | Новое в городе
@@ -619,7 +619,7 @@
 Заметить, что всё дорожает | ask what has become more expensive | ask how the other saves money now
 Сходить в новую библиотеку | ask how to get there by the new line | ask what else the city has built
 + 却; 说什么也得去; 没什么好说的
-= Несмотря на: 尽管…但是… | 尽管 + fact, 但是 or 可是 + the other side | the fact is admitted, and it does not change what follows
+= Несмотря на: 尽管…但是… | 尽管 + fact, 但是 or 可是 + the other side | the fact is admitted, and it does not change what follows | 尽管 …… 但是|但|可是|还是|不过|也
 ~ R3 news about a new kind of shop | S2 a shop opens on a new street
 
 # HSK 4 | Наука и новинки
@@ -628,7 +628,7 @@
 Рассказать об открытии врачей | ask what the doctors have found | ask whom it will help
 Объяснить ребёнку простое явление | ask why ice stays on top of the water | try it at home
 + 怎么都修不好; 不是…就是…; 就是了
-= Не то, а это: 不是…而是… | 不是 A, 而是 B | it corrects a wrong idea and puts the right one in its place
+= Не то, а это: 不是…而是… | 不是 A, 而是 B | it corrects a wrong idea and puts the right one in its place | 不是 …… 而是
 ~ L2 a short talk about an invention | W2 a new device that changed your day
 
 # HSK 4 | Поездка по Китаю
@@ -655,7 +655,7 @@
 Поговорить о редком животном | ask where pandas live | ask how people protect them
 Посмотреть на звёзды | ask which star is the brightest | explain why it is easier to see them far from the city
 + 多么…啊; 棵; 然而
-= Даже если: 即使…也… | 即使 + supposed case, 也 + result | the case may not be real, unlike 虽然, which names a fact
+= Даже если: 即使…也… | 即使 + supposed case, 也 + result | the case may not be real, unlike 虽然, which names a fact | 即使 …… 也|都
 ~ R2 a text about the night sky | S2 a walk in the hills
 
 # HSK 4 | Забота о природе
@@ -664,7 +664,7 @@
 Отказаться от пластика | bring your own bag | ask for a drink without a straw
 Посадить дерево | choose where it will grow | ask how to care for it
 + 为了…而…; 者 as a word ending
-= Вследствие: 由于…因此… | 由于 + cause, 因此 + result | it is the written pair for cause and result, 因此 opens the second part
+= Вследствие: 由于…因此… | 由于 + cause, 因此 + result | it is the written pair for cause and result, 因此 opens the second part | 由于 …… 因此|所以
 ~ L2 tips for saving water | W1 a picture of a river
 
 # HSK 4 | Кухни Китая
@@ -685,7 +685,7 @@
 Сходить в чайный дом | ask why the first water is poured away | learn how to thank with two fingers
 Купить чай в подарок | ask which tea older people like | ask for a nice box
 + 与; 等 at the end of a list; 就是说
-= Вовсе не: 并 + отрицание | 并 + 不 or 没 + verb | 并 before the denial corrects what the listener may have thought
+= Вовсе не: 并 + отрицание | 并 + 不 or 没 + verb | 并 before the denial corrects what the listener may have thought | 并 … [不没].*
 ~ L1 how to make tea | W1 guests at a tea table in a picture
 
 # HSK 4 | Подарки
@@ -721,7 +721,7 @@
 Сходить на концерт | ask who plays tonight | ask how to get good seats
 Рассказать о спортсмене | ask how the player became famous | ask what was the hardest for the player
 + 就是…也…; 不是没有办法
-= Вызвать чувство: 让 и 使 | cause + 让 or 使 + person + feeling | the cause comes first, and 使 is more written
+= Вызвать чувство: 让 и 使 | cause + 让 or 使 + person + feeling | the cause comes first, and 使 is more written | 让|使 + … V|A
 ~ L1 a radio talk about a writer | W2 a film or a book you love
 
 # HSK 4 | Праздники и обычаи
@@ -787,7 +787,7 @@
 Вспомнить первого учителя | ask what the teacher was like | say what you still remember
 Вернуться в родной город | ask what has changed | find what is still the same
 + 看一眼; 说到这儿, 他便笑了
-= Когда-то: 曾经 | 曾经 + verb + 过 or 了 | 曾经 says that something was so in the past and usually is no longer
+= Когда-то: 曾经 | 曾经 + verb + 过 or 了 | 曾经 says that something was so in the past and usually is no longer | 曾经 … 过|了
 ~ R2 a memory of childhood | S1 a story about a first teacher
 
 # HSK 5 | Мечты
@@ -796,7 +796,7 @@
 Поговорить о новом доме | ask what kind of home the other dreams of | ask what must be in it
 Сделать первый шаг | ask what stops the other | decide what to do this week
 + 可 for stress
-= Рано или поздно: 早晚 | 早晚 + 会 or 要 + verb | 早晚 says that something will happen in any case, only the time is unknown
+= Рано или поздно: 早晚 | 早晚 + 会 or 要 + verb | 早晚 says that something will happen in any case, only the time is unknown | 早晚 … 会|要|得
 ~ L1 an interview about a dream | W2 something you tried for the first time
 
 # HSK 5 | Согласие и спор
@@ -814,7 +814,7 @@
 Отговорить от ошибки | ask why the hurry | name the risk
 Рассказать, помог ли совет | say what happened next | thank for the advice
 + 不管怎样说; 不吃白不吃; 闲着也是闲着
-= А не то: 不然 и 要不然 | advice, 不然 or 要不然 + bad result | the spoken way to say what happens otherwise
+= А не то: 不然 и 要不然 | advice, 不然 or 要不然 + bad result | the spoken way to say what happens otherwise | 不然|要不然
 ~ L2 a call to an advice program | W2 the best advice you have had
 
 # HSK 5 | Новости
@@ -853,7 +853,7 @@
 Купить подержанное | ask what is wrong with it | ask why it is being sold
 Обменяться вещами | offer a book for a book | ask how long to keep it
 + 用不着; 买什么买; 架
-= Зря и даром: 白 | 白 + verb | 白 before a verb means in vain, or without paying
+= Зря и даром: 白 | 白 + verb | 白 before a verb means in vain, or without paying | 白|白白 V
 ~ L2 a talk between a buyer and a seller | W1 an old thing gets a new life
 
 # HSK 5 | Технологии дома
@@ -871,7 +871,7 @@
 Распознать обман | read a strange message together | decide not to press the link
 Поговорить о соцсетях | ask why the other stopped posting | ask whether it feels better
 + 时刻; 没日没夜
-= Совсем не: 根本 | 根本 + 不 or 没 + verb | 根本 before a denial makes it complete
+= Совсем не: 根本 | 根本 + 不 or 没 + verb | 根本 before a denial makes it complete | 根本 … [不没].*
 ~ L1 a warning about fraud | W2 how the internet changed your day
 
 # HSK 5 | Покупки в интернете
@@ -889,7 +889,7 @@
 Написать отзыв | say what was good and what was not | ask how many stars to give
 Ответить на жалобу | thank for telling you | say what will change
 + 绝对
-= Вместо кого: 替 | 替 + person + verb | 替 is doing something in the place of another, or feeling for another
+= Вместо кого: 替 | 替 + person + verb | 替 is doing something in the place of another, or feeling for another | 替 + … V|A
 ~ L2 a complaint in a restaurant | W2 a meal that went wrong
 
 # HSK 5 | Безопасность
@@ -928,7 +928,7 @@
 Пройти обследование | ask which tests are needed | ask what the results say
 Сравнить китайскую и западную медицину | ask when the other sees which doctor | ask whether needles hurt
 + 周 as a counting word; 通常 and 时常
-= Без этого нет и того: 没有…就没有… | 没有 A, 就没有 B | the first thing is what the second depends on
+= Без этого нет и того: 没有…就没有… | 没有 A, 就没有 B | the first thing is what the second depends on | 没有 …… 就没有
 ~ L2 a doctor on the radio | W2 a habit that made you healthier
 
 # HSK 5 | Сон и стресс
@@ -937,7 +937,7 @@
 Научиться отдыхать | ask how the other switches off | plan a slow weekend
 Сказать «нет» лишней работе | say that you have no time for it | offer another way
 + 格外; 不是…还是…
-= До такой степени: 得 + предложение | verb or adjective + 得 + sentence | what follows 得 shows how far it goes, as in 累得不想说话
+= До такой степени: 得 + предложение | verb or adjective + 得 + sentence | what follows 得 shows how far it goes, as in 累得不想说话 | V|A 得 … V-好
 ~ R1 tips against stress | S1 how somebody learned to rest
 
 # HSK 5 | Чувства
@@ -946,7 +946,7 @@
 Поговорить о зависти | say whom you envy | see what that person lacks
 Поддержать в горе | say that you are sorry | offer to help with small things
 + 极其
-= Ужасно как: 不得了 | adjective or feeling + 得 + 不得了 | 不得了 after 得 says that the feeling is extremely strong
+= Ужасно как: 不得了 | adjective or feeling + 得 + 不得了 | 不得了 after 得 says that the feeling is extremely strong | V|A 得 不得了
 ~ L1 two friends talk about envy | W1 how one friend cheers up another
 
 # HSK 5 | Воспитание
@@ -955,7 +955,7 @@
 Дать ребёнку карманные деньги | ask how much is right | ask what the child bought
 Отпустить ребёнка одного | ask how far the school is | set a rule for calling
 + 打也打不得, 骂也骂不得; 舍不得
-= Сколько ни: 再…也… | 再 + verb or adjective, 也 + result | however much it is so, the result does not change
+= Сколько ни: 再…也… | 再 + verb or adjective, 也 + result | however much it is so, the result does not change | 再.? …… 也
 ~ R2 an article about pocket money | S3 what parents should teach first
 
 # HSK 5 | Поколения
@@ -1012,7 +1012,7 @@
 Рассказать об успехе | ask how the project went | say who helped
 Поговорить о работе и семье | ask how the other finds time | decide what to give up
 + older forms again
-= Живой страдательный залог: 被…给… | thing + 被, 叫 or 让 + doer + 给 + verb + result | 给 before the verb adds no new sense, it makes the sentence sound spoken, as in 杯子被他给打破了
+= Живой страдательный залог: 被…给… | thing + 被, 叫 or 让 + doer + 给 + verb + result | 给 before the verb adds no new sense, it makes the sentence sound spoken, as in 杯子被他给打破了 | 被|叫|让 … 给 V
 ~ R2 a text about a change of profession | S1 a story of success
 
 # HSK 5 | Собеседование
@@ -1030,7 +1030,7 @@
 Ответить на вопрос о доставке | ask when the order arrives | explain why it takes longer
 Успокоить недовольного клиента | listen to the complaint | offer a way to put it right
 + 较
-= Состоит из: 由…组成 | whole + 由 + parts + 组成 | the whole comes first and the parts stand between 由 and 组成
+= Состоит из: 由…组成 | whole + 由 + parts + 组成 | the whole comes first and the parts stand between 由 and 组成 | 由 … 组成
 ~ R3 a customer's letter and the answer | S3 how you calm an angry person
 
 # HSK 5 | Чэнъюи
@@ -1039,7 +1039,7 @@
 Рассказать притчу о змее с ногами | ask why he lost | find such a case at work
 Поговорить о том, зачем они нужны | ask when an idiom helps | ask when it sounds stiff
 + 或是…或是…
-= С точки зрения: 从…来看 | 从 + side + 来看, sentence | it names the side from which something is judged
+= С точки зрения: 从…来看 | 从 + side + 来看, sentence | it names the side from which something is judged | 从 … 来看
 ~ L2 the story behind an idiom | W1 an old fable
 
 # HSK 5 | Презентация
@@ -1048,7 +1048,7 @@
 Показать новый продукт | ask how it differs from the old one | answer about the price
 Провести презентацию вдвоём | decide who opens | agree on a sign to go on
 + 支
-= Порядок слов перед глаголом | who + when + where + how + with whom + verb | several details stand before the verb in the order time, place, manner
+= Порядок слов перед глаголом | who + when + where + how + with whom + verb | several details stand before the verb in the order time, place, manner | T … 在|跟|和|坐|用|从 … V
 ~ R1 slides with a chart | S2 a team gets ready for a talk
 
 # HSK 5 | Повторение HSK 5: недели 25–32
@@ -1060,7 +1060,7 @@
 Нанять первого сотрудника | ask what kind of person is needed | agree on a trial week
 Сравнить, как жили и как живут | ask what people earned then and what they earn now | ask what has become easier
 + older forms again
-= Стоит лишь: 一旦…就… | 一旦 + turning point, 就 + result | 一旦 marks a moment after which things are different
+= Стоит лишь: 一旦…就… | 一旦 + turning point, 就 + result | 一旦 marks a moment after which things are different | 一旦 …… 就.*|会|将
 ~ L1 a young owner tells how the cafe began | W2 a business you would start
 
 # HSK 5 | Философия на каждый день
@@ -1078,7 +1078,7 @@
 Поговорить о бумажных и электронных книгах | ask which the other prefers | ask why
 Сходить в библиотеку | ask how many books one may take | ask for how long
 + 集
-= Словно: 仿佛…似的 | 仿佛 or 好像 + sentence + 似的 | 似的 closes a comparison with something that is not real
+= Словно: 仿佛…似的 | 仿佛 or 好像 + sentence + 似的 | 似的 closes a comparison with something that is not real | 仿佛|好像|像 … 似的
 ~ L2 a talk about a novel | W2 a book that changed your mind
 
 # HSK 5 | История семьи
@@ -1087,7 +1087,7 @@
 Рассказать о семейной вещи | ask whose watch it was | ask how it came to you
 Расспросить о переезде | ask why the grandparents left | ask what they took along
 + 副 as in 一副眼镜
-= Друг друга и так: 彼此 и 如此 | 彼此 + verb, 如此 + adjective | 彼此 means each other, 如此 is the written 这样
+= Друг друга и так: 彼此 и 如此 | 彼此 + verb, 如此 + adjective | 彼此 means each other, 如此 is the written 这样 | 彼此 / 如此
 ~ R3 a story of one family | S1 how a family moved to another city
 
 # HSK 5 | Традиции
@@ -1105,7 +1105,7 @@
 Объяснить примету | ask why the character for luck hangs upside down | decide whether to believe it
 Поговорить о везении | ask whether the other believes in luck | tell of a lucky day
 + 没大没小; 把他当朋友
-= Хочешь не хочешь: 不…不… | 不 A 不 B | two denials in a row mean that without A there is no B, as in 不见不散
+= Хочешь не хочешь: 不…不… | 不 A 不 B | two denials in a row mean that without A there is no B, as in 不见不散 | ~不(?!得)([^不]{1,3})不(?!\1)[^不]
 ~ R1 a text about lucky numbers | S3 whether you believe in luck
 
 # HSK 5 | Иероглифы
@@ -1114,7 +1114,7 @@
 Написать красиво | ask how to hold the brush | ask which stroke comes first
 Напечатать по-китайски | ask how to type a character | choose the right one from the list
 + older forms again
-= Превратить: 把…成 | 把 + thing + verb + 成 + new thing | it says what the thing is turned into or taken for, as in 把美元换成人民币
+= Превратить: 把…成 | 把 + thing + verb + 成 + new thing | it says what the thing is turned into or taken for, as in 把美元换成人民币 | ~把.+成(?<![完组造达赞]成)(?![功绩本长熟立为])
 ~ L2 a lesson about the parts of a character | W1 one wrong character and what came of it
 
 # HSK 5 | История Китая
@@ -1123,7 +1123,7 @@
 Объяснить поговорку из истории | ask who said it first | ask when people use it now
 Сходить по следам истории | ask what stood here | ask what is left of it
 + older forms again
-= Незаметно для себя: A 着 A 着 | verb + 着 twice, sentence | while doing something, another thing happened by itself
+= Незаметно для себя: A 着 A 着 | verb + 着 twice, sentence | while doing something, another thing happened by itself | ~(.{1,2})着\1着
 ~ R2 a text about the Silk Road | S1 a story about an emperor
 
 # HSK 5 | Повторение HSK 5: недели 33–40
@@ -1135,7 +1135,7 @@
 Пошутить над собой | tell how you mixed up two words | hear a story in return
 Понять, когда шутка неуместна | ask why nobody laughed | say sorry for the joke
 + older forms again
-= Туда-сюда: 来…去… | verb + 来 + the same verb + 去 | the action is repeated many times, often without result
+= Туда-сюда: 来…去… | verb + 来 + the same verb + 去 | the action is repeated many times, often without result | ~(.{1,2})来\1去
 ~ L1 a funny story | W1 a funny mistake
 
 # HSK 5 | Искусство
@@ -1144,7 +1144,7 @@
 Начать рисовать | ask what one needs | show the first drawing
 Поговорить о каллиграфии | ask how to look at it | ask how many years one learns
 + older forms again
-= Становится тише или светлее: 下来 и 起来 | adjective + 下来 or 起来 | 下来 is a change toward quiet, dark or slow, as in 安静下来, 起来 toward bright, loud or warm, as in 热起来
+= Становится тише или светлее: 下来 и 起来 | adjective + 下来 or 起来 | 下来 is a change toward quiet, dark or slow, as in 安静下来, 起来 toward bright, loud or warm, as in 热起来 | A 下来|起来
 ~ R3 a text about a painter | S2 a visit to an exhibition
 
 # HSK 5 | Театр и опера
@@ -1162,7 +1162,7 @@
 Сфотографировать незнакомца | ask for permission | promise to send the picture
 Рассказать историю снимка | ask where it was taken | ask what happened a minute later
 + 把头一抬
-= В сторону: 朝 и 沿着 | 朝 + direction, 沿着 + line + verb | 朝 is facing or moving toward something, 沿着 is following a road or a shore
+= В сторону: 朝 и 沿着 | 朝 + direction, 沿着 + line + verb | 朝 is facing or moving toward something, 沿着 is following a road or a shore | 朝|沿着|沿
 ~ R1 tips for a good picture | S2 how an old photo was found
 
 # HSK 5 | Волонтёрство
@@ -1180,7 +1180,7 @@
 Решить, когда остановиться | ask whether to go on after an injury | listen to the body or to the dream
 Вдохновить команду перед игрой | say why you can win | give each one a task
 + older forms again
-= Пусть даже: 哪怕…也… | 哪怕 + extreme case, 也 + result | it is the spoken form of 即使 and likes the most extreme case
+= Пусть даже: 哪怕…也… | 哪怕 + extreme case, 也 + result | it is the spoken form of 即使 and likes the most extreme case | 哪怕 …… 也|都
 ~ R2 a text about a champion | S3 whether winning matters most
 
 # HSK 5 | Стихия
@@ -1189,7 +1189,7 @@
 Объяснить явление природы | ask why there are rainbows | ask when one can see them
 Поговорить о воде | ask where the city takes its water | ask what happens when there is too little
 + older forms again
-= Как скажешь, так и будет: …什么就是什么 | verb + 什么 + 就是 + 什么 | whatever is said or chosen counts, as in 你说什么就是什么
+= Как скажешь, так и будет: …什么就是什么 | verb + 什么 + 就是 + 什么 | whatever is said or chosen counts, as in 你说什么就是什么 | ~(什么|谁|哪里|哪|怎么|多少).{0,4}就.{0,4}\1
 ~ L2 a science program about rainbows | W2 the strongest weather you have seen
 
 # HSK 5 | Легенды
@@ -1216,7 +1216,7 @@
 Поговорить о населении | ask why cities grow | ask why villages get empty
 Объяснить, как устроена страна | ask how a province differs from a city | ask how many of them there are
 + older forms again
-= Не только не, а наоборот: 不但不…反而… | 不但不 or 不但没有 A, 反而 B | the expected thing did not happen, the opposite did
+= Не только не, а наоборот: 不但不…反而… | 不但不 or 不但没有 A, 反而 B | the expected thing did not happen, the opposite did | 不但不|不但没有|不但没 …… 反而
 ~ R1 a text about trade between two countries | S3 what a year abroad gives
 
 # HSK 5 | Пробный экзамен HSK 5
@@ -1246,7 +1246,7 @@
 Оценить вероятность | ask how sure the other is | ask what would change that
 Придумать запасной план | ask what to do if it fails | decide who does what then
 + 除 as a written 除了; 除非…才…
-= Пусть даже и так: 就算 | 就算 + case, 也 + result | 就算 is the spoken 即使 and grants the case only for the sake of the talk
+= Пусть даже и так: 就算 | 就算 + case, 也 + result | 就算 is the spoken 即使 and grants the case only for the sake of the talk | 就算 …… 也|都
 ~ L2 two people guess why a plan failed | W2 the life you did not choose
 
 # HSK 6 | Намёки и вежливость
@@ -1303,7 +1303,7 @@
 Оценить риски | ask what can go wrong | ask how to notice it early
 Закончить проект | ask what remains | say what to do better next time
 + 到…为止
-= Или одно, или другое: 要么 | 要么 A, 要么 B | 要么 names two choices and leaves no third
+= Или одно, или другое: 要么 | 要么 A, 要么 B | 要么 names two choices and leaves no third | 要么 …… 要么
 ~ L2 a meeting about a delay | W1 a short report on a project
 
 # HSK 6 | Руководство людьми
@@ -1348,7 +1348,7 @@
 Подписать | check the names and dates | ask for a copy for each side
 Нарушить срок | say why the date was missed | agree how to make up for it
 + 说归说, 做归做
-= Разве что: 除非…否则… | 除非 + the only condition, 否则 + what happens without it | 除非 names the one case that would change the result
+= Разве что: 除非…否则… | 除非 + the only condition, 否则 + what happens without it | 除非 names the one case that would change the result | 除非 …… 否则|才
 ~ R1 the terms of a contract | S2 two sides close a deal
 
 # HSK 6 | Закон и права
@@ -1357,7 +1357,7 @@
 Стать свидетелем | ask whether you must come | say only what you saw
 Поспорить о справедливости | ask whether the rule is fair | ask whom it protects
 + older forms again
-= Имена на 化 и 性 | word + 化, word + 性 | 化 makes a change out of a word, as in 现代化, and 性 a quality, as in 重要性
+= Имена на 化 и 性 | word + 化, word + 性 | 化 makes a change out of a word, as in 现代化, and 性 a quality, as in 重要性 | ~..(?<![文变男女个异])[化性](?![格别子妆])
 ~ L2 a lawyer answers questions | W2 a rule that seems unfair to you
 
 # HSK 6 | Компании
@@ -1378,7 +1378,7 @@
 Обсудить работу будущего | ask which jobs disappear | ask which new ones come
 Объяснить спрос и предложение | ask why flowers cost more in February | find another example
 + older forms again
-= Да ладно и решено: 算了 и 得了 | sentence + 算了 or 得了 | both close a matter, 算了 gives it up and 得了 settles for something
+= Да ладно и решено: 算了 и 得了 | sentence + 算了 or 得了 | both close a matter, 算了 gives it up and 得了 settles for something | 算了|得了 $ / 算了|得了 [吧啊] $
 ~ L3 economic news | W2 how rising prices change people's plans
 
 # HSK 6 | Личные финансы
@@ -1405,7 +1405,7 @@
 Обсудить рекламу у блогера | ask whether it is honest | ask how to tell
 Запустить рекламу | ask where the customers are | ask what it brought
 + 超, 反 and 无 before a noun
-= Письменное 于 | verb or adjective + 于 + place, time or comparison | 于 stands after the verb in written Chinese, as in 生于一九九零年
+= Письменное 于 | verb or adjective + 于 + place, time or comparison | 于 stands after the verb in written Chinese, as in 生于一九九零年 | V|A 于 / [生位大小高低少多等属处始源死早晚忙善急乐限]于
 ~ R1 an ad and what a critic says about it | S2 how an ad fooled a buyer
 
 # HSK 6 | Вещи, которые меняют быт
@@ -1432,7 +1432,7 @@
 Усомниться в выводе | ask how many people took part | ask what else could explain it
 Заинтересовать ребёнка наукой | ask why the sky is blue | try a small test at home
 + 异常; 一同
-= Наконец-то и с трудом: 总算 и 好不容易 | 总算 or 好不容易 + verb | 总算 says that it worked at last, 好不容易 that it was hard
+= Наконец-то и с трудом: 总算 и 好不容易 | 总算 or 好不容易 + verb | 总算 says that it worked at last, 好不容易 that it was hard | 总算|好不容易
 ~ L3 an interview with a scientist | W2 whether science makes people more free
 
 # HSK 6 | Искусственный интеллект
@@ -1441,7 +1441,7 @@
 Обсудить учёбу с помощником | ask where help ends and cheating begins | agree on a rule
 Представить мир через десять лет | ask what people will still do themselves | say what you would never hand over
 + older forms again
-= Хотя: 虽…却… | 虽 + fact, 却 + contrast | the written short form of 虽然…但是…, and 却 stands after the doer
+= Хотя: 虽…却… | 虽 + fact, 却 + contrast | the written short form of 虽然…但是…, and 却 stands after the doer | 虽|虽然 …… 却
 ~ R3 an article about machines at work | S3 what you would never leave to a machine
 
 # HSK 6 | Повторение HSK 6: недели 17–24
@@ -1471,7 +1471,7 @@
 Сберечь старый квартал | ask why it should stay | look for a new use
 Наладить помощь соседям | ask what the people of the house lack | ask who could look after it
 + 扇
-= То, что: 所 + глагол + 的 | 所 + verb + 的 + noun | 所 before the verb makes a written phrase for what is done, as in 我所知道的
+= То, что: 所 + глагол + 的 | 所 + verb + 的 + noun | 所 before the verb makes a written phrase for what is done, as in 我所知道的 | 所 V … 的
 ~ L2 a public talk about a new road | W1 a letter to the city about a yard
 
 # HSK 6 | Еда, земля и энергия
@@ -1648,7 +1648,7 @@
 Научиться благодарить | ask what was good today | thank somebody long forgotten
 Простить | ask whether to forgive | say what it changes
 + 那倒是; 好容易
-= Одно вызвало другое: 把 без человека | cause + 把 + person + verb + result | in this use of 把 a thing or an event makes somebody feel or become so, as in 这件事把他急坏了
+= Одно вызвало другое: 把 без человека | cause + 把 + person + verb + result | in this use of 把 a thing or an event makes somebody feel or become so, as in 这件事把他急坏了 | 把 + … V|A
 ~ R2 an essay about small joys | S3 how much is enough
 
 # HSK 6 | Живопись, сады и музыка
@@ -1675,7 +1675,7 @@
 Поговорить о том, что оставить детям | ask what the other wants to pass on | ask what the children want
 Принять неизвестность | ask how to plan when all changes | say what stays true
 + older forms again
-= Да будет так: …就…了 | verb + 了 + 就 + verb + 了 | the same verb twice accepts what has happened, as in 错了就错了
+= Да будет так: …就…了 | verb + 了 + 就 + verb + 了 | the same verb twice accepts what has happened, as in 错了就错了 | ~(.{1,2})了就\1了
 ~ L1 people talk about their plans | W1 a letter to yourself in ten years
 
 # HSK 6 | Древняя наука
@@ -1693,7 +1693,7 @@
 Поспорить о трудной теме по-китайски | say what you think of slow life | answer the other's objection
 Решить, что дальше | ask what the other wants to do with Chinese | plan the next year
 + older forms again
-= Не попробуешь, не узнаешь: 不…不…, 一… | 不 + verb + 不 + verb, 一 + the same verb + result | one try shows what nobody expected, as in 不看不知道, 一看吓一跳
+= Не попробуешь, не узнаешь: 不…不…, 一… | 不 + verb + 不 + verb, 一 + the same verb + result | one try shows what nobody expected, as in 不看不知道, 一看吓一跳 | ~不(.{1,2})不.+一\1
 ~ L2 learners tell how they learned | W2 what Chinese has given you
 
 # HSK 6 | Пробный экзамен HSK 6

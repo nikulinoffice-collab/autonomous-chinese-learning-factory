@@ -4,7 +4,7 @@ import json
 import re
 import time
 
-from . import agents, readings, repair, script_state, starter, story
+from . import agents, course_map, readings, repair, script_state, starter, story
 
 VERSION = "161.1"
 REPAIRS = 1  # that brought nothing. Then the talk itself is wrong, not one line of it.
@@ -187,6 +187,19 @@ def anew(s, key, errors):
     s["fix"]["dialogs"] = [["context"]]
 
 
+def ruleless(rule, s, key, prior, rows, edited=()):
+    """A lesson about a rule needs talks that show it. After two refusals one talk is enough, but never none."""
+    lines, other = [z for z, _ in rows], [z for z, _ in prior]
+    if course_map.shown(rule, lines) or (edited and course_map.shown(rule, other)):
+        return {}
+    why = f"RULE nobody shows {rule['pattern']}, one turn must use it"
+    if edited:
+        return dict.fromkeys(edited, why)
+    missed = s.setdefault("ruleless", {})
+    missed[key] = missed.get(key, 0) + 1
+    return {} if missed[key] > 2 and course_map.shown(rule, other) else {"scene": why}
+
+
 def accept(data, s, api, review, apply, author, partial=False):
     from . import draft
 
@@ -234,7 +247,8 @@ def accept(data, s, api, review, apply, author, partial=False):
             refused.append(row[0])
             draft.restore(s, api, words)
             continue
-        unclear = api.course_plan.get("closed") and readings.unclear(row[0], vocabulary(s, api))
+        explained = () if api.course_plan.get("focus") else [z for z, _ in s["body"]["words"]]
+        unclear = api.course_plan.get("closed") and readings.unclear(row[0], vocabulary(s, api), explained)
         if unclear:
             errors[str(i + 1)] = readings.UNCLEAR % unclear
             draft.restore(s, api, words)
@@ -287,6 +301,8 @@ def accept(data, s, api, review, apply, author, partial=False):
             defects = {"scene": "FIRST_LESSON " + off}
         elif prior and plan_.get("closed"):
             defects = story.repeated(prior, c["rows"], not starter.newcomer(plan_, api.history))
+    if not defects and (rule := plan_.get("rule")):
+        defects = ruleless(rule, s, key, prior, c["rows"], [str(i + 1) for i in missing] if fixing else ())
     if defects:
         if "scene" in defects:
             c = s["candidates"][key] = empty()

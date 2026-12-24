@@ -156,7 +156,7 @@ def test_words_are_cut_the_way_they_are_said():
 def test_what_is_not_a_word_to_teach():
     api = SimpleNamespace(history={"茶": 1})
     rows = [["我很好", "I am fine"], ["李明", "Li Ming"], ["茶", "tea"], ["超市", "supermarket"], ["还", "still"], ["ZH", "EN"], "x", ["水", "wrong"], ["鸡蛋", 5]]
-    assert draft.listed_words(rows, api) == {"超市": "supermarket", "水": "water"}
+    assert draft.listed_words(rows, api) == {"超市": "supermarket", "还": "still", "水": "water"}
 
 
 def test_a_whole_talk_is_worth_more_than_single_lines(eight):

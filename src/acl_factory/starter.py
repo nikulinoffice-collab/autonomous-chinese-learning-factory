@@ -139,8 +139,8 @@ def rule_note(p):
     """A grammar lesson teaches a rule of the map. Its words may be used, though nobody taught them yet."""
     if not (rule := p.get("rule")):
         return ""
-    words = " or ".join(" with ".join(dict.fromkeys(parts)) for parts in rule["forms"])
-    return f"Say {words} at least once, these words are free. " if words else ""
+    words = course_map.pieces(rule)
+    return "At least one turn must show the rule" + (f", its words {' '.join(words)} are free. " if words else ". ")
 
 
 def goal_words(part, have):
@@ -312,15 +312,21 @@ def topic_defects(p, scene, rows, refused=(), known=(), spoken=None):
     if spoken:
         return errors | kept(spoken, rows)
     hard = hsk.too_hard(chosen, p["hsk"], GLOSS) if "hsk" in p else ()
+    from .draft import COUNTED, phrases
+
+    several = phrases(chosen, known, COUNTED) if "hsk" in p else ()
     for i, row in enumerate(rows):
-        if plan["open"] and row and row[0] not in plan["open"]:
+        # On the map the syllabus knows more easy words than the list to begin with: 哥哥, 星期.
+        if plan["open"] and "hsk" not in p and row and row[0] not in plan["open"]:
             errors[f"words[{i}]"] = row[0] + " is not in open"
         elif row and row[0] in NAMES:
             errors[f"words[{i}]"] = "a name is not a word to teach"
+        elif row and row[0] in several:
+            errors[f"words[{i}]"] = row[0] + " is a phrase, give one word"
         elif row and row[0] in hard:
             errors[f"words[{i}]"] = TOO_HARD.format(row[0], p["hsk"])
     grammar = fresh_grammar(plan, refused)
-    if grammar and not set(grammar) & set(chosen):
+    if grammar and not set(grammar) & set(chosen) and ("hsk" not in p or fact(p, [r for r in rows if r], known, (), refused) is None):
         errors["words"] = "include one of " + ",".join(grammar[:8])
     elif all(rows) and not set(ASKING) & {*chosen, *known}:
         errors["words"] = "nobody can ask a question, include one of " + ",".join(

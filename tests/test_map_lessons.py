@@ -6,7 +6,6 @@ The answers are written by hand. This proves the way of a lesson through the fac
 import json
 from pathlib import Path
 
-import pytest
 from test_starter import BLIND, FINE, OK, reply, shown, tool  # noqa: F401
 
 from acl_factory import agents, course_engine, course_map, draft, hsk, memory, model_routing, script_review, section_repair, starter
@@ -106,7 +105,7 @@ def test_the_words_of_a_rule():
     twice = rules["又 + adjective + 又 + adjective"]
     assert course_map.shown(twice, "又大又好") and not course_map.shown(twice, "他又来了")
     assert course_map.shown(rules["person + time + verb"], "我明天去")  # a rule about the order of words names none
-    assert course_map.pieces({"forms": [["一点儿也不"]]}) == ["一点儿", "也", "不"] and course_map.pieces(None) == []
+    assert course_map.pieces({"forms": [["一点也不"]]}) == ["一点", "也", "不"] and course_map.pieces(None) == []
     assert all(len(z) <= 4 and agents.reading(z) for r in rules.values() for z in course_map.pieces(r))
 
 
@@ -121,7 +120,7 @@ def test_a_grammar_lesson_teaches_the_rule_of_the_map(tool):  # noqa: F811
     assert passed and len(sent) == 6, sent[-1]
     assert plan["kind"] == "practice" and plan["goals"] == ["learn each other's names", "thank the other and answer the thanks"]
     # Its word may be used, though nobody taught it, and the words of both goals come back with them.
-    assert "是" not in dict(data["body"]["words"]) and "是" in shown(sent[0]) and "Say 是 at least once" in sent[0] and "Say 是 at least once" in sent[1]
+    assert "是" not in dict(data["body"]["words"]) and "是" in shown(sent[0]) and "show the rule, its words 是 are free" in sent[0] and "show the rule, its words 是 are free" in sent[1]
     assert {"你", "你好", "什么", "不客气", "再见", "他"} <= {*plan["focus"]} and dict(data["body"]["words"]) == plan["meanings"]
     assert "A 是 B, 是 links two nouns" in sent[2] and "name 是 in it" in sent[2]
     assert "show the rule in the sentence" in sent[3]

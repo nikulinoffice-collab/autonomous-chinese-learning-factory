@@ -1,6 +1,7 @@
 """Reading an answer of a model: strict JSON, simplified characters, the allowed length of a line."""
 
 import json
+import re
 from pathlib import Path
 
 
@@ -12,10 +13,22 @@ _CHARACTERS = json.loads(Path(__file__).with_name("simplified.json").read_text("
 _SIMPLER = str.maketrans(_CHARACTERS["from"], _CHARACTERS["to"])
 
 
+# 儿 is a syllable of its own only in these: 女儿, 儿子, 儿童.
+CURL = re.compile("(?<=[一-鿿])(?<![女婴幼孤胎少育小托])儿(?![子童女歌科媳时孙])")
+PLAINER = {"哪儿": "哪里", "这儿": "这里", "那儿": "那里", "一块儿": "一起", "甚么": "什么"}
+
+
+def straight(z):
+    """哪儿 becomes 哪里, 一点儿 becomes 一点. The voice says one syllable for every character, so nǎr would be nǎ ér."""
+    for curled, plain in PLAINER.items():
+        z = re.sub(curled + "(?![子童女歌科媳时孙])" * (curled[-1] == "儿"), plain, z)
+    return CURL.sub("", z)
+
+
 def simplify(value):
     """什麼 becomes 什么 everywhere in an answer. Free models mix both scripts, and the words of the course are simplified."""
     if isinstance(value, str):
-        return value.translate(_SIMPLER).replace("甚么", "什么")
+        return straight(value.translate(_SIMPLER))
     if isinstance(value, list):
         return [simplify(x) for x in value]
     if isinstance(value, dict):

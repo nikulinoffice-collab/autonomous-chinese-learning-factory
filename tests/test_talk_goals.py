@@ -43,9 +43,9 @@ def test_simplified_text_stays_as_it_is():
     course = json.dumps([str(x) for x in vars(curriculum).values()], ensure_ascii=False)
     assert repair.simplify(course) == course
     changed = [i for i, d in enumerate(MEASURED, 1) if repair.simplify(json.dumps(d, ensure_ascii=False)) != json.dumps(d, ensure_ascii=False)]
-    assert changed == [1, 7, 8, 9]
+    assert changed == [1, 7, 8, 9, 10]  # the tenth writes 哪儿, see test_review_findings5.py
     for d in OLDER:
-        assert repair.simplify(d) == d
+        assert repair.simplify(d) == json.loads(json.dumps(d, ensure_ascii=False).replace("哪儿", "哪里"))
 
 
 def test_a_talk_in_traditional_characters_is_accepted(tool):  # noqa: F811

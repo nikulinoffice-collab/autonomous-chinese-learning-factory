@@ -114,9 +114,12 @@ SPOKEN = re.compile(
     "|什么|怎么|多少|几[个杯点]|可以|一[下点起]|来[一两点杯]|这|那|好[的啊呀吧]|你好|对|行|还是|[一二两三四五六七八九十半][个杯块张本瓶碗份]|当然|会|能|给"
 )
 ASKS = re.compile(
-    "[吗呢](?:" + "|".join(NAMES) + ")?$|还是|什么|怎么|哪|谁|多少|几[个杯点]|(.)不\\1|有没有"
+    "[吗呢](?:" + "|".join(NAMES) + ")?$|还是|什么|怎么|哪|谁|多少|几[个杯点]|(.)不\\1|(..)[不没]\\2|有没有|是否|如何|怎样|为何|何时|何处|究竟|难道"
 )
-NOT_ASKING = re.compile("没什么|谁都|哪都|什么都|怎么都")
+# Everything, nothing, whatever: 我什么都不想吃, 不管谁来, 你说什么就是什么, 还是去医院吧.
+NOT_ASKING = re.compile(
+    "没什么|(?:谁|哪.?|什么(?!时候也).{0,3}|怎么)[都也]|不管|无论|(什么|谁|哪里|哪|怎么|多少).{0,4}就.{0,4}\\1|还是.*吧$|还是[个很]"
+)
 BARE = re.compile(
     r"\b[Ww]here(?:'s| is| are) (?!(?:the|a|an|my|your|his|her|our|their|its|this|that|these|those|it|he|she|they|we|you|everyone|everybody|all|some)\b)[a-z]"
 )
@@ -133,8 +136,26 @@ MIN_FIRST = 9  # 你好 / 你好吗 / 我很好 / 谢谢 is a complete talk, 请
 SHORT_TURNS = 9  # courses whose turns are at most this long may keep such talks
 
 
+ENDS = frozenset("了 吗 呢 吧 啊 得 极了 多 一点 又 而 但是 但 可是 也 所以 就 还是 不 从而 而且".split())
+
+
+def predicate(z):
+    """Does something happen or is something said to be so? 桌子上放着书 and 天气越来越冷, but not 妈妈的书 or 红色的衣服."""
+    from .course_map import kinds, words
+    from .readings import MODAL
+
+    found = ["", *words(z), ""]
+    for before, w, after in zip(found, found[1:], found[2:]):
+        if not w or before == "的" or after == "的" or (w in ("上", "下", "点", "里") and before):
+            continue
+        kind = kinds(w)
+        if w in MODAL or w in ("是", "有", "没有", "在", "没") or "V" in kind or ("A" in kind and (not after or after in ENDS)):
+            return True
+    return False
+
+
 def full_sentence(z):
-    return bool(SENTENCE.search(z)) and len(z) >= 3
+    return len(z) >= 3 and (bool(SENTENCE.search(z)) or predicate(z))
 
 
 def asks(z):

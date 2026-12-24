@@ -211,6 +211,9 @@ REBUILT = 6  # talks written anew. Every second one is good, so after six the wo
 STALLED = 10  # answers in a row that brought nothing new. In simulated lessons that passed, never more than 7.
 
 
+SHARED = ", the two sentences share its words, each has at least one and together they have all"
+
+
 def stuck(s, api):
     """The writer and the reviewer go in circles, in any lesson and in a length edit too."""
     return bool(
@@ -249,7 +252,7 @@ def restart(s, day):
     s.update(body={}, owners={}, fix={}, pending={}, fails={}, rejections={}, turned={}, spent=0, stalled=0, restarted=day)
     for k in (
         "slots locked contributors candidates row_authors dialogue_ok rule rule_fails checked "
-        "review_step ordered review165 local_qa verdict reviewer route source units rebuilt tried draft drafts talk_words goals fitting regloss"
+        "review_step ordered review165 local_qa verdict reviewer route source units rebuilt tried draft drafts talk_words goals fitting regloss ruleless"
     ).split():
         s.pop(k, None)
 
@@ -305,6 +308,8 @@ def prompt(s, role, api, base):
     aims = p.get("goals")
     if point := next((parts[0] for parts in (p.get("rule") or {}).get("forms", ()) if len(parts[0]) <= 4), None):
         requirements["grammar"] = f"explain fact_to_teach in one plain English sentence, 4-13 words, name {point} in it in Hanzi, no other Hanzi and no pinyin"
+    if p.get("rule") and course_map.spread(p["rule"], p.get("turn_max", p["limit"])):
+        requirements["examples"] += SHARED
     if aims and role == "words":
         requirements["scene"] += f". The lesson has two talks, 1: {aims[0]}, 2: {aims[1]}"
     if "starter" in p and role == "words":
@@ -315,8 +320,10 @@ def prompt(s, role, api, base):
             + "The two people must be able to have this talk with vocab, known words and names like 李明 only"
         )
         requirements["words"] = (
-            f"{len(shape.get('words', []))} words copied from open that this talk needs, "
-            "enough for two different questions and their answers, with US gloss. At least one from grammar"
+            f"{len(shape.get('words', []))} words "
+            + (f"that this talk needs, from open or other everyday ones of HSK level {p['hsk']} or easier" if "hsk" in p else "copied from open that this talk needs")
+            + ", enough for two different questions and their answers, with US gloss"
+            + (", none from known" if "hsk" in p else ". At least one from grammar")
             + ("" if set(starter.ASKING) & set(api.history) else ", and one that asks, like 吗")
             if p["starter"]["open"]
             else f"{len(shape.get('words', []))} new everyday words this talk needs, the most common ones people say"
@@ -560,12 +567,15 @@ def accept(raw, role, s, api, review, model, apply, normalize):
     if role == "grammar" and not getattr(api, "correction", None):
         point = agents.rule_word(str(merged.get("grammar") or ""))
         words = {w for w, _ in s["body"]["words"]} | set(api.history)
-        p_rule = api.course_plan.get("rule")
+        p_rule, most = api.course_plan.get("rule"), api.course_plan.get("turn_max", api.course_plan["limit"])
+        shared = bool(p_rule) and course_map.spread(p_rule, most)
+        said = [r[0] if f"examples[{i}]" not in errors else "" for i, r in enumerate(merged["examples"])]
+        hidden = course_map.exemplified(p_rule, said, most) if p_rule else ()
         for i, row in enumerate(merged["examples"]):
             if point and not p_rule and f"examples[{i}]" not in errors and not starter.uses(point, row[0], words):
                 errors[f"examples[{i}]"] = "use " + point + ", the rule is about it"
-            if f"examples[{i}]" not in errors and p_rule and not course_map.shown(p_rule, row[0]):
-                errors[f"examples[{i}]"] = "show the rule in the sentence: " + p_rule["pattern"]
+            if f"examples[{i}]" not in errors and i in hidden:
+                errors[f"examples[{i}]"] = "show the rule in the sentence: " + p_rule["pattern"] + SHARED * shared
             if f"examples[{i}]" not in errors and not story.full_sentence(row[0]):
                 errors[f"examples[{i}]"] = "whole sentence with a person and a verb"
     if role == "grammar" and "grammar" in errors and "grammar" in data and "grammar" not in old and not refused and grammar_lab.inventing(s, api):

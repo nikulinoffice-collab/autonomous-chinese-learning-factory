@@ -462,10 +462,10 @@ def test_a_line_nobody_can_read_for_sure_is_replaced_at_once():
     """No model is asked: in a trial the best one repeated the mistakes of the dictionary."""
     from acl_factory import dialogue_generation, readings, staged
 
-    # A new word: 长 is cháng or zhǎng. In a course without the beginner plan nothing changes.
-    words = {"words": [["长", "long"], *([z, "x"] for z in ("银行", "蓝色", "地铁", "冬天", "春天"))]}
+    # A new word: 朝阳 is zhāo yáng or cháo yáng. In a course without the beginner plan nothing changes.
+    words = {"words": [["朝阳", "morning sun"], *([z, "x"] for z in ("银行", "蓝色", "地铁", "冬天", "春天"))]}
     p = {"limit": 8, "focus": [], "closed": True}
-    assert staged.normalize(words, p, (), {})[1] == {"words[0]": readings.UNCLEAR % "长"}
+    assert staged.normalize(words, p, (), {})[1] == {"words[0]": readings.UNCLEAR % "朝"}
     assert staged.normalize(words, {**p, "closed": False}, (), {})[1] == {}
     # Words that are repeated were accepted long ago.
     again = {**p, "focus": [z for z, _ in words["words"]], "meanings": dict(words["words"])}
@@ -487,8 +487,14 @@ def test_words_the_learner_knows_are_read_as_taught():
         assert not readings.unclear(z)
     # A word of a later lesson counts too. The sentence around it does not change its sound.
     assert readings.unclear("我还没吃") and not readings.unclear("银行", ("银行",))
-    for z in ("他飞快地跑", "他高兴得跳", "请把音量调小", "头发很长", "老师得工作"):
-        assert readings.unclear(z, ("飞快", "跑", "跳", "音量", "头发"))
+    known = ("飞快", "跑", "跳", "音量", "头发", "把", "小", "请", "只", "得", "书", "街")
+    # The words around them decide: how well, must, the counting word.
+    for z, sound in (("他飞快地跑", "de"), ("他高兴得跳", "de"), ("老师得工作", "děi"), ("头发很长", "cháng"), ("两只猫", "zhī")):
+        assert not readings.unclear(z, known) and sound in agents.reading(z).split()
+    for z in ("请把音量调小", "他走过这条街", "我还朋友"):
+        assert readings.unclear(z, known)
+    # The card of a new word shows one reading, so its lines cannot use the other one.
+    assert readings.unclear("两只猫", known, ("只",)) == "只" and not readings.unclear("我只喝茶", known, ("只",))
 
 
 def refuse_homework(text):

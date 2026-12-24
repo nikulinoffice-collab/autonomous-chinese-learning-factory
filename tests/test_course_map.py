@@ -58,7 +58,9 @@ def test_every_week_is_complete_and_counted():
     assert f"Недель: {len(course)}, уроков: {7 * len(course)}." in blocks()[0]
     for w in taught():
         assert len(w["skills"]) + len(w["rules"]) == 5 and w["small"] and w["exam"], w["theme"]
-        assert all(len(row) == 3 and all(row) for row in w["skills"] + w["rules"]), w["theme"]
+        assert all(len(row) == 3 and all(row) for row in w["skills"]), w["theme"]
+        # The fourth part says how a sentence shows the rule, when its words alone do not.
+        assert all(len(row) in (3, 4) and all(row) for row in w["rules"]), w["theme"]
 
 
 def test_the_levels_go_up_and_have_room_for_their_words():

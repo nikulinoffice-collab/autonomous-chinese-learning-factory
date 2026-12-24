@@ -68,7 +68,7 @@ def test_dictionary_words_keep_their_reading():
     odd = [z for z in words if any(
         c not in "一不" and r.apart(row[0], s) for c, row, s in zip(z, r.listed()[z], r.read(z)))]
     # Course words side by side (都会, 和面) and rare bookish words.
-    odd = [z for z in odd if z not in r.second()["fixed"]]
+    odd = [z for z in odd if z not in r.second()["fixed"] and z not in r.official()["reads"]]
     assert len(words) > 40000 and len(odd) <= 25
     assert not {"学长", "团长", "助教", "银行", "爱好", "教学", "好奇", "首都", "长大"} & set(odd)
 
@@ -174,18 +174,13 @@ def test_register_switches_the_place(art, monkeypatch):
     assert art.theme_of(1) == art.THEMES[0]
 
 
-@pytest.mark.parametrize("z,part", [("照片", "piàn"), ("我肚子疼", "dù"), ("温差", "chā"), ("美国都有什么", "dōu"), ("两国关系紧密", "jì")])
+@pytest.mark.parametrize("z,part", [("照片", "piàn"), ("我肚子疼", "dù"), ("温差", "chā"), ("美国都有什么", "dōu"), ("两国关系紧密", "xi"), ("变为", "wéi"), ("这件事很踏实", "tā")])
 def test_two_dictionaries_correct_the_third(z, part):
-    """The last one stays wrong, so it must at least be a doubt."""
-    from acl_factory import readings as r
-
     assert part in agents.reading(z).split()
-    if part == "jì":
-        assert any("xi" in x for _, x in r.doubts(z))
 
 
 @pytest.mark.parametrize("z,ch,right", [
-    ("他表明了态度", "了", "le"), ("变为", "为", "wéi"), ("这件事很踏实", "踏", "tā"), ("还款", "还", "huán"),
+    ("他表明了态度", "了", "le"), ("还款", "还", "huán"),
     ("便宜行事", "便", "biàn"),
 ])
 def test_doubts_that_were_silent(z, ch, right):

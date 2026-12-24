@@ -20,6 +20,7 @@ PARTS = ("dialog1", "dialog2")
 HALVES = (range(4), range(4, 8))
 # A "word" with one of these inside is a phrase: 我很好, 喝茶吗.
 PHRASE = re.compile("[我你您他她它吗呢很也是叫不]")
+COUNTED = re.compile(PHRASE.pattern + "|^[二两三四五六七八九十]")  # 十块
 # 你好 is hello at the start of a turn, but 你好吗 and 你好漂亮 are 你 and 好.
 GREETING = re.compile("你好(?=$|[我你您请]|" + "|".join(starter.NAMES) + ")")
 
@@ -148,11 +149,18 @@ def listed_words(rows, api):
             out[z] = starter.GLOSS.get(z) or agents.english(section_repair.clean(gloss, "words"), 5)
         except (TypeError, ValueError, KeyError, IndexError):
             continue
-    parts = {*out, *starter.GLOSS, *api.history}
-    for z in [z for z in out if z not in starter.GLOSS and len(z) > 1 and (len(z) > 2 or PHRASE.search(z))]:
-        if pieces(z, parts - {z}, parts, ()) is not None:
-            del out[z]
+    for z in phrases(out, api.history):
+        del out[z]
     return out
+
+
+def phrases(words, known, inside=PHRASE):
+    """What the writer calls a word, though it is several: 我很好, 喝茶吗."""
+    parts = {*words, *starter.GLOSS, *known}
+    return [
+        z for z in words
+        if z not in starter.GLOSS and len(z) > 1 and (len(z) > 2 or inside.search(z)) and pieces(z, parts - {z}, parts, ()) is not None
+    ]
 
 
 def choose(needs, good=(True, True)):
@@ -357,7 +365,7 @@ def take(data, s, api, review, model, apply, normalize):
         words = [[z, g] for z, g in p["meanings"].items()]
         if not any(lines):
             why = "no usable turns, write real Chinese in every turn"
-        elif p.get("rule") and not course_map.shown(p["rule"], "".join(filter(None, lines))):
+        elif p.get("rule") and not course_map.shown(p["rule"], lines):
             why = f"nobody shows the rule {p['rule']['pattern']}"
     if why:
         return fail(s, api, why)

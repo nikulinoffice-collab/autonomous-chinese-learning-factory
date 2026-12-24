@@ -37,7 +37,7 @@
 ## Где что лежит (`src/acl_factory/`)
 - Сценарий: `agents.py` (вход `generate`, пиньинь `reading`), `staged.py` (шаги), `draft.py` (первый запрос: название, первый диалог и его слова), `talk.py` (запрос на один диалог), `dialogue_generation.py` (приём и починка диалогов), `section_repair.py` (название, слова, грамматика и запасной путь), `grammar_lab.py`.
 - Правила: `story.py` (диалог, образцы), `starter.py` (уровень, первый урок, слова), `readings.py` (сомнительные чтения), `punctuation.py`, `script_review.py` (вопросы рецензенту), `script_qa.py`.
-- Ориентир: `course_map.txt` и `course_map.py` (карта), `hsk.txt` и `hsk.py` (уровни слов). Подключены в `course_engine.select_material`.
+- Ориентир: `course_map.txt` и `course_map.py` (карта и проверка, что правило звучит в предложении), `hsk.txt` и `hsk.py` (уровни слов), `official.json` (чтения и части речи из программы HSK, собирает `tools/build_official.py`). Подключены в `course_engine.select_material`.
 - Модели и лимиты: `gateway.py` (запросы), `model_routing.py` (выбор модели), `free_routes.py`, `lesson_budget.py`, `quota.py`. На Render лимиты задаёт база (`script_cap`).
 - Урок и видео: `course_engine.py`, `lesson_v2.py`, `directed.py`, `timing.py`, `art.py`, `motion.py`.
 - Звук: `aura.py` (английский), `yunxi.py` (китайский), `tones.py`, `audio_qc.py`.
@@ -58,6 +58,7 @@ wait; tail -n 4 /tmp/a.log /tmp/b.log; grep -E '^# (pass|fail)' /tmp/c.log
 - Фикстура `eight` для ответов, записанных при пределе в 8 слов, те же случаи с 12 в `test_twelve_words.py`.
 - Фикстура `anygoal` для первых уроков, записанных до правила «имена, потом как дела».
 - Фикстуры: `ordinary` для старых тестов без плана для начинающих, `anytopic` для первых уроков не о приветствии, `nomap` для уроков после конца карты. Уроки по карте: `tests/test_map_lessons.py`.
+- `tests/rule_sentences.txt`: верные и неверные предложения к каждому из 163 правил карты. Они проходят всю приёмку. Менял карту, чтения или проверку предложений: прогнать `test_review_findings5.py`, новое правило без предложений не добавлять.
 
 ## Ловушки
 - `standard.json` хранит контрольные суммы файлов, влияющих на видео. После правки любого из них обновить, иначе будет `production standard mismatch`:

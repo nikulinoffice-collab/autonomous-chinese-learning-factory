@@ -18,10 +18,14 @@ def table():
     return out
 
 
+# The syllabus lists 没有 and leaves the rest to common sense. It has 英国, 中文, 问题.
+PLAIN = {"没": "没有", "英语": "中文", "不是": "是", "没问题": "问题", "英文": "中文"}
+
+
 def find(z):
-    """一点 stands in the syllabus as 一点儿."""
+    """一点 stands in the syllabus as 一点儿, 没 only inside 没有."""
     levels = table()
-    return next((levels[x] for x in (z, z + "儿", z.removesuffix("儿")) if x in levels), None)
+    return next((levels[x] for x in (z, z + "儿", z.removesuffix("儿"), PLAIN.get(z)) if x in levels), None)
 
 
 def parts(z):
@@ -50,6 +54,20 @@ def split(z):
     return list(whole[2]) if whole else [z]
 
 
+@lru_cache(1)
+def characters():
+    """Every character with the level of the easiest word it is in."""
+    out = {}
+    for z, n in sorted(table().items(), key=lambda x: -x[1]):
+        out |= dict.fromkeys(z, n)
+    return out
+
+
+def everyday(z):
+    """可乐 and 橙汁 are in no list, yet the learner meets their characters in 可以, 音乐 and 果汁. 认 alone is only a piece of a word."""
+    return len(z) > 1 and all(characters().get(ch, TOP) < TOP for ch in z)
+
+
 def ceiling(week, known):
     """The hardest level that is open in a week of this level."""
     new = [n for z, n in table().items() if n and z not in known]
@@ -59,10 +77,12 @@ def ceiling(week, known):
 
 
 def too_hard(words, limit, free=()):
-    """The words a lesson of this level cannot take. The first few of the next level are fine."""
+    """The words a lesson of this level cannot take. The first few of the next level are fine, and so are a few that no list has."""
     out, more = [], 0
     for z in words:
         n = 1 if z in free else level(z)
+        if n > TOP and everyday(z):
+            n = limit + 1
         more += n == limit + 1
         if n > limit + 1 or (n == limit + 1 and more > ABOVE):
             out.append(z)
