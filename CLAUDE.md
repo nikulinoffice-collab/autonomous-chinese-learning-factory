@@ -37,7 +37,7 @@
 
 ## Где что лежит (`src/acl_factory/`)
 - Сценарий: `agents.py` (вход `generate`, пиньинь `reading`), `staged.py` (шаги), `draft.py` (первый запрос: первый диалог, его слова, потом название; приём слов), `talk.py` (запрос на один диалог), `dialogue_generation.py` (приём и починка диалогов), `section_repair.py` (название, слова, грамматика и запасной путь), `grammar_lab.py`.
-- Правила: `story.py` (диалог, образцы), `starter.py` (уровень, первый урок, слова), `readings.py` (сомнительные чтения), `punctuation.py`, `script_review.py` (вопросы рецензенту), `script_qa.py`.
+- Правила: `story.py` (диалог, образцы), `starter.py` (уровень, первый урок, слова), `readings.py` (сомнительные чтения, иероглифы с двумя чтениями), `punctuation.py`, `script_review.py` (вопросы рецензенту), `script_qa.py`.
 - Ориентир: `course_map.txt` и `course_map.py` (карта и проверка, что правило звучит в предложении), `hsk.txt` и `hsk.py` (уровни слов), `official.json` (чтения и части речи из программы HSK, собирает `tools/build_official.py`). Подключены в `course_engine.select_material`.
 - Модели и лимиты: `gateway.py` (запросы), `model_routing.py` (выбор модели), `free_routes.py`, `lesson_budget.py`, `quota.py`. На Render лимиты задаёт база (`script_cap`).
 - Урок и видео: `course_engine.py`, `lesson_v2.py`, `directed.py`, `timing.py`, `art.py`, `motion.py`.
@@ -56,6 +56,7 @@ wait; tail -n 4 /tmp/a.log /tmp/b.log; grep -E '^# (pass|fail)' /tmp/c.log
 ```
 - SQL-тесты (`tests/run_sql.sh`) идут в GitHub Actions.
 - Настоящие черновики моделей: `tests/real_drafts.json`, `tests/measured_drafts.json`. Новые правила проверять на них. 66 диалогов с оценкой «хороший» или «плохой»: `tests/labelled_talks.json`, тест `test_talk_checks.py`.
+- `tests/ordinary_talks.txt`: обычные разговоры на темы карты. Новая проверка реплик не должна отклонить ни один.
 - Фикстура `eight` для ответов, записанных при пределе в 8 слов, те же случаи с 12 в `test_twelve_words.py`.
 - Фикстура `anygoal` для первых уроков, записанных до правила «имена, потом как дела».
 - Фикстуры: `ordinary` для старых тестов без плана для начинающих, `anytopic` для первых уроков не о приветствии, `nomap` для уроков после конца карты. Уроки по карте: `tests/test_map_lessons.py`.

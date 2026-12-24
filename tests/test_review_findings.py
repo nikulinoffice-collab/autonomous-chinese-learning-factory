@@ -131,7 +131,7 @@ def test_words_of_a_review_lesson_cannot_be_refused():
 # 3. A comma is no unknown word.
 def test_a_comma_in_an_example_costs_nothing(tool):  # noqa: F811
     rule = GRAMMAR | {"broken": "你好，我安娜叫。", "examples": [["你好，我叫安娜。", "Hello, I'm Anna."], GRAMMAR["examples"][1]]}
-    data, sent, passed = run(tool, [whole(MEET, AGAIN), rule, FINE, lambda t: BLIND(t, ("你好我安娜叫",)), OK], 1)
+    data, sent, passed = run(tool, [whole(MEET, AGAIN), rule, FINE, lambda t: BLIND(t, ("你好，我安娜叫",)), OK], 1)
     assert passed and len(sent) == 5 and data["body"]["examples"][0][0] == "你好我叫安娜"
 
 

@@ -7,7 +7,7 @@ rule. A false rule rarely survives: either the "broken" sentence is really fine,
 "correct" one is not. After three failures the lesson uses a rule from starter.FACTS.
 """
 
-from . import agents, starter
+from . import agents, punctuation, starter
 from .repair import compact
 
 TRIES = 3
@@ -68,7 +68,7 @@ def problem(raw, grammar, examples, s, api):
     if not isinstance(point, str) or not isinstance(broken, str):
         return "point and broken are required"
     known = {w for w, _ in s["body"]["words"]} | set(api.history)
-    point = point.strip()
+    point, paused = point.strip(), punctuation.authored(broken)
     try:
         broken = agents.normalize_hanzi(agents.join_clauses(broken), 2, api.course_plan["turn_max"] + 2)
     except ValueError:
@@ -92,8 +92,17 @@ def problem(raw, grammar, examples, s, api):
         for r in earlier(api)
     ):
         return "this rule was already taught"
-    s["rule"] = {"point": point, "broken": broken, "text": grammar}
+    s["rule"] = {"point": point, "broken": broken, "text": grammar, "paused": paused or pause(broken, rows, s.get("marks"))}
     return None
+
+
+def pause(broken, rows, marks):
+    """The pause of the sentence it was made from. A missing one would give the broken sentence away."""
+    for z in rows:
+        front, mark, end = (marks or {}).get(z, "").rpartition("，")
+        if mark and variant(broken, z) and broken.endswith(end) and broken != end:
+            return broken.removesuffix(end) + mark + end
+    return broken
 
 
 def pending(s):
@@ -109,7 +118,9 @@ def lineup(s, digest):
 
 
 def question(s, digest):
-    rows = {str(i + 1): z for i, z in enumerate(lineup(s, digest))}
+    # 不我是学生 without the pause of the writer looks wrong, 不，我是学生 is right.
+    shown = {**(s.get("marks") or {}), s["rule"]["broken"]: s["rule"].get("paused") or s["rule"]["broken"]}
+    rows = {str(i + 1): shown.get(z, z) for i, z in enumerate(lineup(s, digest))}
     return (
         ASK
         + "Sentences "

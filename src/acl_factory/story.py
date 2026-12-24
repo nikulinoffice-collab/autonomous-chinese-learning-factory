@@ -118,23 +118,30 @@ STYLE = "Style sample on another topic, never copy it: "
 # fragment (加糖, 倒咖啡, 开始浸泡) carries none.
 SPOKEN = re.compile(
     "[我你您他她它谁哪吗呢吧啊呀啦了的得很太真挺最不没别是在有想要请谢再也都还就才]"
-    "|什么|怎么|多少|几[个杯点]|可以|一[下点起]|来[一两点杯]|这|那|好[的啊呀吧]|你好|对|行|还是|[一二两三四五六七八九十半][个杯块张本瓶碗份]|当然|会|能|给"
+    "|什么|怎么|多少|几|喂|星期|可以|一[下点起]|来[一两点杯]|这|那|好[的啊呀吧]|你好|对|行|还是|[一二两三四五六七八九十半][个杯块张本瓶碗份点号月岁口年天路楼]|当然|会|能|给"
 )
 ASKS = re.compile(
-    "[吗呢](?:" + "|".join(NAMES) + ")?$|还是|什么|怎么|哪|谁|多少|几[个杯点]|(.)不\\1|(..)[不没]\\2|有没有|是否|如何|怎样|为何|何时|何处|究竟|难道"
+    "[吗呢](?:" + "|".join(NAMES) + ")?$|还是|什么|怎么|哪|谁|多少|几(?:[个杯点号月岁路楼]|口人)|(?:星期|周|礼拜)几|(.)不\\1|(..)[不没]\\2|有没有|是否|[能可]否|如何|怎样|[为有]何|何时|何处|究竟|难道"
 )
 # Everything, nothing, whatever: 我什么都不想吃, 不管谁来, 你说什么就是什么, 还是去医院吧.
+ANYONE = "(?:谁|哪.?|什么(?!时候也).{0,3}|怎么)[都也]"
 NOT_ASKING = re.compile(
-    "没什么|(?:谁|哪.?|什么(?!时候也).{0,3}|怎么)[都也]|不管|无论|(什么|谁|哪里|哪|怎么|多少).{0,4}就.{0,4}\\1|还是.*吧$|还是[个很]"
+    "没什么|" + ANYONE + "|不管|无论|(什么|谁|哪里|哪|怎么|多少).{0,4}就.{0,4}\\1|还是.*吧$|还是[个很]"
 )
+# Whatever stands before it: 谁都可以来吗, 我什么都不吃好不好.
+ENDS_ASKING = re.compile("(?:吗|(.)不\\1)(?:" + "|".join(NAMES) + ")?$")
 BARE = re.compile(
     r"\b[Ww]here(?:'s| is| are) (?!(?:the|a|an|my|your|his|her|our|their|its|this|that|these|those|it|he|she|they|we|you|everyone|everybody|all|some)\b)[a-z]"
 )
 # 吗 cannot close a sentence that already has a question word. In 吃点什么吗 and 有什么问题吗
-# the word means "something", in 你知道他是谁吗 it belongs to what is known.
-DOUBLE_ASK = re.compile("(?:什么|怎么|哪|谁|多少|还是|有没有).*吗$")
+# the word means "something", in 你知道他是谁吗 and 你想好去哪儿了吗 it belongs to what is known.
+WORD = "(?:什么|怎么|哪|谁|多少)"
+DOUBLE_ASK = re.compile(f"(?:{WORD}|有没有).*吗$")
 SOMETHING = re.compile(
-    "(?:[一有]?[点些]儿?|有|[还想]要?.?)(?:什么|谁|哪)|(?:知道|记得|明白|听说|告诉我).*(?:什么|怎么|哪|谁|多少)"
+    "(?:[一有]?[点些]儿?|有|[还想]要?.?)(?:什么|谁|哪)"
+    "|(?:知道|记得|明白|清楚|听说|决定|发现|忘了|想起|学会|[想说选看准备排]好|[看听遇碰梦]见|[看听想学找买收拿碰遇说谈猜查等提]到"
+    f"|[看听说问想弄搞吃做学写][完清懂]|(?<![你我他她它您们要想会])过|(?:问|教|查|猜|告诉|通知|提醒)(?!{WORD})).*(?:{WORD}|有没有|还是)"
+    "|(?:知道|记得|明白)吗$"
 )
 # "What do you want to eat?" asks for the thing itself, so 你想吃什么吗 is wrong there.
 WHICH = re.compile(r"(?i)(?:what|where|who|which|how|when|why)\b")
@@ -153,7 +160,7 @@ def predicate(z):
 
     found = ["", *words(z), ""]
     for before, w, after in zip(found, found[1:], found[2:]):
-        if not w or before == "的" or after == "的" or (w in ("上", "下", "点", "里") and before):
+        if not w or before == "的" or after == "的" or (w in ("上", "下", "点", "里") and before) or w in ("上", "下") and after in ("个", "星期", "周", "月"):
             continue
         kind = kinds(w)
         if w in MODAL or w in ("是", "有", "没有", "在", "没") or "V" in kind or ("A" in kind and (not after or after in ENDS)):
@@ -161,12 +168,61 @@ def predicate(z):
     return False
 
 
+# Dates, the time, ages, heights and prices need no verb: 今天星期三, 妈妈三十岁, 苹果三块钱. 三块钱 and 早上八点 are only parts of a sentence.
+MANY = "[一二两三四五六七八九十百千万零半几多]"
+COUNTED = re.compile(
+    f"(?:[今明昨后前]天|生日)(?=.)(?:{MANY}+月)?(?:{MANY}+[号日])?(?:(?:星期|周|礼拜)[一二三四五六日天几])?$"
+    f"|(?:现在|已经|刚)(?:早上|上午|中午|下午|晚上)?{MANY}+点(?:{MANY}+[分刻]?)?$"
+    f"|(?!{MANY}).(?:{MANY}+岁半?|{MANY}+米{MANY}*|(?:{MANY}+(?:[块元毛角]{MANY}?)+钱?|多少钱)(?:一?[斤个杯件本张瓶碗份条只])?)$"
+    f"|(?:一共|总共)(?:{MANY}+|多少)."
+)
+
+
 def full_sentence(z):
-    return len(z) >= 3 and (bool(SENTENCE.search(z)) or predicate(z))
+    z = "".join(re.findall("[一-鿿]", z))
+    return len(z) >= 3 and (bool(SENTENCE.search(z) or COUNTED.search(z)) or predicate(z))
 
 
 def asks(z):
-    return bool(ASKS.search(z)) and not NOT_ASKING.search(z)
+    return bool(ENDS_ASKING.search(z)) or bool(ASKS.search(z)) and not NOT_ASKING.search(z)
+
+
+def chosen(z):
+    """茶还是咖啡 is one or the other, 还是很忙 is still busy."""
+    from .course_map import words
+
+    before, joined, after = z.partition("还是")
+    left, right = list(words(before)), list(words(after))
+    if not joined or not right:
+        return False
+    if {right[0], next((w for w in right if w not in ("不", "没", "没有")), "")} & {*left}:
+        return True
+    if re.match("[不没很太要想会能得在这那]|非常|有点", after):
+        return False
+    whom = not before or re.search("[我你您他她]|妈妈|爸爸|哥哥|姐姐|弟弟|妹妹|" + "|".join(NAMES), before)
+    return predicate(before) or not whom and not predicate(after)
+
+
+SOME = re.compile(r"(?i)\b(?:any|some)(?:thing|one|body|where|time)?\b")
+
+
+def asked_twice(z, english):
+    """吗 after a question word or a choice: 你叫什么吗, 茶还是咖啡吗. 要带什么吗 is "Should I bring anything?" and fine."""
+    if not z.endswith("吗") or re.search(ANYONE, z) or SOME.search(english) and not chosen(z) or SOMETHING.search(z) and not WHICH.match(english):
+        return False
+    return bool(DOUBLE_ASK.search(z)) or chosen(z)
+
+
+def replies(ask, z):
+    """八点半 answers 几点, 咖啡 answers 喝什么 and 喝 answers 你喝茶吗. 拿杯子 answers none of them, it is a command."""
+    asked, english = ask
+    if not english.endswith("?"):
+        return False
+    if re.search("几|多少|多[大高长久远重]", asked):
+        return bool(re.search(MANY, z))
+    if re.search("怎么|[做干]什么", asked):  # 坐车, 看书
+        return True
+    return z[0] in asked or bool(re.search(f"{WORD}|还是", asked)) and not predicate(z)
 
 
 # How people take or turn down a proposal. A second command or a new subject is no answer.
@@ -260,18 +316,29 @@ def late_greeting(rows):
     return hello[3] and not hello[2] and not any(MET.search(z) for z, _ in rows[:3])
 
 
+# 我去看看 and 我问问 are what one does to find out, 我就是 is said on the phone.
+ERRAND = re.compile("看看|问问|找找|[看问]一下|去(?:[找叫接请问]|看[他她]?$)|[帮给告][你您诉]|就是")
+SMALL = frozenset("我 你 您 的 了 吗 呢 吧 啊 也 都 很 不 没 没有 是 在 有 会 要 想 能 可以 去 来 就 还 再 现在 今天 明天 昨天 晚上 早上 和 跟 太 真".split())
 THIRD = re.compile(r"(?:Is|Does|Did|Will|Can|Has|Was) (" + "|".join(NAMES.values()) + r")\b")
 MYSELF = re.compile(r"(?i)\bI\b(?! (?:do not know|don't know|think|guess|hope|heard|believe|will ask))")
 COMMON = {"谢谢", "不客气", "没关系", "你好", "再见", "很好", "好的", "是的", "不是", "没有", "不要"}
 
 
 def wrong_person(ask, reply):
-    """王芳回家吗, "Is Wang Fang going home?" and then 我回家. Nobody asks a person about herself by name."""
+    """王芳回家吗, "Is Wang Fang going home?" and then 我回家. Nobody asks a person about herself by name.
+
+    She is meant only when the answer says the same about oneself."""
+    from .course_map import words
+
     m = THIRD.match(ask[1])
     if not m or "你" in ask[0] or "我" not in reply[0] or not MYSELF.search(reply[1]):
         return False
     name = next(z for z, e in NAMES.items() if e == m[1])
-    return not any(z in reply[0] for z in (name, "他", "她"))
+    if any(z in reply[0] for z in (name, "他", "她")) or ERRAND.search(reply[0]):
+        return False
+    asked, told = ({*words(z)} - SMALL for z in (ask[0].replace(name, ""), reply[0]))
+    alone = re.fullmatch("我(?:也|都|不|没|很)*(.{1,2}?)[的了]?", reply[0])  # 王芳去吗 / 我去
+    return any(a in b or b in a for a in asked for b in told) or bool(alone and alone[1] in {*words(ask[0])})
 
 
 # 妈妈, 看看 and 慢慢 are words, 钱钱 is not. Lines come without commas, so 我要茶，茶很好 must pass.
@@ -327,8 +394,11 @@ def repeated(prior, rows, questions=True):
 # 你也去吧 and 几岁 ask too, though ASKS does not count them.
 ASKS_SOMEHOW = re.compile("吧$|没有?$|啥|几|多[大久远长高重]|(.)没\\1|是吗|对吗")
 # 真的？ "Really?" and 这个？ "This one?" ask by their tone alone, 你好？ and 你很忙？ do not.
-REACTION = re.compile("(?:真的|假的)[啊呀]?|这个|那个|这里|那里|现在|今天|明天|我")
-MEET = re.compile(r"(?i)\b(?:nice|good|great|pleased|glad|happy)\b.*\bmeet")
+REACTION = re.compile("喂(?:你好|您好)?|(?:真的|假的)[啊呀]?|这个|那个|这里|那里|现在|今天|明天|我")
+# The set phrase alone, also in broken English. Great, let's meet at school is something else.
+MEET = re.compile(
+    r"(?i)\b(?:nice|good|great|pleased|glad|happy|pleasure) (?:to )?(?:finally )?meet(?:ing)? you\b(?! (?:at|in|on|there|here|tomorrow|tonight|again|after|before|outside)\b)"
+)
 HOW = re.compile(r"(?i)\bhow(?:'s it going|(?:'s| is| are| have) (?:you|things|everything))\b")
 # 我好 before the end, 谢谢 or 你呢. 我好累 is "I'm so tired" and fine.
 PLAIN_GOOD = re.compile(f"我好(?=$|谢|你呢|{PEOPLE})")
@@ -423,7 +493,7 @@ def scene(rows, least=MIN_HANZI):
     samples = [simple, *({"".join(re.findall("[一-鿿]", z)) for z, _ in e} for e in (TALK_EXAMPLE, PET_EXAMPLE))]
     if any(sum(z in lines for z, _ in rows) > 2 for lines in samples):
         return {"scene": "COPIED_SAMPLE write about something else"}
-    loose = [i for i, (z, _) in enumerate(rows) if not SPOKEN.search(z)]
+    loose = [i for i, (z, _) in enumerate(rows) if not SPOKEN.search(z) and not (i and replies(rows[i - 1], z))]
     if len(loose) > 2:
         return {"scene": "COMMAND_LIST write a conversation between two people"}
     if sum(len(z) for z, _ in rows) < least:
@@ -439,7 +509,7 @@ def scene(rows, least=MIN_HANZI):
     if questions[-1]:
         errors["4"] = "NO_ENDING answer or settle it, not a question"
     for i, (z, e) in enumerate(rows):
-        if DOUBLE_ASK.search(z) and (WHICH.match(e) or not SOMETHING.search(z)):
+        if asked_twice(z, e):
             errors[str(i + 1)] = "DOUBLE_QUESTION drop 吗 after a question word"
         if BOTH_SIDES.search(z):
             errors[str(i + 1)] = "TWO_SPEAKERS one person thanks, the other one answers"

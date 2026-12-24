@@ -7,6 +7,7 @@
 3. doubts() names every character where a dictionary disagrees (pypinyin or CC-CEDICT, see
    second) or where a character on its own has several common readings.
 4. unclear() drops the doubts about words the learner knows: they are read as they were taught.
+   A character that the syllabus lists with two sounds is no such word: its neighbours decide, see BESIDE.
    A line with any other doubt is written in another way. No model is asked: in a trial the best
    one chose 5 of 8 readings correctly and repeated the usual mistakes of the dictionary.
 """
@@ -205,8 +206,8 @@ def doubts(z):
     inside = []
     for w in cut(z):
         inside.append((at, at + len(w)))
-        if len(w) == 1 and w not in course() and w not in "一不" and len({*choices(w), ours[at]}) > 1:
-            found[at] = set(choices(w))
+        if len(w) == 1 and w not in course() and w not in "一不" and (w in twice() or len({*choices(w), ours[at]}) > 1):
+            found[at] = {*choices(w), *official()["sounds"].get(w, ())}
         elif len(w) > 1:
             if w not in course() and w not in KEEP:
                 # The word may have swallowed one the learner knows: 都 in 国都, 了 in 明了.
@@ -255,6 +256,76 @@ ACTS = frozenset("有 没 没有 不 在 是 要 会 能 想 可以 得 这么 �
 # The own sound of these says nothing: only the words around them do.
 TWOFOLD = frozenset("得过着地了还只种为")
 DIGIT = set("一二三四五六七八九十百千万")
+# Characters that the syllabus itself lists with two full sounds, and the neighbours that show which one is meant.
+# @ is the character, {a} a person, {n} a number. A sound without a rule is the usual one, the other one shows itself.
+# Where no rule fits and nothing is usual, or where both fit, unclear() asks for another line.
+WHOM, HOWMANY = "(?:[我你您他她它谁]们?|大家|人家|别人)", "(?:[一两二三四五六七八九十百半几多]+)"
+LIQUID = "(?:热|冷|开|凉)?(?:水|茶|酒|咖啡|牛奶|果汁|汤|油|垃圾)"
+BESIDE = {
+    "倒": {"dǎo": "[摔跌晕病打推吹撞滑累绊砍刮拉踢醉击压]@|@(?=了?下|闭|塌|在[地床雪血])|[人树车子机牌墙]都?@(?=了?$)",
+          "dào": "@(?=[进掉出是也没觉很挺更]|不如|在(?:杯|碗|盘|锅|瓶)|[了过好满]*{n}?(?:点儿?|些|[杯碗壶瓶])?{l})|把.*{l}@"},
+    "背": {"bēi": "[帮替]{a}@(?=$|吧|一下)|@(?=[着了起上]*(?:{n}个|{a}的|大|小|新|红)*(?:书?包|背包|行李|孩子|东西|吉他|相机|电脑))",
+          "bèi": "[的后手]@|@(?=[疼痛上后面熟]|[下出]来|很|有点|[了过完会好]*(?:{n}[个篇首句遍])?(?:单词|生词|词|课文|书(?!包)|诗|歌词|句子|台词))"},
+    "数": {"shǔ": "数一@|@(?=一数|[了着到过清]|[不得]清|一下|钱|羊|星星)|(?:会|想|来|再|别|在|[帮给]{a})@(?!学|字)",
+          "shù": "[的个这那总次双单整]@(?![了着到过清一])|@(?=[千百万十]|[年月日天周]|小时|分钟|[名艘次家位]|[很太是最])"},
+    "量": {"liáng": "量一@|@(?=一量|一下|[了过好出着]|不出|体温|血压|身高|尺寸|体重)|[帮给]{a}@",
+          "liàng": "[的大小销产用药雨气流数质重音电水饭酒力热定]@(?![了过好一])|@(?=[很太大小多少最是])"},
+    "干": {"gàn": "@(?=什么|啥|吗|嘛|活|完|过|得|掉|不|起[来活]|家务|工作|重活|一会儿?|一下|{n}[天年])|(?:{a}|[想能敢去来在别所])@|[会要]@(?!了$)",
+          "gān": "[很太真最更擦吹烤口晒晾喝]@|是@(?=的)|[服发巾子手脸地裤衫鞋袜被单嘴花土漆汗](?:都|也|已经|快|还没|没|全|不|很)*@(?=了?[吗呢吧]?$)|@(?=净|燥|衣服|毛巾|果|手)"},
+    "重": {"zhòng": "(?:[不很太真最更多好]|有点儿?|比较|这么|那么|越来越)@|有{n}(?:公?斤)?@|@(?=$|[吗呢吧啊了的得]|不重|[活病伤物担点箱包]|东西|一点|{n}(?:公?斤|吨|克|倍)|多少)",
+          "chóng": "@(?=[做写说看来放读听唱画拍算试录建排装选考练打])"},
+    "空": {"kòng": "(?:有|没有?|抽)@(?=$|[吗呢吧了啊就再来去时陪]|的时候|一起)|@(?=位|白|格|闲|地)",
+          "kōng": "[是很太全半]@(?!位|白|格|闲|地)|@(?=[着手杯瓶房箱盒车碗袋桌椅篮罐盘屋教]|的(?!时候))"},
+    "转": {"zhuàn": "@(?=.{{0,3}}圈|来转|悠|个不停)|转来@|[绕围]着?.{{1,4}}@", "zhuǎn": "[左右前后]@|@(?=[给到向过回身弯钱账学业告让换成])"},
+    "待": {"dāi": "@(?=[了着在]|一?会儿?|{n}[天年周]|{n}个|[不得]住|下去|多久)", "dài": "@(?={a}|客)"},
+    "落": {"là": "把(?!.*(?:目光|视线)).+@(?=在|了)|@(?=了{n}|下了)", "luò": "[叶花雪雨阳日掉]子?(?:都|也|已经|在|慢慢)*@|@(?=[山叶]|在(?:地|水|草)|下(?!了))"},
+    "调": {"tiáo": "@(?=[大小高低好匀快慢亮暗冷热]|一下|一调|音|整|味)", "diào": "被@|@(?=[走来去动]|到.*(?:公司|部门|学校|工作))"},
+    "划": {"huá": "@(?=着?船|桨|破|伤|[了着]?{n}?根?火柴|水|拳|算|得来|不来)", "huà": "@(?=[分定掉去]|重点|[了着]?{n}?条?线)"},
+    "系": {"jì": "@(?=[好上紧着住]*(?:安全|保险|鞋|皮|裤|领)?(?:带|围巾|扣)|[好上紧着住在])", "xì": "[文史学语理化物生个这哪外法机律]@|@(?=里|主任|的)"},
+    "散": {"sàn": "散?@(?=散?步|[了开去]|会儿?)|不@", "sǎn": "[很太松]@|@(?=[装文座架])"},
+    "炸": {"zhá": "@(?=[了着好]*(?:{n}[份点些盘个])?(?:鸡|鱼|虾|薯|油条|土豆|肉|香肠|豆腐|排骨|猪|馒头|酱|糕|丸|春卷|洋葱|茄))|油@",
+          "zhà": "[爆轰气]@|@(?=[毁掉死伤弹药开]|了$)"},
+    "露": {"lòu": "@(?=馅|马脚|{n}手|面)", "lù": "@(?=[出营天台水珠])"},
+    "撒": {"sā": "@(?=[谎娇手尿网腿野])", "sǎ": "@(?=[了点些上]*(?:盐|糖|种子|粉|水|胡椒|花))"},
+    "吐": {"tù": "[想要呕]@|@(?=了$|血|奶)", "tǔ": "@(?=[气痰舌丝字口]|出(?!来))"},
+    "扇": {"shàn": "(?:{n}|[这那哪每])@", "shān": "@(?=扇子|风|[了着])"},
+    "尽": {"jǐn": "@(?=[快早量管先速]|可能)", "jìn": ""},
+    "当": {"dàng": "把.+@|@(?=[作成真])", "dāng": ""},
+    "处": {"chǔ": "@(?=[在于得])", "chù": ""},
+    "冲": {"chòng": "@(?={a}|着)", "chōng": ""},
+    "结": {"jiē": "@(?=[出满了着]*(?:很多|不少|{n}个?)?(?:果|穗|苹果|实|子|籽|瓜|葡萄))", "jié": ""},
+    "折": {"shé": "[腿枝断]@", "zhé": ""},
+    "挑": {"tiǎo": "@(?=[战起动拨明])", "tiāo": ""},
+    "卷": {"juàn": "第.@|[试答万]@|@(?=子)", "juǎn": ""},
+    "率": {"shuài": "@(?=[领先团队])", "lǜ": ""},
+    "涨": {"zhàng": "[脸头]@|@(?=红)", "zhǎng": ""},
+    "传": {"zhuàn": "[自外]@", "chuán": ""},
+    "圈": {"juàn": "[猪羊牛]@", "quān": ""},
+    "中": {"zhòng": "[猜打射击选抽考命]@(?=$|了)|@(?=大?奖|毒|暑|枪|计|彩票|了(?:大|头|一|彩))", "zhōng": ""},
+    "行": {"háng": "(?:第.|[两二三四五六七八九十几每]|[有写]一)@(?![人李吗])", "xíng": ""},
+    "看": {"kān": "[帮替]{a}照?@(?=着?(?:一下)?(?:孩子|行李|家|门|店|狗|猫|东西|包))", "kàn": ""},
+    "好": {"hǎo": ""},
+    "卡": {"kǎ": ""},
+}
+
+
+@lru_cache(1)
+def twice():
+    """Characters that the syllabus lists with two sounds a listener would call different."""
+    return frozenset(z for z, rows in official()["sounds"].items() if any(apart(a, b) for a in rows for b in rows))
+
+
+@lru_cache(256)
+def rule(text):
+    return re.compile(text.format(a=WHOM, n=HOWMANY, l=LIQUID))
+
+
+def beside(z, at):
+    """The sound of one character that its neighbours show, or None when they show nothing or two things."""
+    rows, line = BESIDE.get(z[at], {}), z[:at] + "@" + z[at + 1 :]
+    found = [sound for sound, text in rows.items() if text and rule(text).search(line)]
+    usual = next((sound for sound, text in rows.items() if not text), None)
+    return found[0] if len(found) == 1 else None if found else usual
 
 
 def kind(z):
@@ -339,10 +410,12 @@ def settle(z, words):
             elif after:
                 sound = "wèi" if re.match(PERSON, rest) or any("v" in kind(x) for x in words[k + 1 :]) else "wéi"
         elif w == "长":
-            if re.match("[大高胖得成满出]", rest):
+            if re.match("[大高胖得成满出着]|胡子|个子|虫", rest) or before in ("没", "没有", "还没", "会") or before == "在" and re.match("$|呢", rest):
                 sound = "zhǎng"
-            elif DEGREE.search(before) or before in ("多", "真", "好", "比较", "又"):
+            elif DEGREE.search(before) or before in ("多", "真", "好", "比较", "又", "有点", "有点儿", "是") or before in official()["measures"] or re.match("$|[吗呢吧啊的得]|不长|一点|头发|裤|裙|袖|时间|距离|桌|路|假|城", rest):
                 sound = "cháng"
+        elif w in BESIDE:
+            sound = beside(z, at)
         if sound:
             out[at] = sound
         at += len(w)
@@ -369,10 +442,12 @@ def unclear(z, known=(), new=()):
     sure = set(settled)
     for w in words:
         same = {at + k for k, own in enumerate(read(w)) if own == ours[at + k]}
+        # A character with two sounds is known only when its neighbours show which one is meant: 树倒了 or 倒水.
+        shown = same if len(w) > 1 or w not in twice() and w not in TWOFOLD else same & set(settled)
         if w in new:
-            sure = sure - set(range(at, at + len(w))) | same
-        elif (w in course() or w in known) and w not in TWOFOLD:
-            sure |= same
+            sure = sure - set(range(at, at + len(w))) | (same if w in TWOFOLD else shown)
+        elif w in course() or w in known:
+            sure |= shown
         at += len(w)
     return "".join(z[i] for i, _ in doubts(z) if i not in sure)
 

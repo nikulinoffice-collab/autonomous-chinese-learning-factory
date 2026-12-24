@@ -1,0 +1,43 @@
+; Everyday talks on goals of the map, written by hand to catch refusals without a reason. Chinese=English, turns are divided by /
+你家有几口人？=How many people are in your family? / 四口。=Four. / 你有哥哥吗？=Do you have an older brother? / 没有，我有妹妹。=No, I have a younger sister.
+你的电话号码是多少？=What's your phone number? / 一三五二零。=One three five two zero. / 一三五二零，对吗？=One three five two zero, right? / 对，没错。=Yes, that's right.
+苹果怎么卖？=How much are the apples? / 五块一斤。=Five yuan a jin. / 太贵了，四块行吗？=Too expensive, is four okay? / 行，给你。=Okay, here you go.
+你什么时候去北京？=When are you going to Beijing? / 下个星期。=Next week. / 去几天？=For how many days? / 三天。=Three days.
+你怎么去学校？=How do you go to school? / 坐地铁。=By subway. / 远吗？=Is it far? / 不远，二十分钟。=Not far, twenty minutes.
+请问，洗手间在哪儿？=Excuse me, where's the restroom? / 前面左转。=Ahead on the left. / 谢谢。=Thanks. / 不客气。=You're welcome.
+你想喝什么？=What would you like to drink? / 咖啡。=Coffee. / 热的还是冰的？=Hot or iced? / 热的，谢谢。=Hot, thanks.
+喂？=Hello? / 你好，请问王芳在吗？=Hi, is Wang Fang there, please? / 她出去了。=She's gone out. / 那我晚上再打。=Then I'll call again tonight.
+李明来了吗？=Has Li Ming come? / 还没有，我给他打电话。=Not yet, I'll call him. / 他说什么？=What did he say? / 他说十分钟就到。=He said he'd be here in ten minutes.
+安娜在家吗？=Is Anna home? / 我去叫她。=I'll go get her. / 不用了，我等她。=No need, I'll wait for her. / 好，请坐。=Okay, please sit down.
+你还是头疼吗？=Do you still have a headache? / 好多了。=Much better. / 吃药了吗？=Did you take medicine? / 吃了，谢谢你。=I did, thank you.
+谁都可以来吗？=Can anyone come? / 对，谁都可以来。=Yes, anyone can come. / 要带什么吗？=Should I bring anything? / 什么都不用带。=You don't need to bring anything.
+你想好吃什么了吗？=Have you decided what to eat? / 想好了，吃面条。=Yes, noodles. / 我也吃面条。=Noodles for me too. / 那我们去楼下吧。=Then let's go downstairs.
+我们几点见面？=What time shall we meet? / 七点，好吗？=Seven, okay? / 好，在哪儿见？=Great, where shall we meet? / 在电影院门口。=At the entrance of the cinema.
+很高兴见到你。=Good to see you. / 我也很高兴。=I'm happy too. / 我们去哪儿吃饭？=Where shall we eat? / 去我家吧。=Let's go to my place.
+你生日是几月几号？=When is your birthday? / 十月二号。=October second. / 快到了！=That's soon! / 是啊，你来吧。=Yes, do come.
+外面冷不冷？=Is it cold outside? / 有点儿冷。=A bit cold. / 下雨了吗？=Is it raining? / 没下，走吧。=No, let's go.
+你会游泳吗？=Can you swim? / 会一点儿。=A little. / 我们一起去吧。=Let's go together. / 好啊，什么时候去？我周末有空。=Sure, I'm free on the weekend.
+这件衣服多少钱？=How much is this shirt? / 二百。=Two hundred. / 可以试试吗？=Can I try it on? / 当然可以。=Of course.
+你觉得这个电影怎么样？=What do you think of this movie? / 没意思。=Boring. / 我觉得很好看。=I think it's great. / 真的？那我再看看。=Really? Then I'll watch more.
+你妈妈是医生吗？=Is your mom a doctor? / 不是，是老师。=No, she's a teacher. / 她忙不忙？=Is she busy? / 很忙。=Very busy.
+昨天你去哪儿了？=Where did you go yesterday? / 医院。=The hospital. / 你怎么了？=What's wrong? / 我感冒了，现在好了。=I had a cold, I'm fine now.
+你看见我的手机了吗？=Have you seen my phone? / 在桌子上。=It's on the table. / 哪张桌子？=Which table? / 那张小的。=That small one.
+今天晚上谁做饭？=Who's cooking tonight? / 爸爸。=Dad. / 他做什么？=What is he making? / 饺子。=Dumplings.
+您要点什么？=What would you like to order? / 一碗米饭，一个鱼。=A bowl of rice and a fish. / 喝点什么吗？=Anything to drink? / 茶就行。=Tea is fine.
+你为什么学中文？=Why are you learning Chinese? / 因为我想去中国。=Because I want to go to China. / 学了多久了？=How long have you been learning? / 半年。=Half a year.
+请问，这儿有人吗？=Excuse me, is anyone sitting here? / 没有，请坐。=No, please sit. / 谢谢，你也等车吗？=Thanks, are you waiting for a bus too? / 对，十路车。=Yes, bus number ten.
+你怎么还没睡？=Why aren't you asleep yet? / 我在看书。=I'm reading. / 都十二点了。=It's already twelve. / 好，我马上睡。=Okay, I'll sleep right away.
+王芳喜欢什么？=What does Wang Fang like? / 她喜欢花。=She likes flowers. / 那我送她花吧。=Then I'll give her flowers. / 好主意。=Good idea.
+李明是不是病了？=Is Li Ming sick? / 我不知道，我问问他。=I don't know, I'll ask him. / 他怎么说？=What does he say? / 他说没事。=He says he's fine.
+汤姆去不去？=Is Tom going? / 他不去，他要上班。=He's not, he has to work. / 那你呢？=And you? / 我去。=I'm going.
+你的包重不重？=Is your bag heavy? / 很重。=Very heavy. / 我帮你背吧。=Let me carry it for you. / 谢谢你。=Thank you.
+还要等多久？=How much longer do we have to wait? / 半个小时。=Half an hour. / 太久了，走吧。=Too long, let's go. / 好吧。=Okay.
+你周末干什么？=What are you doing on the weekend? / 睡觉。=Sleeping. / 不出去玩儿吗？=Not going out? / 不去，我太累了。=No, I'm too tired.
+欢迎光临，几位？=Welcome, how many people? / 两位。=Two. / 坐这儿可以吗？=Is here okay? / 可以，谢谢。=Yes, thanks.
+你今年多大？=How old are you? / 二十五。=Twenty-five. / 工作了吗？=Are you working? / 工作了，在银行。=Yes, at a bank.
+你们什么时候开会？=When is your meeting? / 下午两点。=Two in the afternoon. / 开多长时间？=How long will it take? / 一个小时。=An hour.
+今天是几号？=What's the date today? / 十五号。=The fifteenth. / 今天是你生日吧？=It's your birthday today, right? / 对，晚上来我家吧。=Yes, come over tonight.
+他们都来了吗？=Has everyone come? / 王芳还没来。=Wang Fang isn't here yet. / 她来不来？=Is she coming? / 来，她说晚一点儿到。=Yes, she said she'd be a little late.
+今天的菜很好吃。=Today's food is delicious. / 你还要米饭吗？=Do you want more rice? / 不要了，我吃饱了。=No, I'm full. / 那喝点儿茶吧。=Then have some tea.
+李明在学校吗？=Is Li Ming at school? / 等一下，我问问。=Wait a moment, I'll ask. / 麻烦你了。=Sorry to trouble you. / 没事。=No problem.
+你问他几点来了吗？=Did you ask him what time he's coming? / 问了，九点。=I did, at nine. / 太早了吧？=Isn't that too early? / 他说路上车多。=He said there's a lot of traffic.

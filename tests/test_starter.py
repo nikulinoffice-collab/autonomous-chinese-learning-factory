@@ -491,8 +491,10 @@ def test_words_the_learner_knows_are_read_as_taught():
     # The words around them decide: how well, must, the counting word.
     for z, sound in (("他飞快地跑", "de"), ("他高兴得跳", "de"), ("老师得工作", "děi"), ("头发很长", "cháng"), ("两只猫", "zhī")):
         assert not readings.unclear(z, known) and sound in agents.reading(z).split()
-    for z in ("请把音量调小", "他走过这条街", "我还朋友"):
-        assert readings.unclear(z, known)
+    for z in ("他调到这里", "他走过这条街", "我还朋友"):
+        assert readings.unclear(z, (*known, "调"))
+    # The dictionary says diào, and nobody noticed. What stands after it decides.
+    assert "tiáo" in agents.reading("请把音量调小").split() and not readings.unclear("请把音量调小", (*known, "调"))
     # The card of a new word shows one reading, so its lines cannot use the other one.
     assert readings.unclear("两只猫", known, ("只",)) == "只" and not readings.unclear("我只喝茶", known, ("只",))
 

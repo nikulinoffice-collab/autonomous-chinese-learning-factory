@@ -154,11 +154,11 @@ def listed_words(rows, api):
 
 
 def phrases(words, known, inside=PHRASE):
-    """What the writer calls a word, though it is several: 我很好, 喝茶吗."""
+    """What the writer calls a word, though it is several: 我很好, 喝茶吗. 不用, 但是 and 打电话 are words of the syllabus."""
     parts = {*words, *starter.GLOSS, *known}
     return [
         z for z in words
-        if z not in starter.GLOSS and len(z) > 1 and (len(z) > 2 or inside.search(z)) and pieces(z, parts - {z}, parts, ()) is not None
+        if z not in starter.GLOSS and not {z, z + "儿", z.removesuffix("儿")} & hsk.table().keys() and len(z) > 1 and (len(z) > 2 or inside.search(z)) and pieces(z, parts - {z}, parts, ()) is not None
     ]
 
 
