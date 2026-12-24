@@ -1,0 +1,1007 @@
+{
+ "requests": [
+  {
+   "n": 3,
+   "kind": "start 3",
+   "model": "qwen/qwen3.8-27b",
+   "status": 200,
+   "finish": "stop",
+   "request": "You plan a video course of spoken Chinese for Americans. One lesson teaches about 8 new words and has two short talks between two people. The learner is at the very beginning and does not know one word of Chinese. What does this learner need next? Plan the next 5 lessons. Each lesson is one small step harder than the lesson before and builds on the finished ones. Each teaches something people really say to each other. No lesson repeats an earlier one. A title starts with How to and has 3 to 6 words. Write 5 lines and nothing else, one lesson a line, in English: Title | what one person finds out from the other in talk 1 | what one person finds out from the other in talk 2",
+   "answer": "How to Say Hello and Goodbye | The listener is a student | The listener works at a bank\nHow to Ask Where People Live | The speaker lives in Boston | The speaker lives in San Francisco\nHow to Name Common Food Types | The speaker eats rice | The speaker drinks milk\nHow to Tell the Clock Time | The speaker wakes up at 7 | The speaker sleeps at 11\nHow to Ask How People Feel | The speaker is happy today | The speaker is tired tonight",
+   "read": [
+    [
+     "How to Say Hello and Goodbye",
+     "The listener is a student",
+     "The listener works at a bank"
+    ],
+    [
+     "How to Ask Where People Live",
+     "The speaker lives in Boston",
+     "The speaker lives in San Francisco"
+    ],
+    [
+     "How to Name Common Food Types",
+     "The speaker eats rice",
+     "The speaker drinks milk"
+    ],
+    [
+     "How to Tell the Clock Time",
+     "The speaker wakes up at 7",
+     "The speaker sleeps at 11"
+    ],
+    [
+     "How to Ask How People Feel",
+     "The speaker is happy today",
+     "The speaker is tired tonight"
+    ]
+   ]
+  },
+  {
+   "n": 2,
+   "kind": "start 2",
+   "model": "openai/gpt-oss-120b",
+   "status": 200,
+   "finish": "stop",
+   "request": "You plan a video course of spoken Chinese for Americans. One lesson teaches about 8 new words and has two short talks between two people. The learner is at the very beginning and does not know one word of Chinese. What does this learner need next? Plan the next 5 lessons. Each lesson is one small step harder than the lesson before and builds on the finished ones. Each teaches something people really say to each other. No lesson repeats an earlier one. A title starts with How to and has 3 to 6 words. Write 5 lines and nothing else, one lesson a line, in English: Title | what one person finds out from the other in talk 1 | what one person finds out from the other in talk 2",
+   "answer": "How to Order Coffee | Person learns the coffee shop’s name and the drink they want | Person learns the price and the payment method  \nHow to Ask for Directions | Person learns the location of the nearest subway station | Person learns the distance and which exit to use  \nHow to Buy a Train Ticket | Person learns the destination and travel time | Person learns the ticket price and seat class  \nHow to Book a Hotel Room | Person learns the hotel’s location and room type | Person learns the check‑in time and payment options  \nHow to Make a Dinner Reservation | Person learns the restaurant’s name and preferred seating | Person learns the reservation time and special menu requests",
+   "read": [
+    [
+     "How to Order Coffee",
+     "Person learns the coffee shop’s name and the drink they want",
+     "Person learns the price and the payment method"
+    ],
+    [
+     "How to Ask for Directions",
+     "Person learns the location of the nearest subway station",
+     "Person learns the distance and which exit to use"
+    ],
+    [
+     "How to Buy a Train Ticket",
+     "Person learns the destination and travel time",
+     "Person learns the ticket price and seat class"
+    ],
+    [
+     "How to Book a Hotel Room",
+     "Person learns the hotel’s location and room type",
+     "Person learns the check‑in time and payment options"
+    ],
+    [
+     "How to Make a Dinner Reservation",
+     "Person learns the restaurant’s name and preferred seating",
+     "Person learns the reservation time and special menu requests"
+    ]
+   ]
+  },
+  {
+   "n": 1,
+   "kind": "start 1",
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "status": 200,
+   "finish": "stop",
+   "request": "You plan a video course of spoken Chinese for Americans. One lesson teaches about 8 new words and has two short talks between two people. The learner is at the very beginning and does not know one word of Chinese. What does this learner need next? Plan the next 5 lessons. Each lesson is one small step harder than the lesson before and builds on the finished ones. Each teaches something people really say to each other. No lesson repeats an earlier one. A title starts with How to and has 3 to 6 words. Write 5 lines and nothing else, one lesson a line, in English: Title | what one person finds out from the other in talk 1 | what one person finds out from the other in talk 2",
+   "answer": "How to Greet Someone | Learner learns the word \"Hello\" from Talk 1 | Learner learns the word \"Goodbye\" from Talk 2\nHow to Say Thank You | Learner learns the word \"Thank\" from Talk 1 | Learner learns the phrase \"You're welcome\" from Talk 2\nHow to Ask for Help | Learner learns the word \"Help\" from Talk 1 | Learner learns the phrase \"I don't understand\" from Talk 2\nHow to Introduce Yourself | Learner learns the word \"My\" from Talk 1 | Learner learns the word \"Name\" from Talk 2\nHow to Make a Request | Learner learns the word \"Please\" from Talk 1 | Learner learns the phrase \"I want\" from Talk 2",
+   "read": [
+    [
+     "How to Greet Someone",
+     "Learner learns the word \"Hello\" from Talk 1",
+     "Learner learns the word \"Goodbye\" from Talk 2"
+    ],
+    [
+     "How to Say Thank You",
+     "Learner learns the word \"Thank\" from Talk 1",
+     "Learner learns the phrase \"You're welcome\" from Talk 2"
+    ],
+    [
+     "How to Ask for Help",
+     "Learner learns the word \"Help\" from Talk 1",
+     "Learner learns the phrase \"I don't understand\" from Talk 2"
+    ],
+    [
+     "How to Introduce Yourself",
+     "Learner learns the word \"My\" from Talk 1",
+     "Learner learns the word \"Name\" from Talk 2"
+    ],
+    [
+     "How to Make a Request",
+     "Learner learns the word \"Please\" from Talk 1",
+     "Learner learns the phrase \"I want\" from Talk 2"
+    ]
+   ]
+  },
+  {
+   "n": 4,
+   "kind": "after 5",
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "status": 200,
+   "finish": "stop",
+   "request": "You plan a video course of spoken Chinese for Americans. One lesson teaches about 8 new words and has two short talks between two people. The learner has finished these lessons, in this order: How to Greet Someone; How to Say Thank You; How to Ask for Help; How to Introduce Yourself; How to Make a Request. That is about 40 words. What does this learner need next? Plan the next 5 lessons. Each lesson is one small step harder than the lesson before and builds on the finished ones. Each teaches something people really say to each other. No lesson repeats an earlier one. A title starts with How to and has 3 to 6 words. Write 5 lines and nothing else, one lesson a line, in English: Title | what one person finds out from the other in talk 1 | what one person finds out from the other in talk 2",
+   "answer": "How to Order Food | what food the other person wants | what drink the other person wants  \nHow to Ask the Time | what time it is | when the other person needs to leave  \nHow to Talk About Family | if the other person has siblings | how many people are in their family  \nHow to Describe Feelings | if the other person is happy or sad | why the other person feels that way  \nHow to Say Goodbye | when the other person will come back | where the other person is going next",
+   "read": [
+    [
+     "How to Order Food",
+     "what food the other person wants",
+     "what drink the other person wants"
+    ],
+    [
+     "How to Ask the Time",
+     "what time it is",
+     "when the other person needs to leave"
+    ],
+    [
+     "How to Talk About Family",
+     "if the other person has siblings",
+     "how many people are in their family"
+    ],
+    [
+     "How to Describe Feelings",
+     "if the other person is happy or sad",
+     "why the other person feels that way"
+    ],
+    [
+     "How to Say Goodbye",
+     "when the other person will come back",
+     "where the other person is going next"
+    ]
+   ]
+  },
+  {
+   "n": 5,
+   "kind": "fill to 20",
+   "model": "openai/gpt-oss-20b",
+   "status": 200,
+   "finish": "stop",
+   "request": "You plan a video course of spoken Chinese for Americans. One lesson teaches about 8 new words and has two short talks between two people. The learner has finished these lessons, in this order: How to Greet Someone; How to Say Thank You; How to Ask for Help; How to Introduce Yourself; How to Make a Request; How to Order Food; How to Ask the Time; How to Talk About Family; How to Describe Feelings; How to Say Goodbye. That is about 80 words. What does this learner need next? Plan the next 10 lessons. Each lesson is one small step harder than the lesson before and builds on the finished ones. Each teaches something people really say to each other. No lesson repeats an earlier one. A title starts with How to and has 3 to 6 words. Write 10 lines and nothing else, one lesson a line, in English: Title",
+   "answer": "How to Talk About Work Experience  \nHow to Discuss Travel Plans  \nHow to Handle Customer Complaints  \nHow to Explain Personal Opinions  \nHow to Negotiate a Deal  \nHow to Make Small Talk Abroad  \nHow to Share Past Hobbies  \nHow to Describe Future Goals  \nHow to Resolve Family Conflicts  \nHow to Plan a Social Event",
+   "read": [
+    [
+     "How to Talk About Work Experience"
+    ],
+    [
+     "How to Discuss Travel Plans"
+    ],
+    [
+     "How to Handle Customer Complaints"
+    ],
+    [
+     "How to Explain Personal Opinions"
+    ],
+    [
+     "How to Negotiate a Deal"
+    ],
+    [
+     "How to Make Small Talk Abroad"
+    ],
+    [
+     "How to Share Past Hobbies"
+    ],
+    [
+     "How to Describe Future Goals"
+    ],
+    [
+     "How to Resolve Family Conflicts"
+    ],
+    [
+     "How to Plan a Social Event"
+    ]
+   ]
+  },
+  {
+   "n": 6,
+   "kind": "after 20",
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "status": 200,
+   "finish": "stop",
+   "request": "You plan a video course of spoken Chinese for Americans. One lesson teaches about 8 new words and has two short talks between two people. The learner has finished these lessons, in this order: How to Greet Someone; How to Say Thank You; How to Ask for Help; How to Introduce Yourself; How to Make a Request; How to Order Food; How to Ask the Time; How to Talk About Family; How to Describe Feelings; How to Say Goodbye; How to Talk About Work Experience; How to Discuss Travel Plans; How to Handle Customer Complaints; How to Explain Personal Opinions; How to Negotiate a Deal; How to Make Small Talk Abroad; How to Share Past Hobbies; How to Describe Future Goals; How to Resolve Family Conflicts; How to Plan a Social Event. That is about 160 words. What does this learner need next? Plan the next 5 lessons. Each lesson is one small step harder than the lesson before and builds on the finished ones. Each teaches something people really say to each other. No lesson repeats an earlier one. A title starts with How to and has 3 to 6 words. Write 5 lines and nothing else, one lesson a line, in English: Title | what one person finds out from the other in talk 1 | what one person finds out from the other in talk 2",
+   "answer": "How to Discuss Money | the cost of items | payment methods  \nHow to Ask for Directions | location of places | specific instructions  \nHow to Make Appointments | scheduling meetings | confirming details  \nHow to Talk About Health | symptoms and feelings | medical advice  \nHow to Share Opinions | personal views | listening to others",
+   "read": [
+    [
+     "How to Discuss Money",
+     "the cost of items",
+     "payment methods"
+    ],
+    [
+     "How to Ask for Directions",
+     "location of places",
+     "specific instructions"
+    ],
+    [
+     "How to Make Appointments",
+     "scheduling meetings",
+     "confirming details"
+    ],
+    [
+     "How to Talk About Health",
+     "symptoms and feelings",
+     "medical advice"
+    ],
+    [
+     "How to Share Opinions",
+     "personal views",
+     "listening to others"
+    ]
+   ]
+  },
+  {
+   "n": 7,
+   "kind": "fill to 60",
+   "model": "openai/gpt-oss-120b",
+   "status": 200,
+   "finish": "stop",
+   "request": "You plan a video course of spoken Chinese for Americans. One lesson teaches about 8 new words and has two short talks between two people. The learner has finished these lessons, in this order: How to Greet Someone; How to Say Thank You; How to Ask for Help; How to Introduce Yourself; How to Make a Request; How to Order Food; How to Ask the Time; How to Talk About Family; How to Describe Feelings; How to Say Goodbye; How to Talk About Work Experience; How to Discuss Travel Plans; How to Handle Customer Complaints; How to Explain Personal Opinions; How to Negotiate a Deal; How to Make Small Talk Abroad; How to Share Past Hobbies; How to Describe Future Goals; How to Resolve Family Conflicts; How to Plan a Social Event; How to Discuss Money; How to Ask for Directions; How to Make Appointments; How to Talk About Health; How to Share Opinions. That is about 200 words. What does this learner need next? Plan the next 35 lessons. Each lesson is one small step harder than the lesson before and builds on the finished ones. Each teaches something people really say to each other. No lesson repeats an earlier one. A title starts with How to and has 3 to 6 words. Write 35 lines and nothing else, one lesson a line, in English: Title",
+   "answer": "How to Compliment Appearance  \nHow to Express Surprise  \nHow to Give Directions in Detail  \nHow to Talk About Hobbies  \nHow to Discuss Weekend Plans  \nHow to Make a Polite Apology  \nHow to Request a Refund  \nHow to Negotiate Prices at Markets  \nHow to Arrange a Group Trip  \nHow to Talk About Weather Preferences  \nHow to Share Cultural Traditions  \nHow to Explain a Simple Recipe  \nHow to Discuss Movie Preferences  \nHow to Talk About Sports Teams  \nHow to Invite Someone to a Party  \nHow to Decline an Invitation Gracefully  \nHow to Offer Help to Strangers  \nHow to Ask About Job Responsibilities  \nHow to Talk About Salary Expectations  \nHow to Discuss Work-Life Balance  \nHow to Describe a Recent Vacation  \nHow to Compare Two Products  \nHow to Share a Personal Achievement  \nHow to Talk About Health Symptoms  \nHow to Discuss Insurance Options  \nHow to Plan a Family Reunion  \nHow to Talk About Home Renovations  \nHow to Give Constructive Feedback  \nHow to Discuss Environmental Issues  \nHow to Talk About Political Opinions  \nHow to Explain a Technical Problem  \nHow to Conduct a Business Meeting  \nHow to Present a Short Pitch  \nHow to Negotiate a Contract Term  \nHow to Resolve a Customer Complaint Over Phone  \nHow to Conduct an Interview in Chinese",
+   "read": []
+  },
+  {
+   "n": 8,
+   "kind": "fill to 60",
+   "model": "qwen/qwen3.8-27b",
+   "status": 200,
+   "finish": "stop",
+   "request": "You plan a video course of spoken Chinese for Americans. One lesson teaches about 8 new words and has two short talks between two people. The learner has finished these lessons, in this order: How to Greet Someone; How to Say Thank You; How to Ask for Help; How to Introduce Yourself; How to Make a Request; How to Order Food; How to Ask the Time; How to Talk About Family; How to Describe Feelings; How to Say Goodbye; How to Talk About Work Experience; How to Discuss Travel Plans; How to Handle Customer Complaints; How to Explain Personal Opinions; How to Negotiate a Deal; How to Make Small Talk Abroad; How to Share Past Hobbies; How to Describe Future Goals; How to Resolve Family Conflicts; How to Plan a Social Event; How to Discuss Money; How to Ask for Directions; How to Make Appointments; How to Talk About Health; How to Share Opinions. That is about 200 words. What does this learner need next? Plan the next 35 lessons. Each lesson is one small step harder than the lesson before and builds on the finished ones. Each teaches something people really say to each other. No lesson repeats an earlier one. A title starts with How to and has 3 to 6 words. Write 35 lines and nothing else, one lesson a line, in English: Title",
+   "answer": "How to Compliment Someone Sincerely\nHow to Apologize Properly\nHow to Give Clear Directions\nHow to Discuss Weather Patterns\nHow to Recommend a Movie\nHow to Critique a Meal\nHow to Discuss Romantic Interest\nHow to End a Relationship\nHow to Gossip Discreetly\nHow to Offer Cultural Explanations\nHow to Discuss Political Views\nHow to Debate Local Issues\nHow to Discuss Health Insurance\nHow to File a Warranty Claim\nHow to Negotiate a Room Rate\nHow to Discuss Academic Stress\nHow to Critique Art Work\nHow to Discuss Sports Leagues\nHow to Recommend a Doctor\nHow to Discuss Retirement Plans\nHow to Handle Workplace Rumors\nHow to Discuss Climate Change\nHow to Critique a Speech\nHow to Discuss Immigrant Experiences\nHow to Handle Medical Emergencies\nHow to Discuss Work-Balance Issues\nHow to Recommend Books\nHow to Discuss Technological Trends\nHow to Critique Fashion Style\nHow to Discuss Religious Beliefs\nHow to Handle Social Anxiety\nHow to Discuss Grief Loss\nHow to Recommend Investment\nHow to Discuss Elderly Care\nHow to Critique Public Policy",
+   "read": [
+    [
+     "How to Compliment Someone Sincerely"
+    ],
+    [
+     "How to Apologize Properly"
+    ],
+    [
+     "How to Give Clear Directions"
+    ],
+    [
+     "How to Discuss Weather Patterns"
+    ],
+    [
+     "How to Recommend a Movie"
+    ],
+    [
+     "How to Critique a Meal"
+    ],
+    [
+     "How to Discuss Romantic Interest"
+    ],
+    [
+     "How to End a Relationship"
+    ],
+    [
+     "How to Gossip Discreetly"
+    ],
+    [
+     "How to Offer Cultural Explanations"
+    ],
+    [
+     "How to Discuss Political Views"
+    ],
+    [
+     "How to Debate Local Issues"
+    ],
+    [
+     "How to Discuss Health Insurance"
+    ],
+    [
+     "How to File a Warranty Claim"
+    ],
+    [
+     "How to Negotiate a Room Rate"
+    ],
+    [
+     "How to Discuss Academic Stress"
+    ],
+    [
+     "How to Critique Art Work"
+    ],
+    [
+     "How to Discuss Sports Leagues"
+    ],
+    [
+     "How to Recommend a Doctor"
+    ],
+    [
+     "How to Discuss Retirement Plans"
+    ],
+    [
+     "How to Handle Workplace Rumors"
+    ],
+    [
+     "How to Discuss Climate Change"
+    ],
+    [
+     "How to Critique a Speech"
+    ],
+    [
+     "How to Discuss Immigrant Experiences"
+    ],
+    [
+     "How to Handle Medical Emergencies"
+    ],
+    [
+     "How to Discuss Work-Balance Issues"
+    ],
+    [
+     "How to Recommend Books"
+    ],
+    [
+     "How to Discuss Technological Trends"
+    ],
+    [
+     "How to Critique Fashion Style"
+    ],
+    [
+     "How to Discuss Religious Beliefs"
+    ],
+    [
+     "How to Handle Social Anxiety"
+    ],
+    [
+     "How to Discuss Grief Loss"
+    ],
+    [
+     "How to Recommend Investment"
+    ],
+    [
+     "How to Discuss Elderly Care"
+    ],
+    [
+     "How to Critique Public Policy"
+    ]
+   ]
+  },
+  {
+   "n": 9,
+   "kind": "after 60",
+   "model": "nvidia/nemotron-3.5-super-vl:free",
+   "status": 200,
+   "finish": "stop",
+   "request": "You plan a video course of spoken Chinese for Americans. One lesson teaches about 8 new words and has two short talks between two people. The learner has finished these lessons, in this order: How to Greet Someone; How to Say Thank You; How to Ask for Help; How to Introduce Yourself; How to Make a Request; How to Order Food; How to Ask the Time; How to Talk About Family; How to Describe Feelings; How to Say Goodbye; How to Talk About Work Experience; How to Discuss Travel Plans; How to Handle Customer Complaints; How to Explain Personal Opinions; How to Negotiate a Deal; How to Make Small Talk Abroad; How to Share Past Hobbies; How to Describe Future Goals; How to Resolve Family Conflicts; How to Plan a Social Event; How to Discuss Money; How to Ask for Directions; How to Make Appointments; How to Talk About Health; How to Share Opinions; How to Compliment Someone Sincerely; How to Apologize Properly; How to Give Clear Directions; How to Discuss Weather Patterns; How to Recommend a Movie; How to Critique a Meal; How to Discuss Romantic Interest; How to End a Relationship; How to Gossip Discreetly; How to Offer Cultural Explanations; How to Discuss Political Views; How to Debate Local Issues; How to Discuss Health Insurance; How to File a Warranty Claim; How to Negotiate a Room Rate; How to Discuss Academic Stress; How to Critique Art Work; How to Discuss Sports Leagues; How to Recommend a Doctor; How to Discuss Retirement Plans; How to Handle Workplace Rumors; How to Discuss Climate Change; How to Critique a Speech; How to Discuss Immigrant Experiences; How to Handle Medical Emergencies; How to Discuss Work-Balance Issues; How to Recommend Books; How to Discuss Technological Trends; How to Critique Fashion Style; How to Discuss Religious Beliefs; How to Handle Social Anxiety; How to Discuss Grief Loss; How to Recommend Investment; How to Discuss Elderly Care; How to Critique Public Policy. That is about 480 words. What does this learner need next? Plan the next 5 lessons. Each lesson is one small step harder than the lesson before and builds on the finished ones. Each teaches something people really say to each other. No lesson repeats an earlier one. A title starts with How to and has 3 to 6 words. Write 5 lines and nothing else, one lesson a line, in English: Title | what one person finds out from the other in talk 1 | what one person finds out from the other in talk 2",
+   "answer": "How to Express Future Intentions | what they plan to do this weekend | what they want to achieve next year  \nHow to Give Constructive Feedback | what could be improved in the presentation | how to revise the report  \nHow to Share Personal Anecdotes | what happened during their last trip | what they learned from that experience  \nHow to Handle Minor Disagreements | why they have different views on the movie | how they can compromise on plans  \nHow to Offer Emotional Support | what has been worrying them lately | how they can feel better soon",
+   "read": [
+    [
+     "How to Express Future Intentions",
+     "what they plan to do this weekend",
+     "what they want to achieve next year"
+    ],
+    [
+     "How to Give Constructive Feedback",
+     "what could be improved in the presentation",
+     "how to revise the report"
+    ],
+    [
+     "How to Share Personal Anecdotes",
+     "what happened during their last trip",
+     "what they learned from that experience"
+    ],
+    [
+     "How to Handle Minor Disagreements",
+     "why they have different views on the movie",
+     "how they can compromise on plans"
+    ],
+    [
+     "How to Offer Emotional Support",
+     "what has been worrying them lately",
+     "how they can feel better soon"
+    ]
+   ]
+  },
+  {
+   "n": 10,
+   "kind": "check start 1",
+   "model": "qwen/qwen3.8-27b",
+   "status": 200,
+   "finish": "stop",
+   "request": "A video course teaches spoken Chinese from zero. The learner does not know one word yet. Planned next: 1. How to Greet Someone. 2. How to Give Constructive Feedback. 3. How to Ask for Help. 4. How to Introduce Yourself. 5. How to Make a Request. For each planned lesson decide: ok, early or repeat. early means that it needs much simpler talk first that the learner has not had. repeat means that a finished lesson already teaches the same. Return JSON only: {\"1\":\"...\",\"2\":\"...\",\"3\":\"...\",\"4\":\"...\",\"5\":\"...\"}",
+   "answer": "{\n  \"1\": \"ok\",\n  \"2\": \"early\",\n  \"3\": \"early\",\n  \"4\": \"ok\",\n  \"5\": \"early\"\n}",
+   "read": {
+    "1": "ok",
+    "2": "early",
+    "3": "early",
+    "4": "ok",
+    "5": "early"
+   }
+  },
+  {
+   "n": 12,
+   "kind": "check after 20",
+   "model": "openai/gpt-oss-120b",
+   "status": 200,
+   "finish": "stop",
+   "request": "A video course teaches spoken Chinese from zero. Finished lessons: How to Greet Someone; How to Say Thank You; How to Ask for Help; How to Introduce Yourself; How to Make a Request; How to Order Food; How to Ask the Time; How to Talk About Family; How to Describe Feelings; How to Say Goodbye; How to Talk About Work Experience; How to Discuss Travel Plans; How to Handle Customer Complaints; How to Explain Personal Opinions; How to Negotiate a Deal; How to Make Small Talk Abroad; How to Share Past Hobbies; How to Describe Future Goals; How to Resolve Family Conflicts; How to Plan a Social Event. Planned next: 1. How to Express Future Intentions. 2. How to Ask for Directions. 3. How to Make Appointments. 4. How to Talk About Health. 5. How to Share Opinions. For each planned lesson decide: ok, early or repeat. early means that it needs much simpler talk first that the learner has not had. repeat means that a finished lesson already teaches the same. Return JSON only: {\"1\":\"...\",\"2\":\"...\",\"3\":\"...\",\"4\":\"...\",\"5\":\"...\"}",
+   "answer": "{\n  \"1\": \"ok\",\n  \"2\": \"early\",\n  \"3\": \"ok\",\n  \"4\": \"early\",\n  \"5\": \"repeat\"\n}",
+   "read": {
+    "1": "ok",
+    "2": "early",
+    "3": "ok",
+    "4": "early",
+    "5": "repeat"
+   }
+  },
+  {
+   "n": 11,
+   "kind": "check after 5",
+   "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "status": 200,
+   "finish": "stop",
+   "request": "A video course teaches spoken Chinese from zero. Finished lessons: How to Greet Someone; How to Say Thank You; How to Ask for Help; How to Introduce Yourself; How to Make a Request. Planned next: 1. How to Order Food. 2. How to Ask the Time. 3. How to Talk About Family. 4. How to Handle Minor Disagreements. 5. How to Say Goodbye. For each planned lesson decide: ok, early or repeat. early means that it needs much simpler talk first that the learner has not had. repeat means that a finished lesson already teaches the same. Return JSON only: {\"1\":\"...\",\"2\":\"...\",\"3\":\"...\",\"4\":\"...\",\"5\":\"...\"}",
+   "answer": "```json\n{\n  \"1\": \"early\",\n  \"2\": \"early\",\n  \"3\": \"early\",\n  \"4\": \"repeat\",\n  \"5\": \"repeat\"\n}\n```",
+   "read": {
+    "1": "early",
+    "2": "early",
+    "3": "early",
+    "4": "repeat",
+    "5": "repeat"
+   }
+  }
+ ],
+ "plans": {
+  "start 3": {
+   "by": "qwen/qwen3.8-27b",
+   "done": 0,
+   "lessons": [
+    [
+     "How to Say Hello and Goodbye",
+     "The listener is a student",
+     "The listener works at a bank"
+    ],
+    [
+     "How to Ask Where People Live",
+     "The speaker lives in Boston",
+     "The speaker lives in San Francisco"
+    ],
+    [
+     "How to Name Common Food Types",
+     "The speaker eats rice",
+     "The speaker drinks milk"
+    ],
+    [
+     "How to Tell the Clock Time",
+     "The speaker wakes up at 7",
+     "The speaker sleeps at 11"
+    ],
+    [
+     "How to Ask How People Feel",
+     "The speaker is happy today",
+     "The speaker is tired tonight"
+    ]
+   ]
+  },
+  "start 2": {
+   "by": "openai/gpt-oss-120b",
+   "done": 0,
+   "lessons": [
+    [
+     "How to Order Coffee",
+     "Person learns the coffee shop’s name and the drink they want",
+     "Person learns the price and the payment method"
+    ],
+    [
+     "How to Ask for Directions",
+     "Person learns the location of the nearest subway station",
+     "Person learns the distance and which exit to use"
+    ],
+    [
+     "How to Buy a Train Ticket",
+     "Person learns the destination and travel time",
+     "Person learns the ticket price and seat class"
+    ],
+    [
+     "How to Book a Hotel Room",
+     "Person learns the hotel’s location and room type",
+     "Person learns the check‑in time and payment options"
+    ],
+    [
+     "How to Make a Dinner Reservation",
+     "Person learns the restaurant’s name and preferred seating",
+     "Person learns the reservation time and special menu requests"
+    ]
+   ]
+  },
+  "start 1": {
+   "by": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "done": 0,
+   "lessons": [
+    [
+     "How to Greet Someone",
+     "Learner learns the word \"Hello\" from Talk 1",
+     "Learner learns the word \"Goodbye\" from Talk 2"
+    ],
+    [
+     "How to Say Thank You",
+     "Learner learns the word \"Thank\" from Talk 1",
+     "Learner learns the phrase \"You're welcome\" from Talk 2"
+    ],
+    [
+     "How to Ask for Help",
+     "Learner learns the word \"Help\" from Talk 1",
+     "Learner learns the phrase \"I don't understand\" from Talk 2"
+    ],
+    [
+     "How to Introduce Yourself",
+     "Learner learns the word \"My\" from Talk 1",
+     "Learner learns the word \"Name\" from Talk 2"
+    ],
+    [
+     "How to Make a Request",
+     "Learner learns the word \"Please\" from Talk 1",
+     "Learner learns the phrase \"I want\" from Talk 2"
+    ]
+   ]
+  },
+  "after 5": {
+   "by": "nvidia/nemotron-3.5-super-vl:free",
+   "done": 5,
+   "lessons": [
+    [
+     "How to Order Food",
+     "what food the other person wants",
+     "what drink the other person wants"
+    ],
+    [
+     "How to Ask the Time",
+     "what time it is",
+     "when the other person needs to leave"
+    ],
+    [
+     "How to Talk About Family",
+     "if the other person has siblings",
+     "how many people are in their family"
+    ],
+    [
+     "How to Describe Feelings",
+     "if the other person is happy or sad",
+     "why the other person feels that way"
+    ],
+    [
+     "How to Say Goodbye",
+     "when the other person will come back",
+     "where the other person is going next"
+    ]
+   ]
+  },
+  "fill to 20": {
+   "by": "openai/gpt-oss-20b",
+   "done": 10,
+   "lessons": [
+    [
+     "How to Talk About Work Experience"
+    ],
+    [
+     "How to Discuss Travel Plans"
+    ],
+    [
+     "How to Handle Customer Complaints"
+    ],
+    [
+     "How to Explain Personal Opinions"
+    ],
+    [
+     "How to Negotiate a Deal"
+    ],
+    [
+     "How to Make Small Talk Abroad"
+    ],
+    [
+     "How to Share Past Hobbies"
+    ],
+    [
+     "How to Describe Future Goals"
+    ],
+    [
+     "How to Resolve Family Conflicts"
+    ],
+    [
+     "How to Plan a Social Event"
+    ]
+   ]
+  },
+  "after 20": {
+   "by": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free",
+   "done": 20,
+   "lessons": [
+    [
+     "How to Discuss Money",
+     "the cost of items",
+     "payment methods"
+    ],
+    [
+     "How to Ask for Directions",
+     "location of places",
+     "specific instructions"
+    ],
+    [
+     "How to Make Appointments",
+     "scheduling meetings",
+     "confirming details"
+    ],
+    [
+     "How to Talk About Health",
+     "symptoms and feelings",
+     "medical advice"
+    ],
+    [
+     "How to Share Opinions",
+     "personal views",
+     "listening to others"
+    ]
+   ]
+  },
+  "fill to 60": {
+   "by": "qwen/qwen3.8-27b",
+   "done": 25,
+   "lessons": [
+    [
+     "How to Compliment Someone Sincerely"
+    ],
+    [
+     "How to Apologize Properly"
+    ],
+    [
+     "How to Give Clear Directions"
+    ],
+    [
+     "How to Discuss Weather Patterns"
+    ],
+    [
+     "How to Recommend a Movie"
+    ],
+    [
+     "How to Critique a Meal"
+    ],
+    [
+     "How to Discuss Romantic Interest"
+    ],
+    [
+     "How to End a Relationship"
+    ],
+    [
+     "How to Gossip Discreetly"
+    ],
+    [
+     "How to Offer Cultural Explanations"
+    ],
+    [
+     "How to Discuss Political Views"
+    ],
+    [
+     "How to Debate Local Issues"
+    ],
+    [
+     "How to Discuss Health Insurance"
+    ],
+    [
+     "How to File a Warranty Claim"
+    ],
+    [
+     "How to Negotiate a Room Rate"
+    ],
+    [
+     "How to Discuss Academic Stress"
+    ],
+    [
+     "How to Critique Art Work"
+    ],
+    [
+     "How to Discuss Sports Leagues"
+    ],
+    [
+     "How to Recommend a Doctor"
+    ],
+    [
+     "How to Discuss Retirement Plans"
+    ],
+    [
+     "How to Handle Workplace Rumors"
+    ],
+    [
+     "How to Discuss Climate Change"
+    ],
+    [
+     "How to Critique a Speech"
+    ],
+    [
+     "How to Discuss Immigrant Experiences"
+    ],
+    [
+     "How to Handle Medical Emergencies"
+    ],
+    [
+     "How to Discuss Work-Balance Issues"
+    ],
+    [
+     "How to Recommend Books"
+    ],
+    [
+     "How to Discuss Technological Trends"
+    ],
+    [
+     "How to Critique Fashion Style"
+    ],
+    [
+     "How to Discuss Religious Beliefs"
+    ],
+    [
+     "How to Handle Social Anxiety"
+    ],
+    [
+     "How to Discuss Grief Loss"
+    ],
+    [
+     "How to Recommend Investment"
+    ],
+    [
+     "How to Discuss Elderly Care"
+    ],
+    [
+     "How to Critique Public Policy"
+    ]
+   ]
+  },
+  "after 60": {
+   "by": "nvidia/nemotron-3.5-super-vl:free",
+   "done": 60,
+   "lessons": [
+    [
+     "How to Express Future Intentions",
+     "what they plan to do this weekend",
+     "what they want to achieve next year"
+    ],
+    [
+     "How to Give Constructive Feedback",
+     "what could be improved in the presentation",
+     "how to revise the report"
+    ],
+    [
+     "How to Share Personal Anecdotes",
+     "what happened during their last trip",
+     "what they learned from that experience"
+    ],
+    [
+     "How to Handle Minor Disagreements",
+     "why they have different views on the movie",
+     "how they can compromise on plans"
+    ],
+    [
+     "How to Offer Emotional Support",
+     "what has been worrying them lately",
+     "how they can feel better soon"
+    ]
+   ]
+  }
+ },
+ "course": [
+  [
+   "How to Greet Someone",
+   "Learner learns the word \"Hello\" from Talk 1",
+   "Learner learns the word \"Goodbye\" from Talk 2"
+  ],
+  [
+   "How to Say Thank You",
+   "Learner learns the word \"Thank\" from Talk 1",
+   "Learner learns the phrase \"You're welcome\" from Talk 2"
+  ],
+  [
+   "How to Ask for Help",
+   "Learner learns the word \"Help\" from Talk 1",
+   "Learner learns the phrase \"I don't understand\" from Talk 2"
+  ],
+  [
+   "How to Introduce Yourself",
+   "Learner learns the word \"My\" from Talk 1",
+   "Learner learns the word \"Name\" from Talk 2"
+  ],
+  [
+   "How to Make a Request",
+   "Learner learns the word \"Please\" from Talk 1",
+   "Learner learns the phrase \"I want\" from Talk 2"
+  ],
+  [
+   "How to Order Food",
+   "what food the other person wants",
+   "what drink the other person wants"
+  ],
+  [
+   "How to Ask the Time",
+   "what time it is",
+   "when the other person needs to leave"
+  ],
+  [
+   "How to Talk About Family",
+   "if the other person has siblings",
+   "how many people are in their family"
+  ],
+  [
+   "How to Describe Feelings",
+   "if the other person is happy or sad",
+   "why the other person feels that way"
+  ],
+  [
+   "How to Say Goodbye",
+   "when the other person will come back",
+   "where the other person is going next"
+  ],
+  [
+   "How to Talk About Work Experience"
+  ],
+  [
+   "How to Discuss Travel Plans"
+  ],
+  [
+   "How to Handle Customer Complaints"
+  ],
+  [
+   "How to Explain Personal Opinions"
+  ],
+  [
+   "How to Negotiate a Deal"
+  ],
+  [
+   "How to Make Small Talk Abroad"
+  ],
+  [
+   "How to Share Past Hobbies"
+  ],
+  [
+   "How to Describe Future Goals"
+  ],
+  [
+   "How to Resolve Family Conflicts"
+  ],
+  [
+   "How to Plan a Social Event"
+  ],
+  [
+   "How to Discuss Money",
+   "the cost of items",
+   "payment methods"
+  ],
+  [
+   "How to Ask for Directions",
+   "location of places",
+   "specific instructions"
+  ],
+  [
+   "How to Make Appointments",
+   "scheduling meetings",
+   "confirming details"
+  ],
+  [
+   "How to Talk About Health",
+   "symptoms and feelings",
+   "medical advice"
+  ],
+  [
+   "How to Share Opinions",
+   "personal views",
+   "listening to others"
+  ],
+  [
+   "How to Compliment Someone Sincerely"
+  ],
+  [
+   "How to Apologize Properly"
+  ],
+  [
+   "How to Give Clear Directions"
+  ],
+  [
+   "How to Discuss Weather Patterns"
+  ],
+  [
+   "How to Recommend a Movie"
+  ],
+  [
+   "How to Critique a Meal"
+  ],
+  [
+   "How to Discuss Romantic Interest"
+  ],
+  [
+   "How to End a Relationship"
+  ],
+  [
+   "How to Gossip Discreetly"
+  ],
+  [
+   "How to Offer Cultural Explanations"
+  ],
+  [
+   "How to Discuss Political Views"
+  ],
+  [
+   "How to Debate Local Issues"
+  ],
+  [
+   "How to Discuss Health Insurance"
+  ],
+  [
+   "How to File a Warranty Claim"
+  ],
+  [
+   "How to Negotiate a Room Rate"
+  ],
+  [
+   "How to Discuss Academic Stress"
+  ],
+  [
+   "How to Critique Art Work"
+  ],
+  [
+   "How to Discuss Sports Leagues"
+  ],
+  [
+   "How to Recommend a Doctor"
+  ],
+  [
+   "How to Discuss Retirement Plans"
+  ],
+  [
+   "How to Handle Workplace Rumors"
+  ],
+  [
+   "How to Discuss Climate Change"
+  ],
+  [
+   "How to Critique a Speech"
+  ],
+  [
+   "How to Discuss Immigrant Experiences"
+  ],
+  [
+   "How to Handle Medical Emergencies"
+  ],
+  [
+   "How to Discuss Work-Balance Issues"
+  ],
+  [
+   "How to Recommend Books"
+  ],
+  [
+   "How to Discuss Technological Trends"
+  ],
+  [
+   "How to Critique Fashion Style"
+  ],
+  [
+   "How to Discuss Religious Beliefs"
+  ],
+  [
+   "How to Handle Social Anxiety"
+  ],
+  [
+   "How to Discuss Grief Loss"
+  ],
+  [
+   "How to Recommend Investment"
+  ],
+  [
+   "How to Discuss Elderly Care"
+  ],
+  [
+   "How to Critique Public Policy"
+  ],
+  [
+   "How to Express Future Intentions",
+   "what they plan to do this weekend",
+   "what they want to achieve next year"
+  ],
+  [
+   "How to Give Constructive Feedback",
+   "what could be improved in the presentation",
+   "how to revise the report"
+  ],
+  [
+   "How to Share Personal Anecdotes",
+   "what happened during their last trip",
+   "what they learned from that experience"
+  ],
+  [
+   "How to Handle Minor Disagreements",
+   "why they have different views on the movie",
+   "how they can compromise on plans"
+  ],
+  [
+   "How to Offer Emotional Support",
+   "what has been worrying them lately",
+   "how they can feel better soon"
+  ]
+ ]
+}
