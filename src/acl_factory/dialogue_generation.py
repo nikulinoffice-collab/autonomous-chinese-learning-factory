@@ -61,10 +61,8 @@ def prompt(s, p, learned=(), near=()):
         # Else the lesson is refused at the very end. A lesson whose length is edited keeps all its words.
         least = min(free, draft.LEAST - draft.UNSAID - len(said)) if free else draft.LEAST - len(said) if s.get("talk_words") else None
         return talk.again(s, p, key, prior, aim, learned, (least, free), said, near)
-    known = [z for z, _ in prior] + [r[0] for r in c["rows"] if r]
     words = s["body"]["words"]
     recalls = starter.recalls(p)
-    needed = [w for w, _ in words if not any(w in z for z in known)]
     part = int(key == "dialog2")
     aims = starter.aims(p, s)
     aim = aims[part] if aims else None
@@ -74,29 +72,19 @@ def prompt(s, p, learned=(), near=()):
         context["names"] = starter.NAMES
     if prior:
         context["forbidden_lines"] = [z for z, _ in prior]
-        if needed and not recalls:
-            context["uncovered"] = needed
     if len(missing) < 4:
         context["fixed_turns"] = {str(i + 1): r for i, r in enumerate(c["rows"]) if r}
     if c["errors"]:
         context["fix"] = c["errors"]
     action = (
-        "First meeting with the situation. Use about four targets where they fit."
+        "First meeting with the situation."
         if key == "dialog1"
         else "Later the same day a small complication, new outcome. No copied lines."
     )
     if aim:
         action = ("" if key == "dialog1" else "Later the same day, the same two people. ") + "Reach goal and nothing else. " + starter.rule_note(p)
-    if prior:
-        if not starter.newcomer(p, learned):  # there the second goal is fixed, and 你好吗 may come again
-            action += "Ask nothing that forbidden_lines ask or tell."
-        action += (
-            ""
-            if recalls
-            else " Cover missing targets."
-            if needed
-            else " Coverage complete. Reuse only what fits."
-        )
+    if prior and not starter.newcomer(p, learned):  # there the second goal is fixed, and 你好吗 may come again
+        action += "Ask nothing that forbidden_lines ask or tell."
     schema = {"dialogs": [[f"ZH{i + 1}", f"EN{i + 1}"] for i in missing]}
     if len(missing) == 4:
         # Deciding the situation first keeps the four replies about one thing.

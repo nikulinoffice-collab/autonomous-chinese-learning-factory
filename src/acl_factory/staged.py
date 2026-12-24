@@ -122,8 +122,6 @@ def normalize(body, p, review, known, history=(), read=False):
                 words = {x[0] for x in valid["words"]}
                 if len(words - local) < 3:
                     errors["dialogs"] = "use targets inside longer sentences"
-                if not recalls and not any(w in z and w != z for w in words for z, g in fixed[:4]):
-                    errors["dialogs[0]"] = "embed target"
                 missing = [
                     w for w in sorted(words) if not any(w in z for z, g in fixed)
                 ]
@@ -434,7 +432,6 @@ def produce(n, api, review, pool):
     events = []
     for e in job.state.get("performance") or []:
         events.extend([e, *e.get("assessed", [])])
-    section_repair.migrate(s, api, review, events, apply_section, normalize)
     if (
         s.get("stage") == "CP08"
         and s.get("verdict") == "PASS"

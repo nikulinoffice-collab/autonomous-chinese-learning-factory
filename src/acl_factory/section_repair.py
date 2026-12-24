@@ -6,7 +6,6 @@ from copy import deepcopy
 from . import agents, course_map, grammar_lab, starter, story
 from .repair import compact
 
-VERSION = "163.1"
 PREPARED = frozenset(text for _, text in starter.FACTS)
 FIELDS = {"words": ("scene", "words"), "grammar": ("grammar", "examples", "homework")}
 NUMBERS = [
@@ -618,52 +617,6 @@ def accept(raw, role, s, api, review, model, apply, normalize):
     s["fix"][role] = list(errors.items())
     s["pending"].pop(role, None)
     return False
-
-
-def migrate(s, api, review, events, apply, normalize):
-    if s.get("edit_version") == VERSION:
-        return
-    # The former "no route" assumption is obsolete when a separate review slot
-    # is forecast. Do not clear provider cooldowns, rate state or policy holds.
-    if s.get("wait_reason") == "route_unavailable" and api.job.state["gate"].get(
-        "later_review"
-    ):
-        s.pop("retry_at", None)
-    for role, keys in FIELDS.items():
-        if role not in s["fix"]:
-            continue
-        pending = s["pending"].get(role)
-        actions = s["fix"][role]
-        if (
-            actions
-            and all(isinstance(a, list) and len(a) == 5 for a in actions)
-            and all(k in s["body"] for k in keys)
-        ):
-            reopen(s, role, actions)
-        elif isinstance(pending, dict):
-            last = next(
-                (
-                    e
-                    for e in reversed(events)
-                    if e.get("role") == role
-                    and e.get("code") == "fields"
-                    and e.get("model")
-                ),
-                None,
-            )
-            if not last:
-                continue
-            for k, v in s.get("locked", {}).get(role, {}).items():
-                pending[k] = v
-            api.measurements = {}
-            model = last["model"]
-            if accept(pending, role, s, api, review, model, apply, normalize):
-                s["owners"][role] = sorted(
-                    set(s.get("contributors", {}).get(role, [])) | {model}
-                )
-                s["source"] = s.get("source") or last.get("provider")
-            s["local_fixes"] = api.measurements.get("normalized_fields", [])
-    s["edit_version"] = VERSION
 
 
 def progress(s):

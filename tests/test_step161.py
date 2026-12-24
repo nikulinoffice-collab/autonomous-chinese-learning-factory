@@ -199,15 +199,6 @@ def test_zero(data, monkeypatch):
     assert p["routes"]["test/only:free"]["level"] == 0 and "test/only:free" in p["holds"]
 
 
-def test_coverage(data):
-    j = job()
-    with pytest.raises(ValueError, match="capacity"):
-        execute(j, answers(data)[:2] + [("", 503)], 5)
-    s = deepcopy(j.state_now)
-    s["body"]["words"] = [[r[0], "x"] for r in data[1]["dialogs"][:4]]
-    assert "Coverage complete" in policy.prompt(s, {"limit": 8, "goal": "x"})
-
-
 def test_draft_upgrade(data):
     j = job()
     j.state["gate"] = {}

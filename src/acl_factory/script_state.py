@@ -1,7 +1,7 @@
 """Production policy for independent four-turn checkpoints."""
 
 import time
-from . import agents, repair, starter, story
+from . import agents, repair, story
 
 
 def task(role, s):
@@ -41,11 +41,6 @@ def accept(data, s, api, review, apply):
         raise ValueError("shorten scene")
     if sum(len(z) >= 2 and z not in words and z not in {r.hanzi for r in review} for z in lines) < 2:
         raise ValueError("need two turns longer than one vocab word")
-    # A repetition takes its words from the talks, here nobody has to say given ones.
-    if not starter.recalls(p) and not any(w in z and w != z for w in words for z in lines):
-        raise ValueError("use vocab words inside longer turns")
-    if not starter.recalls(p) and len(words - lines) < 3:
-        raise ValueError("too many turns are one vocab word alone")
     from hashlib import sha256
 
     hashes = {sha256(z.encode()).hexdigest()[:16] for z in lines}
