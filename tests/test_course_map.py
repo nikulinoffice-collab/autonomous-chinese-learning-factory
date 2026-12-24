@@ -43,6 +43,16 @@ def test_nothing_is_taught_twice():
         assert len(found) == len(set(found))
 
 
+def test_a_small_form_is_new_once():
+    seen = {}
+    for number, (*_, small, rule) in enumerate(weeks(), 1):
+        for form in [] if small == "older forms again" else re.split(r"; |, | and ", small):
+            if len(HANZI.findall(form)) > 1:
+                assert form not in seen, (form, seen.get(form), number)
+                seen[form] = number
+    assert len(seen) > 300
+
+
 def test_the_goals_are_english_and_the_rules_simplified():
     traditional = json.loads((ROOT / "src/acl_factory/simplified.json").read_text())
     for _, _, skills, small, rule in weeks():
