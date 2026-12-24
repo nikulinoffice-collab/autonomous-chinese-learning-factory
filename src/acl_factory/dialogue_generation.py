@@ -308,7 +308,8 @@ def accept(data, s, api, review, apply, author, partial=False):
     least = story.MIN_FIRST if brief else story.MIN_HANZI
     if fixing:
         # The neighbours were approved long ago. Only the new lines are judged.
-        defects = {str(i + 1): why for i in missing if (why := story.unsaid(*c["rows"][i]))}
+        lost = story.unanswered(c["rows"])
+        defects = {str(i + 1): why for i in missing if (why := story.unsaid(*c["rows"][i]) or lost.get(str(i + 1)))}
     else:
         defects = story.scene(c["rows"], least)
     talks = [[r[0] for r in x] for x in (prior, c["rows"]) if x]
@@ -318,6 +319,8 @@ def accept(data, s, api, review, apply, author, partial=False):
             defects = {"scene": "FIRST_LESSON " + off}
         elif prior and plan_.get("closed"):
             defects = story.repeated(prior, c["rows"], not starter.newcomer(plan_, api.history))
+        if not defects and (why := draft.greedy(s, api, c["rows"])):
+            defects = {"scene": why}
     if not defects and (rule := plan_.get("rule")):
         defects = ruleless(rule, s, key, prior, c["rows"], [str(i + 1) for i in missing] if fixing else ())
     if defects:

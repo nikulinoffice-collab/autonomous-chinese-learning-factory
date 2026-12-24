@@ -65,4 +65,5 @@ def eight(monkeypatch):
     from acl_factory import draft, starter
 
     monkeypatch.setattr(draft, "MOST", 8)
+    monkeypatch.setattr(draft, "RESERVE", 1)  # three of twelve
     monkeypatch.setattr(starter, "MOST", 8)

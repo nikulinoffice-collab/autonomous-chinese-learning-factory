@@ -249,8 +249,16 @@ SET_PHRASES = (
 )
 
 
+# "I name Wang Fang", "I called Anna", "My name Anna". The next writer is shown such a line as a right one.
+BROKEN_NAME = re.compile(
+    r"\b(?:[Ii](?:'m| am)? name(?:d| is)?|I (?:is|be|call|called)|[Mm]e(?: name| is)?|[Mm]y name) (?=(?:" + "|".join(NAMES.values()) + r")\b)"
+)
+
+
 def settled(z, text):
     """The right English of a set phrase when the writer's own is broken."""
+    if SELF.search(z) and not re.search(r"(?i)\b(?:call|it's|is) me\b", text):
+        text = BROKEN_NAME.sub("I'm ", text)
     for phrase, right, english in SET_PHRASES:
         if not (m := phrase.fullmatch(z)):
             continue
@@ -421,7 +429,8 @@ def unsaid(z, english):
     if re.search(f"也是(?:{PEOPLE})$", z):
         return "NOT_CHINESE this says the other one has the same name"
     if MEET.search(english) and not re.search("高兴.*(?:认识|见)|(?:认识|见).*高兴|也.*高兴|我也是|幸会", z):
-        return "NOT_CHINESE nice to meet you is 很高兴认识你"
+        # The next writer sees only this reason, and the name is lost with the rest of the line.
+        return "NOT_CHINESE " + (f"say only {told[0]} here, " if (told := SELF.search(z)) else "") + "nice to meet you is 很高兴认识你"
     if re.search("高兴(?:听到|见到|认识)$", z):
         return "NOT_CHINESE say whom or what after the verb"
     if NAMELESS.search(z):
@@ -474,6 +483,34 @@ def crossed(rows):
         elif last and (i - last[0]) % 2 == 0 and not re.search(f"他|她|(?:{PEOPLE})(?![你您]|$)", last[1]):
             errors[str(i + 1)] = "ASKS_BACK this person asked the question, so only the other one can ask 你呢 back"
     return errors
+
+
+WANTS_NAME = re.compile(f"[你您](?:叫(?:什么|谁)|是谁(?!的))|[你您]的?名字(?:是|叫)?什么|我(?:叫|是)(?:{PEOPLE})[你您]呢$")
+GIVES_NAME = re.compile(f"我(?:叫|是)?(?:{PEOPLE})|(?:^|叫|名字是)(?:{PEOPLE})$")
+MET_YOU = re.compile(f"(?:你好)?(?:我?很?高兴(?:认识|见到?)[你您]|(?:认识|见到?)[你您]我?很?高兴)(?:{PEOPLE})?")
+# After "and you?" these tell nothing about oneself either.
+POLITE = re.compile(f"(?:{PEOPLE})?(?:你好|您好|再见|明天见|谢谢[你您]?|不客气)+(?:{PEOPLE})?")
+
+
+def unanswered(rows):
+    """我叫王芳，你呢 / 很高兴认识你: the question is lost. Asking back or saying no is an answer."""
+    errors = {}
+    for i, ((ask, _), (z, _)) in enumerate(zip(rows, rows[1:]), 2):
+        back = bool(ASKS_BACK.search(ask) or YOU_TOO.fullmatch(ask))
+        if not back and not asks(ask):
+            continue
+        if WANTS_NAME.search(ask):
+            if not (GIVES_NAME.search(z) or asks(z) or re.search("[不没]", z)):
+                errors[str(i)] = "NO_ANSWER the other person asks for the name, answer with 我叫 and the name"
+        elif MET_YOU.fullmatch(z) or back and POLITE.fullmatch(z):
+            errors[str(i)] = "NO_ANSWER the other person has just asked something, answer it first"
+    return errors
+
+
+def met_twice(rows, faulty=()):
+    """很高兴认识你 / 很高兴见你: other words, the same thing. 我也 before it makes it an answer. A line that is written again anyway counts for nothing."""
+    met = [i for i, (z, _) in enumerate(rows, 1) if MET_YOU.fullmatch(z) and str(i) not in faulty]
+    return dict.fromkeys(map(str, met[1:]), "ECHO nice to meet you was said already, say something new or answer 我也很高兴")
 
 
 def introduced(rows):
@@ -544,6 +581,10 @@ def scene(rows, least=MIN_HANZI):
             if asks(rows[i - 1][0]):
                 errors[str(i)] = "ASKED_BEFORE the other person already told this name, say something else"
     for i, why in crossed(rows).items():
+        errors.setdefault(i, why)
+    for i, why in unanswered(rows).items():
+        errors.setdefault(i, why)
+    for i, why in met_twice(rows, errors).items():
         errors.setdefault(i, why)
     if late_greeting(rows):
         errors["4"] = "LATE_GREETING people say hello first, end the talk in another way"

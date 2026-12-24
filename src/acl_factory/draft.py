@@ -437,6 +437,16 @@ def room(used, needed=()):
     return places([*used, *more]) + len(more)
 
 
+def greedy(s, api, rows):
+    """Why this first talk leaves no room for the second one, which nobody has written yet. A talk that is written again counts like the first try."""
+    p = api.course_plan
+    if "starter" not in p or not movable(s, api) or "dialogue_ok" in s or "dialog2" in s.get("draft", {}) or s.get("candidates", {}).get("dialog2"):
+        return None
+    heard = said(s, [r[0] for r in rows], api.history)
+    needed = starter.goal_words(1, heard) if starter.newcomer(p, api.history) else ()
+    return "REBUILD_CONTEXT " + crowded(heard) if room(heard, needed) < RESERVE else None
+
+
 def free_places(s, known=(), needed=()):
     """How many words a new talk may bring. Words nobody said give way."""
     return room(said(s, spoken(s), known), needed) if movable(s, None) else 0
