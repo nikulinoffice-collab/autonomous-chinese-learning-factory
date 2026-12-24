@@ -175,6 +175,19 @@ def reopen(s, role, actions):
     s.setdefault("contributors", {})[role] = list(s["owners"].get(role, []))
 
 
+def unfounded(s, role, api):
+    """An unfinished lesson may still hold a rule about a word that has none."""
+    slot = s.get("slots", {}).get(role, {})
+    rule = s.get("rule")
+    if role != "grammar" or not rule or not grammar_lab.inventing(s, api) or slot.get("grammar") != rule["text"]:
+        return
+    if (words := grammar_lab.points(s)) and rule["point"] not in words:
+        grammar_lab.drop(s)
+        slot.pop("grammar")
+        slot["examples"] = [None] * len(slot.get("examples", [None, None]))
+        s["fix"][role] = [["grammar", f"{rule['point']} has no rule of its own"]]
+
+
 def prepared(s, role, api):
     """Once invention has failed, pin a checked rule. The writer only illustrates it."""
     if (
@@ -248,13 +261,14 @@ def restart(s, day):
     s.setdefault("dropped", []).append(s["body"].get("scene", ""))
     s.update(body={}, owners={}, fix={}, pending={}, fails={}, rejections={}, turned={}, spent=0, stalled=0, restarted=day)
     for k in (
-        "slots locked contributors candidates row_authors dialogue_ok rule rule_fails checked "
+        "slots locked contributors candidates row_authors dialogue_ok rule rule_fails refused_points checked "
         "review_step ordered review165 local_qa verdict reviewer route source units rebuilt tried draft drafts talk_words goals fitting regloss ruleless"
     ).split():
         s.pop(k, None)
 
 
 def request(s, role, api):
+    unfounded(s, role, api)
     prepared(s, role, api)
     if role == "words" and starter.recalls(api.course_plan):
         s.setdefault("slots", {}).setdefault(role, {}).setdefault("words", s["body"].get("words", []))
@@ -349,11 +363,13 @@ def prompt(s, role, api, base):
                 context["fact_to_teach"] = b.get("grammar", "")
             elif grammar_lab.inventing(s, api):
                 if "grammar" in shape:
-                    requirements.update(grammar_lab.requirements())
+                    words = grammar_lab.points(s)
+                    requirements.update(grammar_lab.requirements(words))
                     context["earlier_rules"] = grammar_lab.earlier(api)[-10:]
-                    context["new_grammar_words"] = [
-                        w for w, _ in b["words"] if w in dict(starter.FACTS)
-                    ]
+                    if words:
+                        context["new_grammar_words"] = words
+                    if refused := s.get("refused_points"):
+                        context["refused_words"] = refused
                 else:
                     context["fact_to_teach"] = fixed["grammar"]
             else:
@@ -577,7 +593,7 @@ def accept(raw, role, s, api, review, model, apply, normalize):
             if f"examples[{i}]" not in errors and not story.full_sentence(row[0]):
                 errors[f"examples[{i}]"] = "whole sentence with a person and a verb"
     if role == "grammar" and "grammar" in errors and "grammar" in data and "grammar" not in old and not refused and grammar_lab.inventing(s, api):
-        # A rule nobody can print is a failed rule too. After three the prepared one is taught.
+        # A rule nobody can print is a failed rule too. After two the prepared one is taught.
         s["rule_fails"] = s.get("rule_fails", 0) + 1
     if not errors:
         if not apply(merged, role, s, api, review):
@@ -606,6 +622,12 @@ def accept(raw, role, s, api, review, model, apply, normalize):
     gained = sum(bool(rows[i]) for i in gaps) + sum(
         k not in old for k in keep if k != field
     )
+    if not gained and "grammar" in old and grammar_lab.pending({**s, "body": {"grammar": old["grammar"]}}) and grammar_lab.inventing(s, api):
+        # No sentence of a second answer fits either. The rule is to blame, and asking for more examples only costs requests.
+        errors = {"grammar": f"nobody can say a good sentence with the rule about {s['rule']['point']}, take another word"}
+        grammar_lab.drop(s)
+        keep.pop("grammar")
+        rows[:] = [None] * n
     slots[role] = keep
     if gained:
         owners = s.setdefault("contributors", {}).setdefault(role, [])

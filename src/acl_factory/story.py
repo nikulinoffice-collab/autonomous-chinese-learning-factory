@@ -405,7 +405,7 @@ ASKS_SOMEHOW = re.compile("吧$|没有?$|啥|几|多[大久远长高重]|(.)没\
 REACTION = re.compile("喂(?:你好|您好)?|(?:真的|假的)[啊呀]?|这个|那个|这里|那里|现在|今天|明天|我")
 # The set phrase alone, also in broken English. Great, let's meet at school is something else.
 MEET = re.compile(
-    r"(?i)\b(?:nice|good|great|pleased|glad|happy|pleasure) (?:to )?(?:finally )?meet(?:ing)? you\b(?! (?:at|in|on|there|here|tomorrow|tonight|again|after|before|outside)\b)"
+    r"(?i)\b(?:nice|good|great|pleased|glad|happy|pleasure) (?:to )?(?:finally )?meet(?:ing)? (?:you|" + "|".join(NAMES.values()) + r")\b(?! (?:at|in|on|there|here|tomorrow|tonight|again|after|before|outside)\b)"
 )
 HOW = re.compile(r"(?i)\bhow(?:'s it going|(?:'s| is| are| have) (?:you|things|everything))\b")
 # 我好 before the end, 谢谢 or 你呢. 我好累 is "I'm so tired" and fine.

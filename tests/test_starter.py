@@ -35,8 +35,8 @@ THREE = [
      "words": [["喝", "drink"], ["什么", "what"], ["茶", "tea"], ["水", "water"], ["咖啡", "coffee"], ["喜欢", "like"], ["要", "want"]]},
     {"dialogs": [["你喝什么", "What do you drink?"], ["我喝茶", "I drink tea."], ["你喝咖啡吗", "Do you drink coffee?"], ["我不要咖啡", "I don't want coffee."]]},
     {"dialogs": [["她喝什么呢", "And what does she drink?"], ["她喝水", "She drinks water."], ["老师也喝水吗", "Does the teacher drink water too?"], ["老师喜欢喝茶", "The teacher likes to drink tea."]]},
-    {"point": "喝", "broken": "他咖啡喝", "grammar": "喝 always comes before the thing you drink.", "homework": "Ask a friend what they drink",
-     "examples": [["他喝什么", "What does he drink?"], ["他喝咖啡", "He drinks coffee."]]},
+    {"point": "要", "broken": "他咖啡要", "grammar": "要 always comes before the thing you want.", "homework": "Ask a friend what they drink",
+     "examples": [["他要什么", "What does he want?"], ["他要咖啡", "He wants coffee."]]},
 ]
 
 
@@ -56,7 +56,7 @@ def tool(monkeypatch):
 def BLIND(text, broken=None, true=True):
     """The checking model finds the odd sentence among the shuffled ones."""
     rows = json.loads(text.split("Sentences ")[1].split(" Rule about ")[0])
-    bad = broken or ("很他好吗", "他咖啡喝", "我去旅游周末")
+    bad = broken or ("很他好吗", "他咖啡要", "我去旅游周末")
     return {"wrong": [int(k) for k, z in rows.items() if z in bad], "rule_true": true}
 
 
@@ -273,9 +273,9 @@ def test_factory_continues_alone_after_the_word_list(tool, onedraft, nomap):
 
 def test_false_rule_is_replaced(tool):
     """The checker accepts the "broken" sentence, so the rule proved nothing."""
-    second = {"point": "好", "broken": "他好很吗", "grammar": "好 comes last in a simple statement.",
-              "examples": ONE[3]["examples"]}
-    fixed = lambda text: BLIND(text, ("他好很吗",))  # noqa: E731
+    second = {"point": "吗", "broken": "吗他很好", "grammar": "Put 吗 at the end to ask a question.",
+              "examples": [["他很好吗", "Is he very well?"], ["你很好吗", "Are you very well?"]]}
+    fixed = lambda text: BLIND(text, ("吗他很好",))  # noqa: E731
     data, sent, passed = run(tool, [*ONE, FINE, lambda text: BLIND(text, ("none",)), second, fixed, OK], 1)
     assert passed and data["body"]["grammar"] == second["grammar"] and data["rule_fails"] == 1
     assert sum("Talks:" in x for x in sent) == 1  # good dialogues are not checked twice
@@ -286,13 +286,13 @@ def test_untrue_rule_with_the_right_sentence_is_rejected(tool):
     assert not passed and data["rule_fails"] == 1 and "rule" not in data
 
 
-def test_prepared_fact_is_used_after_three_failures(tool):
+def test_prepared_fact_is_used_after_two_failures(tool):
     bad = dict(ONE[3], broken="我喝茶")
     again = {"point": "很", "broken": "我喝茶", "grammar": ONE[3]["grammar"]}
     # The writer even tries its own rule once more. Only the examples are asked for.
     fact = {"examples": [["他好吗", "Is he well?"], ["你很好吗", "Are you very well?"]]}
-    data, sent, passed = run(tool, [*ONE[:3], bad, again, again, fact, FINE, OK], 1)
-    assert passed and data["rule_fails"] == 3 and starter.FACTS[0][1] in sent[6]
+    data, sent, passed = run(tool, [*ONE[:3], bad, again, fact, FINE, OK], 1)
+    assert passed and data["rule_fails"] == 2 and starter.FACTS[0][1] in sent[5]
     assert data["body"]["grammar"] == starter.FACTS[0][1]
     assert not any("strict Mandarin teacher" in x for x in sent)
 
@@ -395,7 +395,7 @@ def test_character_inside_another_word_is_not_an_example():
 
 
 NO = {"verdict": "FAIL", "issues": [["grammar", None, "P1", "grammar"]]}
-BAD = [dict(ONE[3], broken="我喝茶"), *[{"point": "很", "broken": "我喝茶", "grammar": ONE[3]["grammar"]}] * 2]
+BAD = [dict(ONE[3], broken="我喝茶"), *[{"point": "很", "broken": "我喝茶", "grammar": ONE[3]["grammar"]}]]
 MA = {"examples": [["他好吗", "Is he well?"], ["你很好吗", "Are you very well?"]]}
 HEN = {"examples": [["他很好", "He is very well."], ["我很好吗", "Am I very well?"]]}
 
@@ -638,7 +638,7 @@ def test_length_edit_stops_for_the_day_and_keeps_the_lesson(tool, monkeypatch):
 
 
 def test_refused_rules_do_not_count_as_circles(tool):
-    """Three invented and two prepared rules may fail. That is normal work, not a circle."""
+    """Two invented and two prepared rules may fail. That is normal work, not a circle."""
     data, sent, _ = run(tool, [*ONE, FINE, lambda text: BLIND(text, true=False)], 1, calls=6)
     assert data["rule_fails"] == 1 and "turned" not in data
 

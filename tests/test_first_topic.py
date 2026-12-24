@@ -130,7 +130,7 @@ RULE = {k: THREE[3][k] for k in ("point", "broken", "grammar", "homework", "exam
 def test_a_topic_that_comes_too_early_is_dropped_once(tool, nomap):  # noqa: F811
     """No table says what follows what. The model that did not write the lesson is asked, with the talks."""
     early = {**FINE, "early": True}
-    data, sent, passed = run(tool, [THIRD, RULE, early, THIRD, RULE, FINE, lambda t: BLIND(t, ("他咖啡喝",)), OK], 3)
+    data, sent, passed = run(tool, [THIRD, RULE, early, THIRD, RULE, FINE, lambda t: BLIND(t, ("他咖啡要",)), OK], 3)
     assert '"early":false' in sent[2] and '"earlier_topics":["How to Greet People","How to Say Your Job"]' in sent[2]
     assert '"topic":"How to Talk About Drinks"' in sent[2] and "你好 你" in sent[2]
     assert '"too_early":"How to Talk About Drinks"' in sent[3] and "Step 3, words:" in sent[3]

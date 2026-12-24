@@ -46,11 +46,11 @@ def test_the_rule_of_the_real_trial_passes(tool):  # noqa: F811
     assert passed and len(sent) == 5 and data["body"]["grammar"] == "Add 吗 at the end to make a yes-or-no question."
 
 
-def test_three_unprintable_rules_bring_the_prepared_one(tool):  # noqa: F811
+def test_two_unprintable_rules_bring_the_prepared_one(tool):  # noqa: F811
     bad = {**GRAMMAR, "grammar": "Put 叫 @ the 2nd place"}
     again = {k: bad[k] for k in ("point", "broken", "grammar")}
-    data, sent, _ = run(tool, [whole(MEET, AGAIN), bad, again, again, {"examples": [["安娜好吗", "Is Anna well?"], ["李明很好吗", "Is Li Ming very well?"]]}, FINE, OK], 1)
-    assert "do not use @2 here" in sent[2] and data["rule_fails"] == 3
+    data, sent, _ = run(tool, [whole(MEET, AGAIN), bad, again, {"examples": [["安娜好吗", "Is Anna well?"], ["李明很好吗", "Is Li Ming very well?"]]}, FINE, OK], 1)
+    assert "do not use @2 here" in sent[2] and data["rule_fails"] == 2
     assert data["body"]["grammar"] == starter.FACTS[0][1] and data["verdict"] == "PASS"
 
 
