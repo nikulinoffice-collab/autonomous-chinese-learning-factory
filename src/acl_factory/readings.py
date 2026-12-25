@@ -49,6 +49,8 @@ ALWAYS = [
         ("[去吃来学喝见听说买做用住写读坐玩看](?:过)(?![去来年程头节桥河]|生日|马路|周末)", "guo"),
         ("(?<![士卿])大(?=夫(?!人))", "dài"),
         ("(?<![士卿])大夫(?!人)", "fu"),
+        # In this course 倒车 is to back up a car, not to change trains.
+        ("倒(?=车)", "dào"),
     )
 ]
 # 一 keeps its first tone in ordinals, dates, long numbers and a few fixed words.
@@ -70,7 +72,8 @@ SPLIT = frozenset("得地着过了的吗呢吧教只还长")  # they stand alone
 FULL = set("āēīōūǖáéíóúǘǎěǐǒǔǚàèìòùǜ")
 # Both cuts are made of course words. Here the dictionary word is the usual one.
 KEEP = frozenset(("爱好", "少年", "年少", "茶几", "看家"))
-NEVER = frozenset(("得很", "地学", "把手", "一场", "受过", "了事"))  # 我得很早去, 认真地学, 把手给我, 一场比赛, 受过教育, 出了事
+# 我得很早去, 认真地学, 把手给我, 一场比赛, 受过教育, 出了事, 吸着果汁, 聊天哪个好, 很好奇想点, 还没过, 归省管
+NEVER = frozenset(("得很", "地学", "把手", "一场", "受过", "了事", "吸着", "天哪", "奇想", "没过", "归省"))
 
 
 @lru_cache(1)
@@ -356,7 +359,12 @@ def settle(z, words):
         acts = bool(will) or after in adverbs or after in ACTS
         sound = None
         if w == "得":
-            if re.match("[了到分]", rest) and after != "到处" and doing:
+            # Close enough, and able to: 站得近, 跟得上, 想得起来.
+            if before[-1:] in tuple("站坐住离") and re.match("[近远高低直稳]", rest) or before[-1:] in tuple("跟赶追想比配") and re.match("[上起]", rest):
+                sound = "de"
+            elif before[-1:] in tuple("月年天") and rest.startswith("来的"):
+                sound = "dé"
+            elif re.match("[了到分]", rest) and after != "到处" and doing:
                 sound = None  # 看得到, 没有得到: to see, or to get
             elif doing and after and before not in ("有", "没有", "是"):
                 sound = "de"
@@ -402,8 +410,14 @@ def settle(z, words):
             sound = "hái" if helped else "huán"
         elif w == "心得" and re.search("[开伤担小热耐粗细]$", said):
             out[at + 1] = "de"
+        elif w == "着手" and re.search("手[拉牵挽]$", said):  # hand in hand, not to begin
+            sound = "zhe"
+        elif w == "学生" and re.match("物(?!品)", rest):  # to study biology, not a student and a thing
+            out[at + 1] = "shēng"
+        elif w == "睡着" and re.match("[一二两三几很]", rest):
+            out[at + 1] = "zhe"
         elif w == "为":
-            if rest.startswith("的是"):  # 他努力工作, 为的是孩子
+            if rest.startswith("的是") or not said and not re.match("人[^们]|期|难|止|首|主", rest):  # 他努力工作, 为的是孩子. 为以后的孩子
                 sound = "wèi"
             elif re.search("以[^为]+$|(?<![工合写动])[称视选分变定改译化作成认列评聘]$", said) or "所" in words[k:]:
                 sound = "wéi"
@@ -420,6 +434,23 @@ def settle(z, words):
             out[at] = sound
         at += len(w)
     return out
+
+
+def heard(z, lines):
+    """The sound a character has in the talk when it differs from the one on its own: 只 in 一只猫, 空 in 有空. Or None."""
+    if len(z) != 1 or z in "一不":
+        return None
+    found = set()
+    for line in lines:
+        at, ours = 0, read(line)
+        for w in cut(line):
+            # 有空 and 一只 are said with the word itself, 间接 is another word than 间.
+            if z in w and (len(w) == 1 or w in ("有空", "没空") or w[0] in "一两几三四五六七八九十百这那每" and w[-1] == z):
+                found.add(ours[at + w.index(z)])
+            at += len(w)
+    if z == "只" and len(found) > 1:
+        found.discard("zhǐ")  # the course explains 只 as a counting word, 只有 and 只要 are words of their own
+    return found.pop() if len(found) == 1 and apart(*found, word(z)[0]) else None
 
 
 UNCLEAR = "UNCLEAR_PRONUNCIATION %s can be read in two ways, use other words"

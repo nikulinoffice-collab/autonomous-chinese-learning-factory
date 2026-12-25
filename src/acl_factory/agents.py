@@ -3,7 +3,7 @@
 import json
 import os
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from pathlib import Path
 
@@ -219,6 +219,7 @@ def parse(raw, review, plan=None, marks=None):
         raise ValueError("schema")
 
     from .punctuation import marked, voiced
+    from .readings import heard
     from .tale import ENGLISH, phrases, told
 
     if plan and isinstance(obj["words"], list) and all(isinstance(r, list) and len(r) == 2 for r in obj["words"]):
@@ -251,10 +252,13 @@ def parse(raw, review, plan=None, marks=None):
 
     words = rows(obj["words"], WORDS, True)
     dialogs = rows(obj["dialogs"], (8,))
+    examples = rows(obj["examples"], (2,))
+    # The card of a word says what the talk says: zhī for 一只猫, not zhǐ.
+    words = tuple(replace(w, pinyin=heard(w.hanzi, [p.hanzi for p in dialogs + examples]) or w.pinyin) for w in words)
     u = Unit(
         words,
         (dialogs[:4], dialogs[4:]),
-        rows(obj["examples"], (2,)),
+        examples,
         scalar("grammar", obj["grammar"], 14, read=True),  # new text was checked by staged.normalize
         english(obj["homework"], 9),
         review,

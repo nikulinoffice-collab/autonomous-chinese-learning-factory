@@ -69,6 +69,8 @@ def test_dictionary_words_keep_their_reading():
         c not in "一不" and r.apart(row[0], s) for c, row, s in zip(z, r.listed()[z], r.read(z)))]
     # Course words side by side (都会, 和面) and rare bookish words.
     odd = [z for z in odd if z not in r.second()["fixed"] and z not in r.official()["reads"]]
+    # Read as two words on purpose since December 25, see test_sounds_of_the_course.py.
+    odd = [z for z in odd if z not in {"吸着", "归省", "没过", "倒车"}]
     assert len(words) > 40000 and len(odd) <= 25
     assert not {"学长", "团长", "助教", "银行", "爱好", "教学", "好奇", "首都", "长大"} & set(odd)
 

@@ -1335,7 +1335,7 @@
 > L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
 
 # HSK 6 | Намёки и вежливость
-Понять скрытый отказ | ask what we will see really means | decide how to answer
+Понять скрытый отказ | ask what "we will see" really means | decide how to answer
 Попросить косвенно | hint that the window is open | understand the hint
 Сохранить лицо другому | correct a boss without shame | thank for the tact
 Выбрать уровень вежливости | ask how to address an older person | ask how to begin a letter
