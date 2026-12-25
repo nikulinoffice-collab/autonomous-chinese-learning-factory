@@ -58,14 +58,14 @@ def audit(n, blocks, u, *, paired=True):
             if [x.phrase for x in blocks[idx] if x.echo == 2] != list(targets):
                 raise ValueError("repetition coverage")
         taught = [x.phrase for x in blocks[3] if x.echo == 2]
-        if (not u.plan or u.plan["kind"] == "learn") and (
+        if u.new and (
             sorted(taught, key=lambda p: p.hanzi)
-            != sorted(u.words, key=lambda p: p.hanzi)
+            != sorted(u.new, key=lambda p: p.hanzi)
             if closed
-            else taught != list(u.words)
+            else taught != list(u.new)
         ):
             raise ValueError("repetition vocabulary")
-        if closed and u.plan["kind"] == "learn":
+        if closed and u.new:
             # Every new word is explained alone, then heard in the next full sentence.
             waiting = []
             for x in blocks[3]:
@@ -158,15 +158,15 @@ def evidence(n, events, u, *, paired=True):
     ):
         raise ValueError("practice timing")
     result["spoken_counts"] = dict(Counter(x.text for *_, x in events if x.phrase))
-    result["introduced"] = [[p.hanzi, p.pinyin, p.gloss] for p in u.words]
+    result["introduced"] = [[p.hanzi, p.pinyin, p.gloss] for p in u.new]
     if u.plan:
         from .course_engine import evidence as course_evidence
 
         result["course"] = course_evidence(u, u.plan)
-        result["active"] = [p.hanzi for p in u.review] + u.plan["focus"]
+        fresh = {p.hanzi for p in u.new}
+        result["active"] = [p.hanzi for p in u.review] + [z for z in u.plan["focus"] if z not in fresh]
         if u.plan["kind"] != "learn":
-            result["targets"] = result["introduced"]
-            result["introduced"] = []
+            result["targets"] = [[p.hanzi, p.pinyin, p.gloss] for p in u.words]
     else:
         result["active"] = [p.hanzi for p in u.review[:2] + u.review[3:5]]
     from .recovery import current

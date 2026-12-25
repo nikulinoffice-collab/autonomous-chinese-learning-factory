@@ -112,7 +112,7 @@ def validate(blob, n, legacy=False):
         ):
             raise ValueError("teaching identity")
         if "targets" in t and (
-            t["introduced"]
+            not {x[0] for x in t["introduced"]} <= {x[0] for x in targets}
             or t.get("course", {}).get("kind") not in ("practice", "assessment")
         ):
             raise ValueError("teaching identity")
@@ -131,8 +131,8 @@ def validate(blob, n, legacy=False):
             if plan["kind"] != "learn":
                 if set(plan["focus"]) != {x[0] for x in targets}:
                     raise ValueError("review targets")
-                record["introduced"] = []
-                record["review"] = record["review"] + plan["focus"]
+                fresh = {x[0] for x in record["introduced"]}
+                record["review"] = record["review"] + [z for z in plan["focus"] if z not in fresh]
         if run.get("release") == 13:
             roles = json.loads(z.read("roles.json"))
             audio = json.loads(z.read("audio-qa.json"))

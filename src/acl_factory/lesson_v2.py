@@ -93,7 +93,7 @@ def teaching_pairs(blocks):
 def word_then_sentence(u, say, ask):
     """Explain each new word alone, then play the full sentence that uses it."""
     out = [Line("New words first, then the whole sentence.")]
-    for fresh, sentence in groups(u.words, u.sentences):
+    for fresh, sentence in groups(u.new, u.sentences):
         for p in fresh:
             gloss = p.gloss[0].upper() + p.gloss[1:].rstrip(".!?") + "."
             out += [Line(gloss, "answer", speaker="luna"), say(p, 4, slow=True)]
@@ -103,7 +103,7 @@ def word_then_sentence(u, say, ask):
             replace(say(sentence), style="context"),
         ]
     # Fewer than six words leave time to recall them at once.
-    for p in u.words[: 2 * max(0, 6 - len(u.words))]:
+    for p in u.new[: 2 * max(0, 6 - len(u.new))]:
         out += ask("What was this? " + p.gloss, p)
     return out
 
@@ -225,7 +225,7 @@ def lesson_script(n, u, *, paired=True):
         Line("Recall the meaning before the answer." if revisiting else copy["pitch"])
     ]
     previous_tip = None
-    for j, p in enumerate(u.words):
+    for j, p in enumerate(p for p in u.words if not (revisiting and p in u.new)):
         if revisiting:
             blocks[3] += ask("Recall. " + p.gloss, p)
         else:
@@ -361,6 +361,8 @@ def lesson_script(n, u, *, paired=True):
         blocks[7][5] = replace(blocks[7][5], optional=True)
         if u.plan and u.plan.get("closed") and not revisiting:
             blocks[3] = word_then_sentence(u, say, ask)
+        elif revisiting and u.new:
+            blocks[3] = word_then_sentence(u, say, ask) + blocks[3]
         teaching_pairs(blocks)
     audit(n, blocks, u, paired=paired)
     return blocks

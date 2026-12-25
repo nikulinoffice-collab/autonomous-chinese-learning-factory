@@ -51,6 +51,19 @@ def test_decade():
     assert len(levels) == 9 and p["continuing"]
     assert ce.progression(history) == ce.target(3650)
     assert index(history) == mem
+    # A repetition may bring up to four new words, none of them known before.
+    record = history[5]["record"]
+    old = record["course"]["focus"], record["active"]
+    for fresh, fits in ((["新", "旧"], True), (list("甲乙丙丁戊"), False), ([history[0]["record"]["introduced"][0][0]], False)):
+        kept = [z for z in old[0] if z not in fresh][len(fresh) :]
+        record["introduced"], record["course"]["focus"] = [[z, "x", "X"] for z in fresh], [*fresh, *kept]
+        record["active"] = [z for z in old[1] if z not in fresh]
+        if fits:
+            assert ce.progression(history) == ce.target(3650) and {*fresh} <= index(history).keys()
+        else:
+            with pytest.raises(ValueError):
+                ce.progression(history)
+    record["introduced"], record["course"]["focus"], record["active"] = [], *old
     unseen = sum(not r["active"] for r in mem.values() if not r.get("form"))  # words of a rule are no vocabulary
     print(len(mem), unseen, sum(len(r["active"]) for r in mem.values()))
     assert unseen < 30
@@ -91,13 +104,17 @@ def test_gates(markers):
             agents.normalize_hanzi(x, 1, 4)
 
 
-@pytest.mark.parametrize("step,count", [(0, 6), (1, 7), (4, 8), (5, 8), (6, 8)])
-def test_course_clock(step, count, tmp_path, markers):
+@pytest.mark.parametrize("step,count,new", [(0, 6, 0), (1, 7, 0), (4, 8, 0), (5, 8, 0), (6, 8, 0), (5, 6, 4)])
+def test_course_clock(step, count, new, tmp_path, markers):
     from acl_factory.directed import fit, key
     from acl_factory.script_qa import evidence
 
     p = ce.target(step)
-    p.update(focus=[] if p["kind"] == "learn" else [x.hanzi for x in markers.words], meanings={})
+    p.update(focus=[] if p["kind"] == "learn" else [x.hanzi for x in markers.words[:count]], meanings={})
+    if new:
+        p["closed"], p["new"] = True, p["focus"][:new]  # each is said in a line of the talk
+        said = tuple(replace(d, hanzi=w.hanzi + d.hanzi, pinyin="x x") for w, d in zip(markers.words, markers.scenes[0]))
+        markers = replace(markers, scenes=(said, markers.scenes[1]))
     review = tuple(Phrase(str(i), "x", "X") for i in range(7 if step else 2))
     u = replace(
         markers,
@@ -113,5 +130,5 @@ def test_course_clock(step, count, tmp_path, markers):
                 f.truncate(96000)
     report = evidence(step + 2, fit(blocks, step + 2, tmp_path), u)
     assert report["seconds"] == 600
-    assert len(report["introduced"]) == (count if p["kind"] == "learn" else 0)
-    assert set(report["active"]) == set(p["focus"] + [x.hanzi for x in review])
+    assert len(report["introduced"]) == (count if p["kind"] == "learn" else new)
+    assert set(report["active"]) == set(p["focus"][new:] + [x.hanzi for x in review])

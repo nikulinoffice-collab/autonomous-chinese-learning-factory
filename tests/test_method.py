@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from acl_factory import agents, course_map, draft, grammar_lab, readings, starter, story, tale, written
+from acl_factory import agents, course_engine, course_map, draft, grammar_lab, hsk, readings, starter, story, tale, written
 
 LESSONS = written.lessons()
 LATE = {n: x for n, x in LESSONS.items() if course_map.weeks()[(n - 1) // 7]["level"] >= 4}
@@ -23,7 +23,8 @@ def known():
         for w in course_map.pieces(course_map.lesson(n - 1)["rule"]):
             words.setdefault(w, "")
         rows = [r for t in x["talks"] for r in t] + x["examples"]
-        own = draft.listed_words([list(w) for w in x.get("words", {}).items()], SimpleNamespace(history=words), [plain(z) for z, _ in rows]) if "words" in x else {}
+        fresh = x.get("words") or x.get("new") or {}
+        own = draft.listed_words([list(w) for w in fresh.items()], SimpleNamespace(history=words), [plain(z) for z, _ in rows]) if fresh else {}
         out[n] = (dict(words), own)
         words |= own
         if n not in LATE:  # beginners also keep the words of the starter list they have met
@@ -39,6 +40,30 @@ def test_the_numbers():
 
 def test_fewer_new_words_from_hsk_4():
     assert {n: len(x["words"]) for n, x in LATE.items() if "words" in x and len(x["words"]) > 5} == {}
+
+
+def test_repetitions_from_hsk_4_bring_the_missing_words(known):
+    """The words left out of the other lessons (owner's decision, December 25), said in the talks themselves."""
+    brought = {n: x["new"] for n, x in LESSONS.items() if "new" in x}
+    assert brought.keys() == {n for n, x in LATE.items() if "words" not in x} and len(brought) == 490
+    assert {n: w for n, w in brought.items() if not 2 <= len(w) <= course_engine.BESIDE} == {}
+    seen = {}
+    for n, x in LESSONS.items():
+        for w in x.get("words") or x.get("new") or {}:
+            assert seen.setdefault(w, n) == n, (n, seen[w], w)
+    for n, new in brought.items():
+        words, own = known[n]
+        assert own.keys() == new.keys(), n
+        said = {w for talk in LESSONS[n]["talks"] for z, _ in talk for w in draft.pieces(plain(z), own, own, words)}
+        assert own.keys() <= said, (n, own.keys() - said)
+        assert {hsk.level(w) for w in new} <= {4, 5, 6}, n
+
+
+def test_what_the_course_leaves_out():
+    """Official words of HSK 4 to 6 no lesson says. The number may only fall."""
+    said = "\n".join(plain(z) for x in LESSONS.values() for z, _ in [r for t in x["talks"] for r in t] + written.extra(x) + x["examples"])
+    taught = {w for x in LESSONS.values() for w in x.get("words") or x.get("new") or {}}
+    assert len([w for w in hsk.table() if hsk.level(w) in (4, 5, 6) and w not in taught and w not in said]) <= 80
 
 
 def test_three_new_sentences_with_old_words(known):

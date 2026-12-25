@@ -73,6 +73,7 @@ FORMS = (
 )
 INTERVALS = (1, 3, 7, 14, 30, 60, 90, 180)
 RECALLED = range(6, 9)  # words of a lesson that repeats, the database counts them too
+BESIDE = 4  # and at most so many of them are new, only in the lessons written ahead
 MAXLEN = (8, 9, 10, 11, 12, 13, 14, 15, 16)
 
 
@@ -138,8 +139,16 @@ def progression(history):
             ):
                 raise ValueError("curriculum coverage")
             known.update(fresh)
-        elif fresh or len(focus) not in RECALLED or not focus <= known.intersection(rec["active"]):
+        elif (
+            len(focus) not in RECALLED
+            or not len({*fresh}) == len(fresh) <= BESIDE
+            or known.intersection(fresh)
+            or not focus.issuperset(fresh)
+            or not focus.difference(fresh) <= known.intersection(rec["active"])
+        ):
             raise ValueError("review coverage")
+        else:
+            known.update(fresh)
         step += 1
     return target(step)
 
@@ -307,7 +316,7 @@ def evidence(u, p):
     sounds = Counter(str(tone(s)) for x in u.words for s in x.pinyin.split())
     return dict(
         # The sentences stay with the approved lesson, the history needs only the words.
-        {k: v for k, v in p.items() if k not in ("recall", "questions")},
+        {k: v for k, v in p.items() if k not in ("recall", "questions", "new")},
         grammar=u.rule,
         upcoming={
             k: following[k]

@@ -26,7 +26,7 @@ def seal(lesson):
     """Stands in the file as "read" once the owner has read the lesson."""
     from .staged import digest
 
-    return digest([lesson[k] for k in (*READ, *(k for k in MORE if k in lesson))])[:16]
+    return digest([lesson[k] for k in (*READ, *(k for k in (*MORE, "new") if k in lesson))])[:16]
 
 
 def stop(job, why):
@@ -42,13 +42,13 @@ def extra(lesson):
 
 def method(lesson, plan):
     """What the plan of a written lesson adds, see tale.py."""
-    out = {"method": 2} | {k: lesson[k] for k in MORE if k in lesson}
+    out = {"method": 2} | {k: lesson[k] for k in (*MORE, "new") if k in lesson}
     return out | ({"tale": True} if "questions" in lesson else {})
 
 
 def body_of(lesson, api):
     """The lesson in the form of the factory, and the pauses of its lines."""
-    from . import agents, draft, punctuation, starter
+    from . import agents, course_engine, draft, punctuation, starter
 
     rows = [row for talk in lesson["talks"] for row in talk]
     state = {"body": {}, "marks": {}}
@@ -58,7 +58,9 @@ def body_of(lesson, api):
     if starter.recalls(api.course_plan):
         if why := draft.recollect(state, api, dialogs):
             raise ValueError(why)
-        words = state["body"]["words"]
+        # A lesson of repetition from HSK 4 on brings a few new words too, and repeats fewer old ones with them.
+        new = [list(x) for x in lesson.get("new", {}).items()]
+        words = new + state["body"]["words"][: course_engine.RECALLED[0] - len(new) if new else None]
     else:
         words = [list(x) for x in lesson["words"].items()]
     return {

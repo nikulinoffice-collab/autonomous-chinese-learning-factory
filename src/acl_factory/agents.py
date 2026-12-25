@@ -35,6 +35,13 @@ class Unit:
         return self.scenes[0] + self.scenes[1] + self.examples
 
     @property
+    def new(self):
+        """The words nobody has taught yet: all of them, or in a lesson of repetition those that its plan names."""
+        if not self.plan or self.plan["kind"] == "learn":
+            return self.words
+        return tuple(p for p in self.words if p.hanzi in self.plan.get("new", ()))
+
+    @property
     def approved(self):
         from .tale import CUES, cue, told
 

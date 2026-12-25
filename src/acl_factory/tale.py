@@ -94,9 +94,9 @@ def script(n, u, say, ask):
         ],
         [lead("listen"), *(say(p, 0.8) for p in one)],
         [*(say(p, 0.8) for p in two), Line("What did you understand?", "coach", optional=True)],
-        word_then_sentence(u, say, ask) if learn else [
-            Line("Recall the meaning before the answer."), *(x for p in u.words for x in ask("Recall. " + p.gloss, p)),
-        ],
+        (word_then_sentence(u, say, ask) if u.new else []) + ([] if learn else [
+            Line("Recall the meaning before the answer."), *(x for p in u.words if p not in u.new for x in ask("Recall. " + p.gloss, p)),
+        ]),
         [Line("Now sentence by sentence."), *(x for p in one for x in (Line(p.gloss, "story", speaker="luna", optional=True), say(p, 4.5, slow=True)))],
     ]
     point = rule_phrase(u)

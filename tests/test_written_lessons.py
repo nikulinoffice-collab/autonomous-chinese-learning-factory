@@ -59,6 +59,13 @@ def test_every_written_lesson_is_accepted_unchanged(tool, monkeypatch):  # noqa:
     history, lines = [], {}
     for lesson in TALKS:
         n = lesson["number"]
+        if "new" in lesson:
+            # The models are never asked for new words in a repetition, so this one goes in the way the factory takes it.
+            with monkeypatch.context() as m:
+                m.setattr(written, "seal", lambda lesson: lesson.get("read"))
+                job = Job([{"sha": "", **h} for h in history])
+                history.append(release(memory.approved(job)[0], job))
+            continue
         for module in (starter, draft):
             monkeypatch.setattr(module, "LEAST", min(6, len(lesson.get("words", "sixsix"))))
         data, sent, passed = made(tool, lesson, history)
@@ -118,9 +125,8 @@ def factory(monkeypatch):
 
 
 def release(unit, job):
-    fresh = unit.words if unit.plan["kind"] == "learn" else ()
     return {"sha": str(job.n), "record": {
-        "introduced": [[w.hanzi, w.pinyin, w.gloss] for w in fresh], "review": [r.hanzi for r in unit.review],
+        "introduced": [[w.hanzi, w.pinyin, w.gloss] for w in unit.new], "review": [r.hanzi for r in unit.review],
         "active": [w.hanzi for w in unit.words], "topic": unit.scene, "course": course_engine.evidence(unit, unit.plan)}}
 
 

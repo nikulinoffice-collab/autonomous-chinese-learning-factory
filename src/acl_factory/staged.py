@@ -97,7 +97,7 @@ def normalize(body, p, review, known, history=(), read=False):
                 a.reading(z)
                 if p.get("closed") and not settled(z) and not (key == "words" and recalls):
                     taught = [] if key == "words" else [r[0] for r in valid.get("words", []) if r]
-                    unclear = readings.unclear(z, (*taught, *known), () if recalls else taught)
+                    unclear = readings.unclear(z, (*taught, *known), p.get("new", ()) if recalls else taught)
                     if unclear:
                         raise ValueError(readings.UNCLEAR % unclear)
                 g = a.english(
