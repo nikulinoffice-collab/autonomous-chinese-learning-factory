@@ -11,11 +11,12 @@ import pytest
 from test_one_talk import FREE
 from test_starter import BLIND, FINE, OK, reply, tool  # noqa: F401
 
-from acl_factory import agents, course_engine, course_map, memory, readings, script_qa, staged, written
+from acl_factory import agents, course_engine, course_map, draft, memory, readings, script_qa, staged, starter, written
 from acl_factory.directed import estimate
-from acl_factory.lesson_v2 import lesson_script
+from acl_factory.lesson_v2 import TIPS, lesson_script
 
 LESSONS = [*written.lessons().values()]
+TALKS = [x for x in LESSONS if "questions" not in x]  # HSK 1-4: dialogues. HSK 5 and 6 are told as stories, see test_method.py
 
 
 @pytest.fixture(autouse=True)
@@ -52,10 +53,14 @@ def test_the_lessons_follow_the_map_one_by_one():
     assert [x["number"] for x in LESSONS] == list(range(1, len(LESSONS) + 1))
 
 
-def test_every_written_lesson_is_accepted_unchanged(tool):  # noqa: F811
+def test_every_written_lesson_is_accepted_unchanged(tool, monkeypatch):  # noqa: F811
+    # A model is asked for six words. From HSK 4 on a written lesson brings four or five, see starter.wanted.
+    monkeypatch.setattr(starter, "wanted", lambda plan: starter.WORDS)
     history, lines = [], {}
-    for lesson in LESSONS:
+    for lesson in TALKS:
         n = lesson["number"]
+        for module in (starter, draft):
+            monkeypatch.setattr(module, "LEAST", min(6, len(lesson.get("words", "sixsix"))))
         data, sent, passed = made(tool, lesson, history)
         # Nothing had to be written again.
         assert passed and len(sent) == 5 + ("broken" in lesson), (n, data["fix"], *(z[z.index('"defects"') :][:700] for z in sent if '"defects":[[' in z or '"defects":{"' in z))
@@ -83,7 +88,9 @@ def test_every_written_lesson_is_accepted_unchanged(tool):  # noqa: F811
 @pytest.mark.parametrize("lesson", LESSONS, ids=lambda x: str(x["number"]))
 def test_a_grammar_lesson_shows_the_rule_of_the_map(lesson):
     if rule := course_map.lesson(lesson["number"] - 1)["rule"]:
-        assert all(course_map.shown(rule, [z for z, _ in rows]) for rows in (*lesson["talks"], lesson["examples"]))
+        # A story shows it once, a dialogue lesson in each of its two talks.
+        parts = [sum(lesson["talks"], [])] if "questions" in lesson else lesson["talks"]
+        assert all(course_map.shown(rule, [z for z, _ in rows]) for rows in (*parts, lesson["examples"]))
 
 
 class Job:
@@ -140,8 +147,21 @@ def test_the_factory_takes_the_written_lessons_without_a_model(factory):
         assert memory.approved(job)[0] == unit
         blocks = lesson_script(job.n, unit)
         estimate(blocks)
-        assert script_qa.audit(job.n, blocks, unit)["quiz"] >= 4
-        history = [*history, release(unit, job)]
+        checked = script_qa.audit(job.n, blocks, unit)
+        assert checked["quiz"] >= 4
+        made = release(unit, job)
+        # The database refuses a release with another number, migration public_edition.
+        assert checked["echo_pairs"] == 10 + len(made["record"]["introduced"]), job.n
+        lines = [x for b in blocks for x in b]
+        if unit.plan["level"] == 1 and len(unit.review) >= 3:
+            assert any(x.text.startswith("Which word ") or x.text in TIPS for x in blocks[2]), job.n  # tones, every lesson
+        asked = {b.text for a, b in zip(lines, lines[1:]) if a.style == "question" and b.phrase}
+        assert {plain(z) for z, _ in lesson.get("recall", ())} <= asked, job.n
+        if "questions" in lesson:
+            # The whole story is told in Chinese before the first explanation, then twice more.
+            order = [x.text for x in lines if x.phrase]
+            assert order[1:9] == [plain(z) for z, _ in said[:8]] and all(order.count(plain(z)) >= 3 for z, _ in said[:8]), job.n
+        history = [*history, made]
     assert course_engine.progression(history)["step"] == len(LESSONS)
 
 

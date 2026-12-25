@@ -45,14 +45,15 @@
 - Звук: `aura.py` (английский), `yunxi.py` (китайский), `tones.py`, `audio_qc.py`.
 - Работа и выпуск: `autonomous.py`, `recovery.py`, `watchdog.py`, `distribution.py`.
 - База и бот: `supabase/migrations`, `supabase/functions`. Проба на настоящих моделях: `scripts/script_trial.py`.
-- Уроки, написанные Claude по карте (решение владельца 24 декабря, см. начало `docs/TASKS.md`): `src/acl_factory/lessons/`, фабрика берёт их через `written.py`, проверка `tests/test_written_lessons.py`. Отметку `read` ставить только после чтения владельцем. В код их не вписывать.
+- Уроки, написанные Claude по карте (решение владельца 24 декабря, см. начало `docs/TASKS.md`): `src/acl_factory/lessons/`, фабрика берёт их через `written.py`, проверка `tests/test_written_lessons.py` и `tests/test_method.py`. Отметку `read` ставить только после чтения владельцем. В код их не вписывать.
+- Методика готовых уроков (решение владельца 25 декабря), `tale.py`: в HSK 1 тренировка тонов в каждом уроке; с HSK 4 не больше 5 новых слов и поле `recall`, три новые фразы со старыми словами; в HSK 5–6 вместо двух диалогов один рассказ из 8 предложений и поле `questions`. Это только для готовых уроков: план получает `method: 2`, моделям правила прежние.
 - `docs/STEP*.md` это история решений. Читать только нужный файл, более новый важнее.
 
 ## Тесты
 Установка: `pip install -e '.[test,studio]'`, нужен ffmpeg. Части запускать одновременно:
 ```bash
 python -m pytest -q --ignore=tests/test_step15.py --ignore=tests/test_written_lessons.py > /tmp/a.log 2>&1 &
-python -m pytest -q tests/test_written_lessons.py -k accepted_unchanged > /tmp/d.log 2>&1 &  # 7 минут
+python -m pytest -q tests/test_written_lessons.py -k accepted_unchanged > /tmp/d.log 2>&1 &  # 2 минуты
 python -m pytest -q tests/test_written_lessons.py -k "not accepted_unchanged" > /tmp/e.log 2>&1 &
 python -m pytest -q tests/test_step15.py > /tmp/b.log 2>&1 &
 node --test tests/*.mjs > /tmp/c.log 2>&1 &

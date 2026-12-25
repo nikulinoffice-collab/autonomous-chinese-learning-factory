@@ -763,7 +763,7 @@
 "examples":[["请输入你的名字。","Please type in your name."],["我输入了地址。","I typed in the address."]],
 "homework":"Say which key you press most",
 "recall":[["考试开始以后请保持安静。","Please keep quiet once the test starts."],["屏幕的外观很整齐。","The screen looks neat."],["他用力推开了大门。","He pushed the gate open with force."]],
-"questions":[["奶奶先输入了什么？","What did Grandma type first?"],["她输入的是，你吃饭了吗？","She typed, have you eaten?"]]},
+"questions":[["奶奶先输入了什么？","What did Grandma type first?"],["她问李明吃饭了没有。","She asked if Li Ming had eaten."]]},
 {"number":660,"title":"Sending a Photo to Grandson",
 "talks":[[["爷爷和孙子隔着大海，一年见一次面。","Grandpa and his grandson live an ocean apart and meet once a year."],["孙子发来的信，爷爷看着都很模糊。","The letters his grandson sends are all blurry to Grandpa."],["李明教他，打开设置，把字变大。","Li Ming teaches him to open the settings and make the letters bigger."],["爷爷说，好了，现在一个字像一个苹果。","Grandpa says, good, now each letter is like an apple."]],
 [["他又想给孙子发照片，问李明怎么发。","Then he wants to send his grandson a photo and asks Li Ming how."],["李明说，打开相册选一张，再按这里。","Li Ming says, open the album, choose one and press here."],["爷爷选了很久，发了一张家门口的树。","Grandpa takes a long time and sends the tree by the front door."],["孙子马上回信，树长高了，我也长高了。","His grandson answers at once, the tree has grown, and so have I."]]],

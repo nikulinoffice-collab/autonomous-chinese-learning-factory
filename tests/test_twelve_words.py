@@ -101,7 +101,7 @@ def test_no_place_keeps_the_old_limit():
     for name in ("agents", "production_team", "recovery", "script_qa", "section_repair", "staged"):
         text = (root / f"{name}.py").read_text()
         assert "<= 8 or" not in text and "(6, 7, 8)" not in text and "6 <= len(words) <= 8" not in text, name
-        assert "starter.WORDS" in text or "starter.MOST" in text or "import WORDS" in text, name
+        assert "starter.WORDS" in text or "starter.MOST" in text or "import WORDS" in text or "starter.wanted" in text, name
 
 
 # The hard cases once more, now with twelve places. The fixture `eight` keeps the old recordings.

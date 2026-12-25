@@ -37,6 +37,7 @@ declare -A covers=(
   [correction_marks]=correction_marks
   [twelve_words]=twelve_words
   [room_to_think]=room_to_think
+  [fewer_words]=fewer_words
 )
 
 sql -f tests/supabase_stub.sql

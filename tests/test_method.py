@@ -1,0 +1,119 @@
+"""Method 2 in the texts of the lessons: fewer new words from HSK 4 on, old words in new sentences, stories in HSK 5 and 6."""
+
+from types import SimpleNamespace
+
+import pytest
+
+from acl_factory import agents, course_map, draft, grammar_lab, readings, starter, story, tale, written
+
+LESSONS = written.lessons()
+LATE = {n: x for n, x in LESSONS.items() if course_map.weeks()[(n - 1) // 7]["level"] >= 4}
+TALES = {n: x for n, x in LATE.items() if course_map.weeks()[(n - 1) // 7]["level"] >= tale.FROM}
+
+
+def plain(line):
+    return agents.join_clauses(line).rstrip("。？！")
+
+
+@pytest.fixture(scope="module")
+def known():
+    """The words each lesson may use: those of the lessons before it, its own and the rules of the map."""
+    out, words = {}, {"好": "good"}
+    for n, x in LESSONS.items():
+        for w in course_map.pieces(course_map.lesson(n - 1)["rule"]):
+            words.setdefault(w, "")
+        rows = [r for t in x["talks"] for r in t] + x["examples"]
+        own = draft.listed_words([list(w) for w in x.get("words", {}).items()], SimpleNamespace(history=words), [plain(z) for z, _ in rows]) if "words" in x else {}
+        out[n] = (dict(words), own)
+        words |= own
+        if n not in LATE:  # beginners also keep the words of the starter list they have met
+            for z, _ in rows:
+                for w in course_map.words(plain(z)):
+                    words.setdefault(w, "")
+    return out
+
+
+def test_the_numbers():
+    assert len(LATE) == 1043 and len(TALES) == 791 == sum("questions" in x for x in LESSONS.values()) and TALES.keys() <= LATE.keys()
+
+
+def test_fewer_new_words_from_hsk_4():
+    assert {n: len(x["words"]) for n, x in LATE.items() if "words" in x and len(x["words"]) > 5} == {}
+
+
+def test_three_new_sentences_with_old_words(known):
+    first = {}
+    for n, (_, own) in known.items():
+        for w in own:
+            first.setdefault(w, n)
+    for n, x in LATE.items():
+        assert len(x["recall"]) == 3, n
+        said = {w for z, _ in x["recall"] for w in course_map.words(plain(z))}
+        assert sum(first.get(w, n) < n for w in said) >= 3, n
+
+
+def test_the_added_sentences_use_known_words(known):
+    """The factory checks the words of the talks. These sentences stand outside of them."""
+    for n, x in LATE.items():
+        words, own = known[n]
+        for z, _ in written.extra(x):
+            assert draft.pieces(plain(z), own, own, words) is not None, (n, z)
+            assert not readings.unclear(plain(z), words.keys(), own.keys()), (n, z)
+            assert not {*starter.NAMES} & {*own}, n
+
+
+def test_no_sentence_twice():
+    seen = {}
+    for n, x in LESSONS.items():
+        for z, _ in [r for t in x["talks"] for r in t] + written.extra(x):
+            assert seen.setdefault(plain(z), n) == n, (n, seen[plain(z)], z)
+
+
+def test_every_sentence_fits_the_screen_and_the_voice():
+    for n, x in LATE.items():
+        for z, e in [r for t in x["talks"] for r in t] + written.extra(x):
+            assert len(plain(z)) <= tale.LINE and agents.english(e, tale.ENGLISH), (n, z)
+            assert (z[-1] == "？") == (e[-1] == "?"), (n, z)
+
+
+def test_the_dialogues_of_hsk_4_are_dialogues():
+    for n in LATE.keys() - TALES.keys():
+        first, second = ([[plain(z), story.polish(plain(z), e)] for z, e in talk] for talk in LESSONS[n]["talks"])
+        assert not any((*map(story.scene, (first, second)), *map(story.unanswered, (first, second)), story.repeated(first, second))), n
+
+
+def test_the_lines_of_hsk_4_are_short():
+    for n in LATE.keys() - TALES.keys():
+        assert not [z for talk in LESSONS[n]["talks"] for z, _ in talk if starter.too_long(plain(z), 11)], n
+
+
+def test_questions_are_questions_in_chinese_too():
+    """为什么都 and a surprised question without 吗 are right in a story, so only the added sentences are asked."""
+    assert [(n, z) for n, x in LATE.items() for z, e in written.extra(x) if story.unsaid(plain(z), e)] == []
+
+
+def test_a_story_is_a_story():
+    for n, x in TALES.items():
+        assert [len(t) for t in x["talks"]] == [4, 4], n
+        assert sum(len(plain(z)) for t in x["talks"] for z, _ in t) >= 88, n
+        question, answer = x["questions"]
+        assert question[0].endswith("？") and not answer[0].endswith("？"), n
+
+
+def test_not_every_story_ends_with_a_joke():
+    """787 of the 791 lessons used to end with an exclamation mark."""
+    assert sum(x["talks"][1][-1][0].endswith("！") for x in TALES.values()) < len(TALES) // 20
+
+
+def test_the_owner_has_read_only_what_did_not_change():
+    assert [n for n, x in LESSONS.items() if "read" in x and x["read"] == written.seal(x)] == list(range(1, 11))
+    assert not any("read" in x for n, x in LESSONS.items() if n > 10)
+
+
+def test_the_wrong_sentence_breaks_one_of_the_examples():
+    """The reviewer looks for it among the examples, so it has to be one of them with only the rule broken."""
+    for n, x in LESSONS.items():
+        if "broken" in x:
+            rows, wrong = [plain(z) for z, _ in x["examples"]], plain(x["broken"])
+            assert wrong not in rows and any(grammar_lab.variant(wrong, z) for z in rows), n
+            assert agents.rule_word(x["grammar"]) == x["point"], n
