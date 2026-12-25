@@ -22,9 +22,9 @@ export function timingReport(s,full=false){
     if(Number.isInteger(t.section) && labels[t.section] && Number.isInteger(t.delta)){
         return ['Урок № '+t.lesson+' · '+labels[t.section]+' · '+(t.delta>0?'не хватает ':'превышение ')+sec(Math.abs(t.delta))+' с'];
     }
-    if(t.total!==6000||t.delta?.length!==12||t.lengths?.length!==12)return [];
+    if(!(t.total>=4800&&t.total<=9000)||t.delta?.length!==12||t.lengths?.length!==12)return [];
     const moved=t.delta.reduce((n,x)=>n+Math.max(0,x),0);
-    const lines=['Урок № '+t.lesson+' · 10:00 · перераспределено '+sec(moved)+' с'];
+    const lines=['Урок № '+t.lesson+' · '+Math.floor(t.total/600)+':'+String(Math.floor(t.total%600/10)).padStart(2,'0')+(t.total===6000?' · перераспределено '+sec(moved)+' с':'')];
     if(full)t.lengths.forEach((v,i)=>lines.push(labels[i]+' · '+sec(v)+' с ('+(t.delta[i]>0?'+':'')+sec(t.delta[i])+')'));
     return lines;
 }

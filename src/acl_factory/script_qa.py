@@ -139,7 +139,7 @@ def audit(n, blocks, u, *, paired=True):
 
 def evidence(n, events, u, *, paired=True):
     from .lesson_v2 import TITLES
-    from .timing import evidence as timing_evidence
+    from .timing import evidence as timing_evidence, free
 
     blocks = [[x for *_, j, x in events if i == j] for i in range(12)]
     result = audit(n, blocks, u, paired=paired)
@@ -147,8 +147,8 @@ def evidence(n, events, u, *, paired=True):
     if first > 250:
         raise ValueError("first Mandarin")
     result.update(
-        timing=timing_evidence(events),
-        seconds=600,
+        timing=timing_evidence(events, free(u.plan)),
+        seconds=events[-1][2] / 10 if free(u.plan) else 600,
         first_mandarin=first / 10,
         grammar=u.rule,
         turns=sum(e - t >= 40 for _, t, e, _, _ in events),

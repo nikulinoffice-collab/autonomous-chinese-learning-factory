@@ -152,7 +152,7 @@ def test_the_factory_takes_the_written_lessons_without_a_model(factory):
         job.state["draft"] = json.loads(json.dumps(job.saved["approve"]))
         assert memory.approved(job)[0] == unit
         blocks = lesson_script(job.n, unit)
-        estimate(blocks)
+        estimate(blocks, True)  # as long as it needs, see test_free_length.py
         checked = script_qa.audit(job.n, blocks, unit)
         assert checked["quiz"] >= 4
         made = release(unit, job)

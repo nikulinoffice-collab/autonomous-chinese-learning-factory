@@ -38,6 +38,7 @@ declare -A covers=(
   [twelve_words]=twelve_words
   [room_to_think]=room_to_think
   [fewer_words]=fewer_words
+  [free_length]=free_length
 )
 
 sql -f tests/supabase_stub.sql

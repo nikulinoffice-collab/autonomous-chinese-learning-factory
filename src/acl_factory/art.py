@@ -439,7 +439,7 @@ def poster(n, phase=1, end=False):
     label(
         d,
         (299, 615),
-        "Subscribe for the next lesson" if end else "SPEAK MANDARIN  •  10 MIN",
+        "Subscribe for the next lesson" if end else "LISTEN  •  REPEAT  •  SPEAK",
         27,
     )
     if end:
@@ -686,7 +686,13 @@ def frame(
         24,
         WHITE,
     )
-    if practice:
+    if practice and line.phrase and not line.hidden:
+        # The learner repeats what is in front of the eyes. The time left is a small ring in the corner.
+        vocab(d, line.phrase, active, stroke, anim)
+        d.ellipse((671, 122, 721, 172), outline="#DAE0DF", width=6)
+        d.arc((671, 122, 721, 172), -90, -90 + 360 * ratio, TEAL, 6)
+        label(d, (696, 146), str(max(1, math.ceil(remain))), 24, INK)
+    elif practice:
         # Countdown lives on the lesson card, away from the character.
         d.ellipse((300, 216, 488, 404), fill=INK)
         d.arc((309, 225, 479, 395), -90, -90 + 360 * ratio, MINT, 12)

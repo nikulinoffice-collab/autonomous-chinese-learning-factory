@@ -113,9 +113,16 @@ def least(block, i):
     return sum(spoken(x) + limits(x, i, j == len(block) - 1)[0] / 10 for j, x in enumerate(block))
 
 
-def estimate(blocks):
+def estimate(blocks, free=False):
     # Reject impossible schedules before reserving TTS. Exact PCM durations govern fit.
-    from .timing import TARGET, MARGIN, TOTAL
+    from .timing import TARGET, MARGIN, TOTAL, TimingError, natural
+
+    if free:
+        try:
+            natural([[(x, round(spoken(x) * 10)) for x in block] for block in blocks])
+        except TimingError as exc:
+            raise TimingEstimate(exc.section, exc.report["delta"]) from exc
+        return
 
     required = []
     for i, block in enumerate(blocks):
@@ -128,8 +135,8 @@ def estimate(blocks):
         raise TimingEstimate(0, TOTAL - sum(required))
 
 
-def fit(blocks, n, root):
-    from .timing import plan
+def fit(blocks, n, root, free=False):
+    from .timing import natural, plan
 
     sections = []
     for block in blocks:
@@ -140,7 +147,7 @@ def fit(blocks, n, root):
                 raise ValueError("invalid PCM")
             section.append((line, (size // 2 + UNIT - 1) // UNIT))
         sections.append(section)
-    return plan(sections)
+    return natural(sections) if free else plan(sections)
 
 
 def stamp(t):
@@ -179,7 +186,7 @@ def encode(root, out, n, events, cloud=True):
             inspect_clip(data)
             if not any(data) or len(data) > (t - s) * UNIT * 2:
                 raise ValueError("invalid speech")
-            wav.writeframes(motion.score(data, s, t, end, i, i != prior, reveal))
+            wav.writeframes(motion.score(data, s, t, end, i, i != prior, reveal, end == events[-1][2]))
             prior = i
             reveal = end - t >= 40
             practice = end - t >= 40
@@ -244,7 +251,7 @@ def encode(root, out, n, events, cloud=True):
     ] != [expected]:
         raise ValueError("resolution mismatch")
     if sorted(x["codec_name"] for x in streams) != ["aac", "h264", "mov_text"] or any(
-        abs(float(x["duration"]) - 600) > 0.05
+        abs(float(x["duration"]) - events[-1][2] / 10) > 0.05
         for x in streams
         if x["codec_type"] != "subtitle"
     ):
@@ -252,15 +259,18 @@ def encode(root, out, n, events, cloud=True):
 
 
 def render_directed(out, n, copy, source, trace, *, paired=True):
+    from .timing import TOTAL, free
+
     lesson = lesson_at(n)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         blocks = lesson_script(n, copy, paired=paired)
+        loose = free(copy.plan)
         from .art import register
         from .recovery import current
 
         try:
-            estimate(blocks)
+            estimate(blocks, loose)
         except TimingEstimate as exc:
             job = current.get()
             if job:
@@ -274,7 +284,7 @@ def render_directed(out, n, copy, source, trace, *, paired=True):
         if current.get():
             current.get().mark("timing")
         try:
-            events = fit(blocks, n, root)
+            events = fit(blocks, n, root, loose)
         except ValueError as exc:
             job = current.get()
             from .timing import TimingError
@@ -298,9 +308,9 @@ def render_directed(out, n, copy, source, trace, *, paired=True):
         encode(root, out, n, events, cloud)
         if current.get():
             current.get().mark("media_check")
-        verify(out, root, events, key, stamp)
+        verify(out, root, events, key, stamp, events[-1][2])
     turns = sum(e - t >= 40 for s, t, e, i, l in events)
-    if turns < 20 or events[-1][2] != 6000:
+    if turns < 20 or not loose and events[-1][2] != TOTAL:
         raise ValueError("lesson acceptance")
     info = {
         "lesson": lesson.lesson_id,

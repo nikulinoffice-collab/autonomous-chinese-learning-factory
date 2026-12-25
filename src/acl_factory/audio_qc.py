@@ -73,7 +73,7 @@ def envelope(samples):
     return np.sqrt(np.mean(frames**2, axis=1))
 
 
-def verify(out, root, events, key, stamp):
+def verify(out, root, events, key, stamp, length=6000):
     import numpy as np
 
     decoded = root / "master.raw"
@@ -81,7 +81,8 @@ def verify(out, root, events, key, stamp):
     if abs(report["integrated_lufs"] - TARGET) > 1.5 or report["true_peak_dbtp"] > -0.5:
         raise ValueError("unsafe master")
     audio = np.memmap(decoded, dtype="<i2", mode="r")
-    if abs(len(audio) - 600 * RATE) > RATE * 0.05:
+    whole = length // 10 * RATE + length % 10 * (RATE // 10)
+    if abs(len(audio) - whole) > RATE * 0.05:
         raise ValueError("audio length")
     cues = (out / "lesson.srt").read_text().strip().split("\n\n")
     expected = []
@@ -90,13 +91,13 @@ def verify(out, root, events, key, stamp):
     import wave
 
     with wave.open(str(root / "speech.wav"), "rb") as wav:
-        if wav.getnframes() != 600 * RATE:
+        if wav.getnframes() != whole:
             raise ValueError("mix length")
     mix = np.memmap(
         root / "speech.wav",
         dtype="<i2",
         mode="r",
-        offset=(root / "speech.wav").stat().st_size - 600 * RATE * 2,
+        offset=(root / "speech.wav").stat().st_size - whole * 2,
     )
     for start, stop, end, _, line in events:
         a, b, c = (v * (RATE // 10) for v in [start, stop, end])

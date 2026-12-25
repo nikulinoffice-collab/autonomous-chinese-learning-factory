@@ -99,6 +99,8 @@ def validate(blob, n, legacy=False):
                 "active": [],
                 "review": [],
             }
+        from .timing import LEAST, MOST
+
         t = json.loads(z.read("teaching.json"))
         targets = t.get("targets", t["introduced"])
         if (
@@ -106,7 +108,7 @@ def validate(blob, n, legacy=False):
             or meta["speakers"] != ["orpheus", "luna", "zm_yunxi"]
             or t["lesson"] != n
             or (not t.get("course") and t["topic"] != lesson.topic)
-            or t["seconds"] != 600
+            or not LEAST <= 10 * t["seconds"] <= MOST
             or len(targets) not in WORDS
             or len({x[0] for x in targets}) != len(targets)
         ):

@@ -17,10 +17,10 @@ from .punctuation import beside
 from .studio import RATE
 
 FPS = 25
-LAST = 600 * FPS - 1
+INK_REST = 25  # a finished character stays for one second
 
 
-def score(data, s, t, end, i, first, answer):
+def score(data, s, t, end, i, first, answer, closing=False):
     # Original plucked pentatonic motif, quietly restated at chapter boundaries.
     x = np.zeros((end - s) * (RATE // 10), dtype=float)
     y = np.frombuffer(data, dtype="<i2") / 32768
@@ -55,7 +55,7 @@ def score(data, s, t, end, i, first, answer):
         scale = [50, 57, 59, 64, 62, 69, 66, 57]
         for j in range((s + 7) // 8, (end + 7) // 8):
             pluck((8 * j - s) / 10, scale[j % 8], 0.011, 0.44)
-    if end == 6000:
+    if closing:
         for j, note in enumerate([71, 69, 66, 62]):
             pluck(len(x) / RATE - 1.6 + j * 0.29, note, 0.046, 0.29)
     return (np.clip(x, -0.95, 0.95) * 32767).astype("<i2").tobytes()
@@ -133,6 +133,7 @@ def transition(previous, current, idx, steps, kind):
 
 
 def shots(root, n, events, key, cloud, lean):
+    last_tick = events[-1][2] * FPS // 10 - 1
     spans={}
     for s,_,end,i,_ in events:
         spans.setdefault(i,[s,0])[1]=end
@@ -155,12 +156,15 @@ def shots(root, n, events, key, cloud, lean):
         show = max(start, intro)
         practice = end - t >= 40
         # Stroke order is drawn for single words, not for a whole sentence.
-        ink = i == 3 and line.phrase is not None and line.style != "context"
+        # It is shown whole first and drawn at the second hearing, while the learner repeats it.
+        ink = i == 3 and line.phrase is not None and practice
+        drawn = max(show + 1, finish - INK_REST)
         data = (root / key(line)).read_bytes()
         rms, edges = alignment(data, line)
         keys = {show, stop}
         if ink:
-            keys.update(range(show, finish))
+            keys.update(range(show, drawn, 3 if lean else 2))
+            keys.update((drawn, finish - 1))
         else:
             keys.update(
                 range(
@@ -184,7 +188,7 @@ def shots(root, n, events, key, cloud, lean):
         for k in sorted(x for x in keys if show <= x < finish):
             if k < next_tick:
                 continue
-            if k >= LAST - 104:
+            if k >= last_tick - 104:
                 break
             elapsed = max(0, (k - start) * 4)
             turn = practice and k >= stop
@@ -212,15 +216,11 @@ def shots(root, n, events, key, cloud, lean):
             begin,finish_tick=spans[i]
             frac = max(0,min(1,(10*k/FPS-begin)/(finish_tick-begin)))
             stroke = (
-                min(
-                    1,
-                    (k - start + 1)
-                    / max(1, ((stop if practice else finish) - start) * 0.82),
-                )
+                min(1, (k - show) / (drawn - show))
                 if ink
                 else None
             )
-            if ink and k < stop and stroke == 1 and not (steps and k == show):
+            if ink and stroke == 1:
                 complete = True
             im = art.frame(
                 n,
@@ -253,13 +253,13 @@ def shots(root, n, events, key, cloud, lean):
             else:
                 yield k, im
             previous = im
-        if ink and practice and not complete:
+        if ink and not complete:
             raise ValueError("incomplete handwriting")
         chapter = i
     closing = art.poster(n, end=True)
     for j in range(8):
-        yield LAST - 104 + j, transition(previous, closing, j + 1, 8, 1)
-    yield LAST, closing
+        yield last_tick - 104 + j, transition(previous, closing, j + 1, 8, 1)
+    yield last_tick, closing
 
 
 def mux_audio(cmd):
@@ -319,7 +319,7 @@ def render(root, out, n, events, key, cloud, filter_audio):
                 count += 1
             for packet in stream.encode():
                 mux.mux(packet)
-        if last != LAST or count < 800:
+        if last != events[-1][2] * FPS // 10 - 1 or count < 800:
             raise ValueError("timeline")
         mux_retries += mux_audio(
             [

@@ -52,6 +52,42 @@ TIPS = frozenset((
 ))
 
 
+# What a grammar word does. Its short gloss is for the screen, read aloud it is a scrap.
+DOES = {
+    "question ending": "turns a sentence into a question",
+    "suggestion ending": "turns a sentence into a suggestion",
+    "and what about": "asks the same question back",
+    "change or completion": "shows that something is done or has changed",
+    "belonging to": "shows who something belongs to",
+    "or in a question": "means or inside a question",
+    "marks first, second": "turns a number into first, second and so on",
+    "shows feeling": "adds feeling to a sentence",
+    "particle, as you know": "shows that something is obvious",
+    "counting word": "counts people and things",
+    "counting word for family": "counts the people in a family",
+    "polite counting word": "counts people in a polite way",
+}
+SMALL = frozenset(
+    "i you he she it we us they not or and but if so too as is are am be why how of to from by for with at in on about than the a".split()
+)
+
+
+def does(gloss):
+    return DOES.get(gloss) or ("counts " + gloss.removeprefix("counting word for ") if gloss.startswith("counting word for ") else None)
+
+
+def meaning(p, whole=False):
+    """The translation of a word as a teacher says it. whole: no scraps such as "Question ending." or "Look for."."""
+    gloss = p.gloss.rstrip(".!?")
+    if whole and does(p.gloss):
+        return f"This word {does(p.gloss)}."
+    if whole and len(p.hanzi) < 5 and gloss.lower().split()[-1] in SMALL:
+        return "This word means " + ("to " if gloss.startswith("be ") else "") + gloss + "."
+    if whole and gloss.startswith("be "):
+        gloss = "to " + gloss
+    return gloss[0].upper() + gloss[1:] + "."
+
+
 def tone(p):
     from .tones import MARKS as marks
 
@@ -91,12 +127,12 @@ def teaching_pairs(blocks):
 
 
 def word_then_sentence(u, say, ask):
+    whole = bool(u.plan and u.plan.get("method") == 2)
     """Explain each new word alone, then play the full sentence that uses it."""
     out = [Line("New words first, then the whole sentence.")]
     for fresh, sentence in groups(u.new, u.sentences):
         for p in fresh:
-            gloss = p.gloss[0].upper() + p.gloss[1:].rstrip(".!?") + "."
-            out += [Line(gloss, "answer", speaker="luna"), say(p, 4, slow=True)]
+            out += [Line(meaning(p, whole), "answer", speaker="luna"), say(p, 4, slow=True)]
         out += [
             # The translation stays on the screen. Ten words in ten sentences leave no time to say them all.
             Line(sentence.gloss, "story", speaker="luna", optional=True),
@@ -154,7 +190,11 @@ def lesson_script(n, u, *, paired=True):
             speaker="luna" if mia else "orpheus",
         )
 
+    method = bool(u.plan and u.plan.get("method") == 2)
+
     def ask(text, p):
+        if method and does(p.gloss):
+            text = f"Which word {does(p.gloss)}?"
         return [Line(text, "question", 4.5, speaker="luna"), say(p)]
 
     def translate(p):
@@ -180,14 +220,14 @@ def lesson_script(n, u, *, paired=True):
         Line(f"Hello, and welcome to {CHANNEL}!", "welcome"),
         Line(f"This is lesson {n}.", "title"),
         Line("Today's topic is " + topic + ".", "title"),
-        extra("Listen for the key idea."),
+        # The next line says the same once more.
+        *([] if method else [extra("Listen for the key idea.")]),
     ]
     blocks[1] = [
         Line(("Listen for the main idea." if u.plan else copy["scene"]), "story"),
         *exchange(first),
         extra("Which words did you recognize?"),
     ]
-    method = u.plan and u.plan.get("method") == 2
     drill = tale.tone_drill(u, say, ask) if method and u.plan["level"] == 1 else None
     if drill:
         blocks[2] = drill
@@ -231,7 +271,7 @@ def lesson_script(n, u, *, paired=True):
         else:
             blocks[3] += [
                 Line(
-                    p.gloss[0].upper() + p.gloss[1:].rstrip(".!?") + ".",
+                    meaning(p, method),
                     "answer",
                     speaker="luna",
                 ),
@@ -288,7 +328,7 @@ def lesson_script(n, u, *, paired=True):
         blocks[6] += [
             say(p, 5, hidden=True),
             Line(
-                p.gloss[0].upper() + p.gloss[1:].rstrip(".!?") + ".",
+                meaning(p, method),
                 "answer",
                 speaker="luna",
             ),

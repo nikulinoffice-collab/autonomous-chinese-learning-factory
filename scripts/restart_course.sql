@@ -36,7 +36,7 @@ begin
  ('public.mm_console(jsonb)','08d21aff973bd2859bde8d13e57b641a'),
  ('public.mm14_retire()','55d088d957ce2615c17acfac469d5126'),
  ('public.mm18_edition()','5a204e3bc0b57a8d19993854aaea9661'),
- ('lesson_private.release18_guard()','1771e4b6b465cd48b410a4bb7a621405')) v(sig,h) loop
+ ('lesson_private.release18_guard()','7a89f196c481cc9053014f96f2f4d7ec')) v(sig,h) loop
   if (select md5(prosrc) from pg_proc where oid=r.sig::regprocedure) is distinct from r.h then raise exception 'unexpected %',r.sig;end if;
   src:=pg_get_functiondef(r.sig::regprocedure);
   before:=src;

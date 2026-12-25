@@ -6,6 +6,8 @@ TARGET = tuple(10 * (b - a) for a, b in zip((0, *ENDS[:-1]), ENDS, strict=True))
 TOTAL = sum(TARGET)
 # Preserve the opening and final length. Prefer allocating spare time to practice.
 MARGIN = tuple(0 if i == 0 else min(150, t // 5) for i, t in enumerate(TARGET))
+# A lesson that follows its material: eight to fifteen minutes, only against a mistake in the text.
+LEAST, MOST, LONGEST = 4800, 9000, 100
 PRIORITY = (4, 5, 7, 8, 9, 6, 2, 10, 3, 1, 11, 0)
 
 
@@ -70,6 +72,60 @@ def allocate(bounds):
     return lengths
 
 
+def free(plan):
+    """A lesson written by the map lasts as long as its material needs (owner's decision, December 25).
+    Released lessons and those of the models keep their ten minutes: a restored lesson must say the same lines."""
+    return bool(plan and plan.get("method") == 2)
+
+
+def writing(text):
+    """Tenths of a second to draw the characters of a word slowly, stroke by stroke."""
+    from .art import STROKES
+
+    return max(40, 3 * sum(len(STROKES.get(ch, "strokes")) for ch in text))
+
+
+def pause(section, j, i, last):
+    """The natural pause after line j, in tenths: time to read, to understand and to say it aloud."""
+    line, speech = section[j]
+    after = section[j + 1][0] if not last else None
+    if line.echo == 1:
+        gap = 10
+    elif line.gap >= 4:
+        if line.phrase and line.hidden:
+            gap = 50 + 2 * len(line.text)
+        elif line.phrase and i == 3:
+            # The word is drawn while the learner repeats it, then it stays for one second.
+            gap = writing(line.text) + 10 - speech
+        elif line.phrase:
+            gap = 30 + 6 * len(line.text)
+        else:
+            gap = 35 + 6 * len(after.text) if after and after.phrase else 50
+        gap = min(LONGEST, max(45, gap))
+    elif line.phrase:
+        # A talk goes on at the pace of a talk. Elsewhere there is more time to read.
+        gap = (15 if i == 3 or line.gap > 1.2 and i not in (1, 7) else 8) + len(line.text)
+    else:
+        gap = 8 if after and after.phrase else min(15, 6 + len(line.text) // 8)
+    return gap + (6 if last and line.gap < 4 else 0)
+
+
+def natural(sections):
+    """Every line gets its own pause and a chapter lasts as long as they do. Nothing is stretched or squeezed."""
+    events, pos = [], 0
+    for i, section in enumerate(sections):
+        for j, (line, d) in enumerate(section):
+            end = pos + d + pause(section, j, i, j == len(section) - 1)
+            events.append((pos, pos + d, end, i, line))
+            pos = end
+    if not LEAST <= pos <= MOST:
+        lengths = [sum(e - s for s, _, e, k, _ in events if k == i) for i in range(len(TARGET))]
+        edge = MOST if pos > MOST else LEAST
+        i = max(range(len(TARGET)), key=lambda k: (lengths[k] - TARGET[k]) * (1 if pos > MOST else -1))
+        raise TimingError(i, edge - pos, [], True)
+    return events
+
+
 def plan(sections):
     bounds = []
     for i, section in enumerate(sections):
@@ -112,7 +168,7 @@ def plan(sections):
     return events
 
 
-def evidence(events):
+def evidence(events, loose=False):
     lengths = [0] * len(TARGET)
     cursor = 0
     previous = -1
@@ -129,7 +185,7 @@ def evidence(events):
         lengths[i] += end - start
         previous = i
         cursor = end
-    if cursor != TOTAL or any(
+    if not all(lengths) or not LEAST <= cursor <= MOST if loose else cursor != TOTAL or any(
         abs(v - t) > m for v, t, m in zip(lengths, TARGET, MARGIN)
     ):
         raise ValueError("timing")

@@ -108,7 +108,7 @@ def produce(out: Path, n: int, day: str):
         ),
         "opening": True,
         "turns": state["subtitles"]["turns"] >= state["pedagogy"]["min_turns"],
-        "timeline": state["editor"] == {"end": 600, "starts": starts},
+        "timeline": state["editor"] == {"end": sum(timing["lengths"]) / 10, "starts": starts},
         "listening": all(
             x["hidden"]
             for x in script
