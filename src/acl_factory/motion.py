@@ -20,7 +20,7 @@ FPS = 25
 INK_REST = 25  # a finished character stays for one second
 
 
-def score(data, s, t, end, i, first, answer, closing=False):
+def score(data, s, t, end, i, first, answer, closing=False, music=(0, 1, 7, 10, 11)):
     # Original plucked pentatonic motif, quietly restated at chapter boundaries.
     x = np.zeros((end - s) * (RATE // 10), dtype=float)
     y = np.frombuffer(data, dtype="<i2") / 32768
@@ -51,7 +51,7 @@ def score(data, s, t, end, i, first, answer, closing=False):
         pluck(0.12, 81, 0.04, 0.12)
     elif end - t >= 40:
         pluck(len(x) / RATE - 0.24, 81, 0.027, 0.065)
-    if i in (0, 1, 7, 10, 11) and end - t < 40:
+    if i in music and end - t < 40:
         scale = [50, 57, 59, 64, 62, 69, 66, 57]
         for j in range((s + 7) // 8, (end + 7) // 8):
             pluck((8 * j - s) / 10, scale[j % 8], 0.011, 0.44)
@@ -157,7 +157,7 @@ def shots(root, n, events, key, cloud, lean):
         practice = end - t >= 40
         # Stroke order is drawn for single words, not for a whole sentence.
         # It is shown whole first and drawn at the second hearing, while the learner repeats it.
-        ink = i == 3 and line.phrase is not None and practice
+        ink = i in (art.LAYOUT.words if art.LAYOUT else (3,)) and line.phrase is not None and practice
         drawn = max(show + 1, finish - INK_REST)
         data = (root / key(line)).read_bytes()
         rms, edges = alignment(data, line)

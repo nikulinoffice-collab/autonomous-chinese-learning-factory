@@ -10,10 +10,10 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
-from . import tale
+from . import order
 from .lesson_v2 import TITLES
 from .pathway import lesson_at, slot
-from .punctuation import beside
+from .punctuation import beside, shown
 from .tones import tone
 
 INK = "#18294A"
@@ -31,12 +31,16 @@ SYL = {}
 CURRENT_TITLE = None
 CURRENT_THEME = None
 GREETING = False
-CHAPTERS = TITLES
+LAYOUT = None  # the order of a written lesson, see order.py
+PLAN = ()
+KEYS = ()
 
 
 def register(u):
-    global CURRENT_TITLE, CURRENT_THEME, GREETING, CHAPTERS
-    CHAPTERS = tale.TITLES if tale.told(getattr(u, "plan", None)) else TITLES
+    global CURRENT_TITLE, CURRENT_THEME, GREETING, LAYOUT, PLAN, KEYS
+    LAYOUT = order.of(getattr(u, "plan", None))
+    PLAN = order.goals(u) if LAYOUT else ()
+    KEYS = order.keys(u) if LAYOUT else ()
     CURRENT_TITLE = u.scene if getattr(u, "plan", None) else None
     CURRENT_THEME = theme_for(u) if CURRENT_TITLE else None
     GREETING = bool(CURRENT_TITLE and GREET.search(CURRENT_TITLE.lower()))
@@ -45,6 +49,7 @@ def register(u):
     SYL.update({p.hanzi: p.pinyin.split() for p in u.approved})
     from .lesson_v2 import rule_phrase
 
+    SYL.update({p.hanzi: p.pinyin.split() for p in order.cues(u)} if LAYOUT else {})
     point = rule_phrase(u)
     if point:
         SYL.setdefault(point.hanzi, point.pinyin.split())
@@ -362,9 +367,54 @@ def prop(d, n):
         label(d, (1010, 541), "HELLO", 25, BLUE)
 
 
-@lru_cache(7)
+def steps_row(d, number, name, steps, now):
+    """Where the learner is: the part of the lesson and its steps, the current one stands out."""
+    w = round(width(name.upper(), 22)) + 32
+    pill(d, 72, 129, w, 43, INK)
+    label(d, (72 + w / 2, 149), name.upper(), 22, WHITE)
+    x, room = 72 + w + 18, 652 - (72 + w + 18)
+    size = next(s for s in range(23, 13, -1) if sum(width(t, s) for t in steps) + 22 * (len(steps) - 1) <= room)
+    for k, step in enumerate(steps):
+        label(d, (x, 149), step, size, TEAL if k == now else "#5E6B7A" if k < now else "#8A949E", "lm")
+        if k == now:
+            d.rounded_rectangle((x, 168, x + width(step, size), 172), 2, TEAL)
+        x += width(step, size) + 22
+
+
+def plan_card(d, text):
+    """All goals of the lesson stay on the screen, the one that is read stands out."""
+    label(d, (394, 222), "In this lesson you will", 34, INK, limit=600)
+    gap = 118 if len(PLAN) < 3 else 98
+    for k, goal in enumerate(PLAN):
+        now = text.split(". ", 1)[1] == goal + "."
+        y = 318 + k * gap
+        d.rounded_rectangle((80, y - gap * 0.42, 708, y + gap * 0.42), 20, "#FFF1C8" if now else "#F4F1EA")
+        dot(d, 122, y, 24, CORAL if now else TEAL)
+        label(d, (122, y), str(k + 1), 27, WHITE)
+        wide = lambda t: width(t, 27) <= 535  # noqa: E731
+        words = goal.split()
+        cut = len(words) if wide(goal) else next(j for j in range(len(words) - 1, 0, -1) if wide(" ".join(words[:j])))
+        rows = [r for r in (" ".join(words[:cut]), " ".join(words[cut:])) if r]
+        for j, row in enumerate(rows):
+            label(d, (162, y + (j - (len(rows) - 1) / 2) * 34), row, 27, INK, "lm", 535)
+
+
+def recap_card(d, phrase):
+    """The phrases of the lesson together, for a photo of the screen."""
+    for k, p in enumerate(KEYS):
+        y = 236 + k * 105
+        if p == phrase:
+            d.rounded_rectangle((68, y - 49, 720, y + 51), 18, "#FFF1C8")
+        label(d, (90, y - 22), shown(p), 38, INK, "lm", 610)
+        label(d, (90, y + 12), p.pinyin, 23, TEAL, "lm", 610)
+        label(d, (90, y + 37), p.gloss, 23, "#5E6B7A", "lm", 610)
+
+
+@lru_cache(12)
 def base(n, i):
-    dark = i in (4, 6, 9, 11)
+    part = LAYOUT.place(i) if LAYOUT else None
+    # In a written lesson the background changes with the part, not with every chapter.
+    dark = part[0] == 2 if part else i in (4, 6, 9, 11)
     im = Image.new("RGB", (1280, 720), INK if dark else PAPER)
     d = ImageDraw.Draw(im)
     logo(d, 51, 27)
@@ -382,9 +432,12 @@ def base(n, i):
     backdrop(im, n)
     d.rounded_rectangle((49, 109, 739, 650), 40, "#10203C" if dark else "#EADCC3")
     d.rounded_rectangle((49, 103, 739, 643), 40, WHITE)
-    pill(d, 78, 129, 64, 43, INK)
-    label(d, (110, 149), f"{i + 1:02}", 23, WHITE)
-    label(d, (160, 149), CHAPTERS[i].upper(), 23, TEAL, "lm")
+    if part:
+        steps_row(d, *part)
+    else:
+        pill(d, 78, 129, 64, 43, INK)
+        label(d, (110, 149), f"{i + 1:02}", 23, WHITE)
+        label(d, (160, 149), TITLES[i].upper(), 23, TEAL, "lm")
     for j in range(12):
         pill(
             d,
@@ -632,7 +685,7 @@ def frame(
         )
     mia = line.speaker == "luna" and cloud
     joy = line.style == "praise" or i == 10
-    if i == 7:
+    if i in LAYOUT.both if LAYOUT else i == 7:
         place(
             im,
             False,
@@ -697,7 +750,7 @@ def frame(
         d.ellipse((300, 216, 488, 404), fill=INK)
         d.arc((309, 225, 479, 395), -90, -90 + 360 * ratio, MINT, 12)
         label(d, (394, 304), str(max(1, math.ceil(remain))), 72, WHITE)
-        story = CHAPTERS is tale.TITLES
+        story = LAYOUT is order.STORY
         label(d, (394, 458), "What did you hear?" if line.hidden else "Your turn!", 45)
         hint = ("Answer in Chinese" if story else "Say it in English") if line.hidden else "Speak out loud"
         if line.style == "question" and not line.hidden:
@@ -721,7 +774,11 @@ def frame(
             h = 10 + abs(math.sin(j * 0.73 + mouth)) * (68 - abs(10 - j) * 4)
             pill(d, x, 320 - h, 12, 2 * h, TEAL if j % 3 else CORAL)
         label(d, (394, 465), "Listen closely", 52)
-        label(d, (394, 541), "Answer the question." if CHAPTERS is tale.TITLES else "Meaning first. No hints.", 29, TEAL)
+        label(d, (394, 541), "Answer the question." if LAYOUT is order.STORY else "Meaning first. No hints.", 29, TEAL)
+    elif line.style == "plan" and PLAN:
+        plan_card(d, line.text)
+    elif line.style == "recap" and KEYS:
+        recap_card(d, line.phrase)
     elif line.phrase:
         vocab(d, line.phrase, active, stroke, anim)
     else:

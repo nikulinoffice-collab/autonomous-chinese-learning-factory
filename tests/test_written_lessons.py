@@ -11,7 +11,7 @@ import pytest
 from test_one_talk import FREE
 from test_starter import BLIND, FINE, OK, reply, tool  # noqa: F401
 
-from acl_factory import agents, course_engine, course_map, draft, memory, readings, script_qa, staged, starter, written
+from acl_factory import order, agents, course_engine, course_map, draft, memory, readings, script_qa, staged, starter, written
 from acl_factory.directed import estimate
 from acl_factory.lesson_v2 import TIPS, lesson_script
 
@@ -152,21 +152,21 @@ def test_the_factory_takes_the_written_lessons_without_a_model(factory):
         job.state["draft"] = json.loads(json.dumps(job.saved["approve"]))
         assert memory.approved(job)[0] == unit
         blocks = lesson_script(job.n, unit)
-        estimate(blocks, True)  # as long as it needs, see test_free_length.py
+        estimate(blocks, order.of(unit.plan))  # as long as it needs, see test_free_length.py
         checked = script_qa.audit(job.n, blocks, unit)
-        assert checked["quiz"] >= 4
+        assert checked["quiz"] >= 2
         made = release(unit, job)
         # The database refuses a release with another number, migration public_edition.
         assert checked["echo_pairs"] == 10 + len(made["record"]["introduced"]), job.n
         lines = [x for b in blocks for x in b]
         if unit.plan["level"] == 1 and len(unit.review) >= 3:
-            assert any(x.text.startswith("Which word ") or x.text in TIPS for x in blocks[2]), job.n  # tones, every lesson
+            assert any(x.text.startswith("Which word ") or x.text in TIPS for x in blocks[0]), job.n  # tones, every lesson
         asked = {b.text for a, b in zip(lines, lines[1:]) if a.style == "question" and b.phrase}
         assert {plain(z) for z, _ in lesson.get("recall", ())} <= asked, job.n
         if "questions" in lesson:
             # The whole story is told in Chinese before the first explanation, then twice more.
-            order = [x.text for x in lines if x.phrase]
-            assert order[1:9] == [plain(z) for z, _ in said[:8]] and all(order.count(plain(z)) >= 3 for z, _ in said[:8]), job.n
+            told = [x.text for x in lines if x.phrase]
+            assert told[1:9] == [plain(z) for z, _ in said[:8]] and all(told.count(plain(z)) >= 3 for z, _ in said[:8]), job.n
         history = [*history, made]
     assert course_engine.progression(history)["step"] == len(LESSONS)
 

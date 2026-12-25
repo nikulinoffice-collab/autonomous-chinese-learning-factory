@@ -1,0 +1,91 @@
+"""The owner after the trial video of December 25: he saw no structure and had a mess in his head.
+One talk is finished before the other begins, the plan comes first and the key phrases last, in every lesson."""
+
+import re
+from dataclasses import replace
+
+import pytest
+
+from acl_factory import art, order, script_qa
+from acl_factory.lesson_v2 import lesson_script
+from test_free_length import unit_of
+from test_written_lessons import LESSONS
+
+
+@pytest.fixture
+def unit(monkeypatch):
+    return unit_of(monkeypatch)
+
+
+def test_the_first_lesson_goes_step_by_step(unit):
+    blocks = lesson_script(1, unit)
+    one, two = ([p.hanzi for p in talk] for talk in unit.scenes)
+    heard = [[x.text for x in b if x.phrase and x.echo != 1] for b in blocks]
+    assert heard[1] == heard[3] == heard[4] == one and heard[5] == heard[7] == heard[9] == two
+    # The words of a talk come right after it, none of the other talk before its turn.
+    assert {"叫", "什么", "我", "呢"} <= {*heard[2]} and not {"累", "也", "休息"} & {*heard[2]} and {"累", "也", "休息"} <= {*heard[6]}
+    assert heard[0] == ["你好", "你好"]  # the first word of the course, nothing to review yet
+    said = [x.text for x in blocks[0] if not x.phrase]
+    assert "First. Learn each other's names." in said and "Second. Ask how someone is." in said
+    assert heard[11] == [*one[:2], *two[:2]]
+    assert order.TALKS.titles[4] == "Part 1: Speak" and len({*order.TALKS.titles}) == len({*order.STORY.titles}) == 12
+
+
+def test_a_lesson_uses_only_three_commands(unit):
+    asked = {x.text.split(". ")[0] for b in lesson_script(1, unit) for x in b if x.style == "question"}
+    assert asked == {"Say it in Chinese"}
+
+
+def test_mixed_talks_are_refused(unit):
+    blocks = lesson_script(1, unit)
+    line = next(x for x in blocks[5] if x.phrase)
+    for i, broken in (
+        (2, [*blocks[2], replace(line, style="context")]),
+        (1, blocks[5]),
+        (11, [x for x in blocks[11] if x.style != "recap"]),
+        (0, [x for x in blocks[0] if x.style != "plan"]),
+    ):
+        with pytest.raises(ValueError):
+            script_qa.audit(1, [broken if k == i else b for k, b in enumerate(blocks)], unit)
+
+
+def test_the_goals_of_every_lesson_can_be_read_aloud():
+    from types import SimpleNamespace
+
+    from acl_factory import course_map
+
+    for n in LESSONS_NUMBERS:
+        plan = {"method": 2, "goals": course_map.lesson(n - 1)["goals"]}
+        for goal in order.goals(SimpleNamespace(plan=plan)):
+            assert goal[0].isupper() and "the other " not in goal and not goal.endswith("the other"), (n, goal)
+            assert re.fullmatch(r"[A-Za-z ,'’\-]{8,80}", goal), (n, goal)
+
+
+LESSONS_NUMBERS = [x["number"] for x in LESSONS if "questions" not in x]
+
+
+def test_the_screens_of_the_plan_and_of_the_key_phrases(unit, monkeypatch):
+    monkeypatch.setattr(art, "SYL", {p.hanzi: p.pinyin.split() for p in (*unit.approved, *order.cues(unit))})
+    for name, value in (("LAYOUT", order.TALKS), ("PLAN", order.goals(unit)), ("KEYS", order.keys(unit)), ("CURRENT_TITLE", unit.scene)):
+        monkeypatch.setattr(art, name, value)
+    art.base.cache_clear()
+    blocks = lesson_script(1, unit)
+    show = lambda i, line: art.frame(1, i, line, 0.5, False, 1, 1, -1, 0, False, None, 1, True).tobytes()  # noqa: E731
+    plan = [show(0, x) for x in blocks[0] if x.style == "plan"]
+    keys = [show(11, x) for x in blocks[11] if x.style == "recap" and x.phrase]
+    assert len({*plan}) == 2 and len({*keys}) == 4  # the line that is read stands out
+    art.base.cache_clear()
+
+
+def test_two_people_have_two_voices(unit):
+    """王芳 is a woman and 李明 a man, in every chapter where their lines are heard."""
+    from acl_factory import yunxi
+
+    said = {x.text: x.woman for b in lesson_script(1, unit) for x in b if x.phrase}
+    assert [said[p.hanzi] for talk in unit.scenes for p in talk] == [False, True, False, True, False, True, False, True]
+    rows = yunxi.script(lesson_script(1, unit))
+    assert rows["我叫王芳你呢"][2:] == ["woman"] and rows["我叫李明"][2:] == [] and rows["累"][2:] == []
+    from types import SimpleNamespace
+
+    talk = [SimpleNamespace(hanzi=re.sub("[，？。！]", "", z), author=z, gloss="Yes.") for z in ("您好，请问您姓什么？", "这是我的姓名，李明。", "我叫王芳，是经理。", "很高兴认识您！")]
+    assert [p.author for p in order.hers(talk)] == ["您好，请问您姓什么？", "我叫王芳，是经理。"]

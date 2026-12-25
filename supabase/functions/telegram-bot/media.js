@@ -36,7 +36,9 @@ export function teaching(pack) {
     const lines = pack.json('script.json');
     const turns = [...new Set(lines.map(x => x.section))];
     const glossary = (t.targets || t.introduced).map(x => x.join(' · ')).join('\n');
-    const body = [1, 5, 7, 11].map(i => turns[i] + '\n' + lines.filter(x => x.section === turns[i]).map(x => x.spoken).join('\n')).join('\n\n');
+    // A written lesson names its chapters by parts: both talks, the rule and the homework are read.
+    const rule = turns.findIndex(x => x.endsWith(': Rule'));
+    const body = [1, 5, rule < 0 ? 7 : rule, 11].map(i => turns[i] + '\n' + lines.filter(x => x.section === turns[i]).map(x => x.spoken).join('\n')).join('\n\n');
     return [t.topic, glossary, body, 'Решения моделей', ...(roles?.reviewer?.decisions || [])].join('\n\n');
 }
 export async function deliver(uid, s, n, name, db, caption) {

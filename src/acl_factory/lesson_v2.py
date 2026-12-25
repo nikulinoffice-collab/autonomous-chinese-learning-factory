@@ -35,6 +35,7 @@ class Line:
     optional: bool = False
     speaker: str = "orpheus"
     echo: int = 0
+    woman: bool = False  # the second Chinese voice, in the talks of written lessons
 
 
 SAME = "Match the same tone on this new sound."
@@ -109,9 +110,9 @@ def tone(p):
     return FIRST[tones[0]]
 
 
-def teaching_pairs(blocks):
+def teaching_pairs(blocks, chapters=(3, 4, 5, 7)):
     # Choose quiz items before adding deliberate second hearings.
-    for i in (3, 4, 5, 7):
+    for i in chapters:
         result = []
         for line in blocks[i]:
             if line.style == "slow" and line.phrase:
@@ -127,12 +128,11 @@ def teaching_pairs(blocks):
 
 
 def word_then_sentence(u, say, ask):
-    whole = bool(u.plan and u.plan.get("method") == 2)
     """Explain each new word alone, then play the full sentence that uses it."""
     out = [Line("New words first, then the whole sentence.")]
     for fresh, sentence in groups(u.new, u.sentences):
         for p in fresh:
-            out += [Line(meaning(p, whole), "answer", speaker="luna"), say(p, 4, slow=True)]
+            out += [Line(meaning(p), "answer", speaker="luna"), say(p, 4, slow=True)]
         out += [
             # The translation stays on the screen. Ten words in ten sentences leave no time to say them all.
             Line(sentence.gloss, "story", speaker="luna", optional=True),
@@ -190,21 +190,21 @@ def lesson_script(n, u, *, paired=True):
             speaker="luna" if mia else "orpheus",
         )
 
-    method = bool(u.plan and u.plan.get("method") == 2)
+    from . import order
+
+    method = bool(order.of(u.plan))
 
     def ask(text, p):
         if method and does(p.gloss):
-            text = f"Which word {does(p.gloss)}?"
+            text = f"Say it in Chinese. The word that {does(p.gloss)}."
         return [Line(text, "question", 4.5, speaker="luna"), say(p)]
 
     def translate(p):
         return ask("Say it in Mandarin. " + p.gloss, p)
 
-    from . import tale
-
-    if tale.told(u.plan):
-        blocks = tale.script(n, u, say, ask)
-        teaching_pairs(blocks)
+    if layout := order.of(u.plan):
+        blocks = order.script(n, u, say, ask)
+        teaching_pairs(blocks, layout.repeat + layout.words)
         from .script_qa import audit
 
         audit(n, blocks, u, paired=paired)
@@ -220,20 +220,14 @@ def lesson_script(n, u, *, paired=True):
         Line(f"Hello, and welcome to {CHANNEL}!", "welcome"),
         Line(f"This is lesson {n}.", "title"),
         Line("Today's topic is " + topic + ".", "title"),
-        # The next line says the same once more.
-        *([] if method else [extra("Listen for the key idea.")]),
+        extra("Listen for the key idea."),
     ]
     blocks[1] = [
         Line(("Listen for the main idea." if u.plan else copy["scene"]), "story"),
         *exchange(first),
         extra("Which words did you recognize?"),
     ]
-    drill = tale.tone_drill(u, say, ask) if method and u.plan["level"] == 1 else None
-    if drill:
-        blocks[2] = drill
-    elif u.recall:
-        blocks[2] = [Line("Old words in new sentences."), *(x for p in u.recall[:2] for x in ask("Translate. " + p.gloss, p))]
-    elif u.review:
+    if u.review:
         blocks[2] = [
             Line(
                 copy["warmup"]
@@ -271,7 +265,7 @@ def lesson_script(n, u, *, paired=True):
         else:
             blocks[3] += [
                 Line(
-                    meaning(p, method),
+                    meaning(p),
                     "answer",
                     speaker="luna",
                 ),
@@ -328,7 +322,7 @@ def lesson_script(n, u, *, paired=True):
         blocks[6] += [
             say(p, 5, hidden=True),
             Line(
-                meaning(p, method),
+                meaning(p),
                 "answer",
                 speaker="luna",
             ),
@@ -356,7 +350,7 @@ def lesson_script(n, u, *, paired=True):
     pool = [p for p in responses + context + list(u.words) if used[p.hanzi] < 4]
     if u.plan and u.plan.get("policy") == 152:
         pool = [p for p in pool if p.hanzi not in {r.hanzi for r in u.review}]
-    picks = list(u.recall[2:] if u.recall else u.review[3:7]) + list({p.hanzi: p for p in pool}.values())
+    picks = list(u.review[3:7]) + list({p.hanzi: p for p in pool}.values())
     blocks[9] = [
         Line("Four answers, no hints.", "coach"),
         *ask(copy["quiz_a"], u.examples[0]),

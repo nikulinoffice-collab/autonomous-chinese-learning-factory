@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from acl_factory import art, directed, memory, motion, script_qa, timing, written
+from acl_factory import art, directed, memory, motion, order, script_qa, timing, written
 from acl_factory.lesson_v2 import Line, lesson_script, meaning
 from test_written_lessons import Job, LESSONS
 
@@ -33,7 +33,7 @@ def sections(blocks, slower=1):
 
 def test_a_lesson_lasts_as_long_as_its_speech_and_pauses(unit):
     blocks = lesson_script(1, unit)
-    short, long = (timing.natural(sections(blocks, k)) for k in (1, 1.2))
+    short, long = (timing.natural(sections(blocks, k), order.TALKS) for k in (1, 1.2))
     assert short[-1][2] != timing.TOTAL and long[-1][2] > short[-1][2] + 300
     # Slower speech never eats the time of the learner, and no line is dropped.
     pauses = lambda events: [e - t for _, t, e, _, x in events if not (x.echo == 2 and x.style == "slow")]  # noqa: E731
@@ -43,28 +43,28 @@ def test_a_lesson_lasts_as_long_as_its_speech_and_pauses(unit):
 
 
 def test_a_longer_sentence_gets_more_time():
-    def gap(text, pause_=4.5, i=4):
+    def gap(text, pause_=4.5):
         p = SimpleNamespace(hanzi=text, pinyin="", gloss="")
-        return timing.pause([(Line(text, "slow", pause_, p, echo=2), 20)], 0, i, True)
+        return timing.pause([(Line(text, "slow", pause_, p, echo=2), 20)], 0, False, False, True)
 
     assert gap("你好") < gap("你今天怎么样") < gap("我明天想去北京看朋友")
-    question = lambda z: timing.pause([(Line("Say it.", "question", 4.5), 9), (Line(z, "model", 1.6, z), 9)], 0, 8, False)  # noqa: E731
+    question = lambda z: timing.pause([(Line("Say it.", "question", 4.5), 9), (Line(z, "model", 1.6, z), 9)], 0, False, False, False)  # noqa: E731
     assert 45 <= question("好") < question("我明天想去北京看朋友") <= timing.LONGEST
 
 
 def test_only_a_mistake_in_the_text_is_refused(unit):
     blocks = lesson_script(1, unit)
-    directed.estimate(blocks, True)
+    directed.estimate(blocks, order.TALKS)
     with pytest.raises(timing.TimingError, match="overflow"):
-        timing.natural(sections(blocks, 4))
+        timing.natural(sections(blocks, 4), order.TALKS)
     with pytest.raises(directed.TimingEstimate):
-        directed.estimate([b * 2 for b in blocks], True)
+        directed.estimate([b * 2 for b in blocks], order.TALKS)
     with pytest.raises(timing.TimingError, match="underfill"):
-        timing.natural(sections([b[:3] for b in blocks]))
+        timing.natural(sections([b[:3] for b in blocks]), order.TALKS)
 
 
 def test_released_lessons_keep_ten_minutes_and_their_words(markers):
-    assert not timing.free(markers.plan) and not timing.free({"kind": "learn"}) and timing.free({"method": 2})
+    assert order.of(markers.plan) is None and order.of({"kind": "learn"}) is None
     lines = [x.text for b in lesson_script(2, markers) for x in b]
     assert "Listen for the key idea." in lines and not any(x.startswith("This word means") for x in lines)
 
@@ -74,8 +74,6 @@ def test_no_scraps_of_translation_are_read_aloud(unit):
     assert "This word turns a sentence into a question." in lines and "This word means I." in lines and "Tired." in lines
     for scrap in ("question ending", "suggestion ending", "and what about"):
         assert not any(scrap in x.lower() for x in lines), scrap
-    # One line sends the learner to the first talk, not two.
-    assert [x for x in lines if x.startswith("Listen for the ")] == ["Listen for the main idea."]
 
 
 def test_every_grammar_word_of_the_course_is_said_in_full():
@@ -92,12 +90,13 @@ def stage(unit, monkeypatch):
     seen = []
     monkeypatch.setattr(art, "frame", lambda *a: seen.append(a) or art.Image.new("RGB", (8, 8)))
     monkeypatch.setattr(art, "poster", lambda *a, **k: art.Image.new("RGB", (1280, 720)))
+    monkeypatch.setattr(art, "LAYOUT", order.TALKS)
     monkeypatch.setattr(motion, "alignment", lambda data, line: (np.ones(300), [0, 300]))
     monkeypatch.setattr(motion, "transition", lambda previous, current, *a: current)
 
     def play(tmp_path, lean=False):
         (tmp_path / "x").write_bytes(b"\1\0" * 2400)
-        events = timing.natural(sections(lesson_script(1, unit)))
+        events = timing.natural(sections(lesson_script(1, unit)), order.TALKS)
         ticks = [k for k, _ in motion.shots(tmp_path, 1, events, lambda line: "x", True, lean)]
         assert ticks == sorted(set(ticks)) and ticks[-1] == events[-1][2] * motion.FPS // 10 - 1
         return events, seen
@@ -108,7 +107,7 @@ def stage(unit, monkeypatch):
 @pytest.mark.parametrize("lean", [False, True])
 def test_a_word_is_shown_whole_then_drawn_slowly_then_rests(stage, tmp_path, lean):
     events, seen = stage(tmp_path, lean)
-    pairs = [(a, b) for a, b in zip(events, events[1:]) if a[3] == 3 and a[4].echo == 1]
+    pairs = [(a, b) for a, b in zip(events, events[1:]) if a[3] in order.TALKS.words and a[4].echo == 1]
     assert len(pairs) == 12
     for first, second in pairs:
         whole = [f for f in seen if f[2] is first[4]]

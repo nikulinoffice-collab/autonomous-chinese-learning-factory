@@ -20,14 +20,42 @@ def preflight():
     return len(CATALOG)
 
 
+def ordered(blocks, u, layout, cues):
+    """One talk is finished before the other begins, so that nothing is mixed in the head of the learner."""
+    from .order import goals, keys
+    from .tale import told
+
+    said = lambda i: {x.phrase for x in blocks[i] if x.phrase and x.phrase not in cues}  # noqa: E731
+    one, two = map(set, u.scenes)
+    if [x.text.split(". ", 1)[1] for x in blocks[0] if x.style == "plan"] != [g + "." for g in goals(u)]:
+        raise ValueError("lesson without a plan")
+    if [x.phrase for x in blocks[layout.keys] if x.phrase] != list(keys(u)):
+        raise ValueError("lesson without a summary")
+    if told(u.plan):
+        if not one | two <= said(1) & said(5) or said(3) != one or said(4) != two:
+            raise ValueError("story out of order")
+        return
+    if any(said(i) & two for i in range(5)) or any(said(i) & one for i in range(5, 8)):
+        raise ValueError("talks are mixed")
+    if any(said(i) != talk for i, talk in ((1, one), (3, one), (4, one), (5, two), (7, two), (9, two))):
+        raise ValueError("talk out of order")
+    if not one | two >= {*keys(u)}:
+        raise ValueError("lesson without a summary")
+
+
 def audit(n, blocks, u, *, paired=True):
     if len(blocks) != 12 or not all(blocks):
         raise ValueError("sections")
     closed = bool(u.plan and u.plan.get("closed"))
+    from . import order
     from .lesson_v2 import rule_phrase
-    from .tale import CUES, cue, told
+    from .tale import told
 
-    cues = tuple(map(cue, CUES)) if told(u.plan) else ()
+    layout = order.of(u.plan)
+    cues = order.cues(u) if layout else ()
+    words_in = layout.words if layout else (3,)
+    pairs_in = layout.repeat + layout.words if layout else (3, 4, 5, 7)
+    memory = layout.memory if layout else 9
     point = rule_phrase(u)
     lines = [x for b in blocks for x in b]
     counts = Counter(x.text for x in lines if x.phrase and x.echo != 1 and x.style != "key")
@@ -38,7 +66,7 @@ def audit(n, blocks, u, *, paired=True):
                     continue
                 if (
                     line.echo not in (1, 2)
-                    or i not in (3, 4, 5, 7)
+                    or i not in pairs_in
                     or not line.phrase
                     or line.hidden
                 ):
@@ -54,10 +82,12 @@ def audit(n, blocks, u, *, paired=True):
                     or b.gap < 4
                 ):
                     raise ValueError("repetition pair")
-        for idx, targets in ((4, u.scenes[0]), (5, u.examples), (7, u.scenes[1])):
+        first, second, rule = layout.repeat if layout else (4, 7, 5)
+        for idx, targets in ((first, u.scenes[0]), (rule, u.examples), (second, u.scenes[1])):
             if [x.phrase for x in blocks[idx] if x.echo == 2] != list(targets):
                 raise ValueError("repetition coverage")
-        taught = [x.phrase for x in blocks[3] if x.echo == 2]
+        vocabulary = [x for i in words_in for x in blocks[i]]
+        taught = [x.phrase for x in vocabulary if x.echo == 2]
         if u.new and (
             sorted(taught, key=lambda p: p.hanzi)
             != sorted(u.new, key=lambda p: p.hanzi)
@@ -68,7 +98,7 @@ def audit(n, blocks, u, *, paired=True):
         if closed and u.new:
             # Every new word is explained alone, then heard in the next full sentence.
             waiting = []
-            for x in blocks[3]:
+            for x in vocabulary:
                 if x.echo == 2:
                     waiting.append(x.text)
                 elif x.style == "context":
@@ -81,32 +111,35 @@ def audit(n, blocks, u, *, paired=True):
                 raise ValueError("word without its sentence")
     for x in lines:
         if x.phrase and (
-            (x.phrase not in u.approved and not (x.style == "key" and x.phrase == point))
+            (x.phrase not in (*u.approved, *cues) and not (x.style == "key" and x.phrase == point))
             or x.text != x.phrase.hanzi
             or len(x.text) != len(x.phrase.pinyin.split())
         ):
             raise ValueError("unapproved Mandarin")
     tale = told(u.plan)
-    for section, scene in zip((1, 2) if tale else (1, 7), u.scenes, strict=True):
-        dialogue = [x for x in blocks[section] if x.phrase and x.phrase not in cues][:4]
+    for k, (section, scene) in enumerate(zip(layout.talks if layout else (1, 7), u.scenes, strict=True)):
+        heard = [x for x in blocks[section] if x.phrase and x.phrase not in cues]
+        dialogue = heard[4 * k :][:4] if tale else heard[:4]
         if (
             tuple(x.phrase for x in dialogue) != scene
-            or [x.speaker for x in dialogue] != (["orpheus"] * 4 if tale else ["orpheus", "luna"] * 2)
+            or [x.speaker for x in dialogue] not in ([["orpheus"] * 4] if tale else [["orpheus", "luna"] * 2, *([["luna", "orpheus"] * 2] if layout else [])])
         ):
             raise ValueError("dialogue")
     if not {p.hanzi for p in u.approved} <= counts.keys():
         raise ValueError("missing phrase")
     standalone = max(counts.values())
     # Beginner lessons add one hearing of a sentence right after its new words.
-    if standalone > (5 if closed else 4):
+    if standalone > (7 if layout else 5 if closed else 4):
         raise ValueError(f"isolated repetition {n} {standalone}")
     words = {p.hanzi for p in u.words}
-    if words != {x.text for x in blocks[3] if x.phrase and x.style != "context"}:
+    if words != {x.text for i in words_in for x in blocks[i] if x.phrase and x.style != "context"}:
         raise ValueError("early teaching")
-    if not tale and any(not x.hidden for x in blocks[6] if x.gap >= 4):
+    if any(not x.hidden for x in blocks[6] if x.gap >= 4) if not layout else any(x.phrase and not x.hidden for x in blocks[memory] if x.gap >= 4):
         raise ValueError("answer leak")
+    if layout:
+        ordered(blocks, u, layout, cues)
     turns = sum(x.gap >= 4 for x in lines)
-    quiz = sum(x.gap >= 4 for x in blocks[9])
+    quiz = sum(x.gap >= 4 for x in blocks[memory])
     chars = sum(
         len(text) for _, text in {(x.speaker, x.text) for x in lines if not x.phrase}
     )
@@ -115,12 +148,12 @@ def audit(n, blocks, u, *, paired=True):
         and len(u.examples) == 2
         and len(u.sentences) == 10
         and len(u.review) <= 7
-        and quiz >= 4
+        and quiz >= (2 if tale else 4)
     ):
         raise ValueError("density")
     if not {"orpheus", "luna"} == {x.speaker for x in lines if not x.phrase}:
         raise ValueError("voice profile")
-    if turns < 20 or not 4 <= quiz <= 6 or chars > 3400:
+    if turns < 20 or not layout and quiz > 6 or chars > 3400:
         raise ValueError("practice or speech budget")
     return {
         "lesson": n,
@@ -138,17 +171,21 @@ def audit(n, blocks, u, *, paired=True):
 
 
 def evidence(n, events, u, *, paired=True):
+    from . import order
     from .lesson_v2 import TITLES
-    from .timing import evidence as timing_evidence, free
+    from .timing import evidence as timing_evidence
+
+    layout = order.of(u.plan)
+    titles = layout.titles if layout else TITLES
 
     blocks = [[x for *_, j, x in events if i == j] for i in range(12)]
     result = audit(n, blocks, u, paired=paired)
     first = next(s for s, _, _, _, x in events if x.phrase)
-    if first > 250:
+    if first > (450 if layout else 250):  # the plan of the lesson comes first
         raise ValueError("first Mandarin")
     result.update(
-        timing=timing_evidence(events, free(u.plan)),
-        seconds=events[-1][2] / 10 if free(u.plan) else 600,
+        timing=timing_evidence(events, bool(layout)),
+        seconds=events[-1][2] / 10 if layout else 600,
         first_mandarin=first / 10,
         grammar=u.rule,
         turns=sum(e - t >= 40 for _, t, e, _, _ in events),
@@ -184,7 +221,7 @@ def evidence(n, events, u, *, paired=True):
     result["usage"] = {}
     for p in u.words + u.review:
         uses = [
-            (TITLES[i], x.text) for *_, i, x in events if x.phrase and p.hanzi in x.text
+            (titles[i], x.text) for *_, i, x in events if x.phrase and p.hanzi in x.text
         ]
         result["usage"][p.hanzi] = {
             "pinyin": p.pinyin,

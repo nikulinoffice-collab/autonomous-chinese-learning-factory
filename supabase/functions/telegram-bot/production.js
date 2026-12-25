@@ -25,7 +25,9 @@ export function timingReport(s,full=false){
     if(!(t.total>=4800&&t.total<=9000)||t.delta?.length!==12||t.lengths?.length!==12)return [];
     const moved=t.delta.reduce((n,x)=>n+Math.max(0,x),0);
     const lines=['Урок № '+t.lesson+' · '+Math.floor(t.total/600)+':'+String(Math.floor(t.total%600/10)).padStart(2,'0')+(t.total===6000?' · перераспределено '+sec(moved)+' с':'')];
-    if(full)t.lengths.forEach((v,i)=>lines.push(labels[i]+' · '+sec(v)+' с ('+(t.delta[i]>0?'+':'')+sec(t.delta[i])+')'));
+    // Lessons of free length are laid out in another order, their chapters have only numbers here.
+    if(full&&t.total!==6000)t.lengths.forEach((v,i)=>lines.push('Раздел '+(i+1)+' · '+sec(v)+' с'));
+    else if(full)t.lengths.forEach((v,i)=>lines.push(labels[i]+' · '+sec(v)+' с ('+(t.delta[i]>0?'+':'')+sec(t.delta[i])+')'));
     return lines;
 }
 export function stateLabel(stage){

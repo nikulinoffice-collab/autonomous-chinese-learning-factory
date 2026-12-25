@@ -72,12 +72,6 @@ def allocate(bounds):
     return lengths
 
 
-def free(plan):
-    """A lesson written by the map lasts as long as its material needs (owner's decision, December 25).
-    Released lessons and those of the models keep their ten minutes: a restored lesson must say the same lines."""
-    return bool(plan and plan.get("method") == 2)
-
-
 def writing(text):
     """Tenths of a second to draw the characters of a word slowly, stroke by stroke."""
     from .art import STROKES
@@ -85,8 +79,9 @@ def writing(text):
     return max(40, 3 * sum(len(STROKES.get(ch, "strokes")) for ch in text))
 
 
-def pause(section, j, i, last):
-    """The natural pause after line j, in tenths: time to read, to understand and to say it aloud."""
+def pause(section, j, ink, talk, last):
+    """The natural pause after line j, in tenths: time to read, to understand and to say it aloud.
+    ink: words are drawn in this chapter. talk: it is heard whole here."""
     line, speech = section[j]
     after = section[j + 1][0] if not last else None
     if line.echo == 1:
@@ -94,7 +89,7 @@ def pause(section, j, i, last):
     elif line.gap >= 4:
         if line.phrase and line.hidden:
             gap = 50 + 2 * len(line.text)
-        elif line.phrase and i == 3:
+        elif line.phrase and ink:
             # The word is drawn while the learner repeats it, then it stays for one second.
             gap = writing(line.text) + 10 - speech
         elif line.phrase:
@@ -104,18 +99,19 @@ def pause(section, j, i, last):
         gap = min(LONGEST, max(45, gap))
     elif line.phrase:
         # A talk goes on at the pace of a talk. Elsewhere there is more time to read.
-        gap = (15 if i == 3 or line.gap > 1.2 and i not in (1, 7) else 8) + len(line.text)
+        gap = (8 if talk else 15) + len(line.text)
     else:
         gap = 8 if after and after.phrase else min(15, 6 + len(line.text) // 8)
     return gap + (6 if last and line.gap < 4 else 0)
 
 
-def natural(sections):
-    """Every line gets its own pause and a chapter lasts as long as they do. Nothing is stretched or squeezed."""
+def natural(sections, layout):
+    """A lesson written by the map lasts as long as its material needs (owner's decision, December 25). Every line gets its own pause and a chapter lasts as long as they do. Nothing is stretched
+    or squeezed. Released lessons and those of the models keep their ten minutes, see plan."""
     events, pos = [], 0
     for i, section in enumerate(sections):
         for j, (line, d) in enumerate(section):
-            end = pos + d + pause(section, j, i, j == len(section) - 1)
+            end = pos + d + pause(section, j, i in layout.words, i in layout.talks, j == len(section) - 1)
             events.append((pos, pos + d, end, i, line))
             pos = end
     if not LEAST <= pos <= MOST:

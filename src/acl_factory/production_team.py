@@ -7,6 +7,7 @@ from pathlib import Path
 from .agents import OFFSETS, ROUTES
 from .directed import render_directed
 from .pathway import lesson_at
+from . import order
 from .lesson_v2 import ENDS, TITLES
 from .roles import ORDER
 from .starter import WORDS
@@ -21,6 +22,10 @@ def produce(out: Path, n: int, day: str):
     if n < 1:
         raise ValueError("course range")
     u, source, trace = approved(job)
+    layout = order.of(u.plan)
+    titles = layout.titles if layout else TITLES
+    # Where lines are heard without their text: the listening chapter, or the answers from memory.
+    hidden = titles[(6 if u.plan.get("tale") else layout.memory) if layout else 6]
     lesson = lesson_at(n)
     topic = u.scene if u.plan else lesson.topic
     state["director"] = {"day": day, "lesson": lesson.lesson_id, "duration": ENDS[-1]}
@@ -45,7 +50,7 @@ def produce(out: Path, n: int, day: str):
         all(x) for x in state["research"].values()
     ):
         raise ValueError("source")
-    state["strategy"] = {"topic": topic, "sections": TITLES}
+    state["strategy"] = {"topic": topic, "sections": titles}
     state["teacher"] = {
         "targets": [p.gloss for p in u.words],
         "prior": [p.hanzi for p in u.review],
@@ -72,7 +77,8 @@ def produce(out: Path, n: int, day: str):
     state["facts"] = sorted(
         {x["spoken"] for x in script if x["direction"] in ("model", "slow")}
     )
-    allowed = {p.hanzi for p in u.approved}
+    # The fixed cues of the lessons, such as 请听故事, are not part of this text.
+    allowed = {p.hanzi for p in u.approved} | ({p.hanzi for p in order.cues(u)} if layout else set())
     if not set(state["research"]) <= set(state["facts"]) <= allowed:
         raise ValueError("unreviewed phrase")
     state["voice"] = {
@@ -81,7 +87,7 @@ def produce(out: Path, n: int, day: str):
     }
     state["visuals"] = {
         title: min(x["start"] for x in script if x["section"] == title)
-        for title in TITLES
+        for title in titles
     }
     captions = (out / "lesson.srt").read_text()
     state["subtitles"] = {
@@ -103,7 +109,7 @@ def produce(out: Path, n: int, day: str):
         "voices": info["speakers"] == ["orpheus", "luna", "zm_yunxi"],
         "review": bool(trace and trace[-1].startswith("reviewed by ")),
         "listening_present": any(
-            x["section"] == TITLES[6] and x["hidden"] and x["pause"] >= 4
+            x["section"] == hidden and x["hidden"] and x["pause"] >= 4
             for x in script
         ),
         "opening": True,
@@ -112,7 +118,7 @@ def produce(out: Path, n: int, day: str):
         "listening": all(
             x["hidden"]
             for x in script
-            if x["section"] == TITLES[6]
+            if x["section"] == hidden
             and x["direction"] == "model"
             and x["pause"] >= 4
         ),

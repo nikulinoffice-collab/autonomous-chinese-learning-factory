@@ -167,5 +167,6 @@ test('Timing, total and chapter changes in tenths of a second',()=>{
  assert.match(view(s,'production').text,/Словарь · 113.5 с \(-6.5\)/);
  const longer={lesson:1,total:6240,lengths:[101,164,233,1515,753,640,582,630,679,516,293,134],delta:[-49,-86,-67,315,53,40,-118,30,79,16,43,-16]};
  assert.match(view({...state,timing18:longer},'status').text,/Урок № 1 · 10:24(?! ·)/);
+ assert.match(view({...state,timing18:longer},'production').text,/Раздел 4 · 151.5 с(?! \()/);
  assert.match(view({...state,timing18:{lesson:1,section:3,delta:65}},'recovery').text,/не хватает 6.5 с/);
 });

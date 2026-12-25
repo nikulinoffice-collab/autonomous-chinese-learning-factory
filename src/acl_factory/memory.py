@@ -183,7 +183,7 @@ def approved(job):
                 "script_qa.py",
                 "memory.py",
                 "written.py",
-                "tale.py",
+                "tale.py", "order.py",
             )
         )
     ).hexdigest()

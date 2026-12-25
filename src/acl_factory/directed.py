@@ -33,8 +33,8 @@ def prepare(root, n, blocks, *, cloud=True):
     missing = {}
     if job:
         job.mark("yunxi")
-        for text, (py, marks) in chinese.items():
-            cache = "pcm-" + digest(("yunxi/" + marks + "/" + py).encode())
+        for text, (py, marks, *who) in chinese.items():
+            cache = "pcm-" + digest((("xiaoxiao/" if who else "yunxi/") + marks + "/" + py).encode())
             saved = job.load(cache)
             if saved is None:
                 missing[text] = cache
@@ -113,13 +113,13 @@ def least(block, i):
     return sum(spoken(x) + limits(x, i, j == len(block) - 1)[0] / 10 for j, x in enumerate(block))
 
 
-def estimate(blocks, free=False):
+def estimate(blocks, layout=None):
     # Reject impossible schedules before reserving TTS. Exact PCM durations govern fit.
     from .timing import TARGET, MARGIN, TOTAL, TimingError, natural
 
-    if free:
+    if layout:
         try:
-            natural([[(x, round(spoken(x) * 10)) for x in block] for block in blocks])
+            natural([[(x, round(spoken(x) * 10)) for x in block] for block in blocks], layout)
         except TimingError as exc:
             raise TimingEstimate(exc.section, exc.report["delta"]) from exc
         return
@@ -135,7 +135,7 @@ def estimate(blocks, free=False):
         raise TimingEstimate(0, TOTAL - sum(required))
 
 
-def fit(blocks, n, root, free=False):
+def fit(blocks, n, root, layout=None):
     from .timing import natural, plan
 
     sections = []
@@ -147,7 +147,7 @@ def fit(blocks, n, root, free=False):
                 raise ValueError("invalid PCM")
             section.append((line, (size // 2 + UNIT - 1) // UNIT))
         sections.append(section)
-    return natural(sections) if free else plan(sections)
+    return natural(sections, layout) if layout else plan(sections)
 
 
 def stamp(t):
@@ -165,12 +165,14 @@ def check_captions(expected, actual):
         raise ValueError("embedded subtitle drift")
 
 
-def encode(root, out, n, events, cloud=True):
+def encode(root, out, n, events, cloud=True, layout=None):
     if not cloud:
         raise ValueError("voice profile")
     from . import motion
     from .punctuation import shown
 
+    titles = layout.titles if layout else TITLES
+    music = (0, 1, 5, 11) if layout else (0, 1, 7, 10, 11)
     subs = []
     details = []
 
@@ -186,7 +188,7 @@ def encode(root, out, n, events, cloud=True):
             inspect_clip(data)
             if not any(data) or len(data) > (t - s) * UNIT * 2:
                 raise ValueError("invalid speech")
-            wav.writeframes(motion.score(data, s, t, end, i, i != prior, reveal, end == events[-1][2]))
+            wav.writeframes(motion.score(data, s, t, end, i, i != prior, reveal, end == events[-1][2], music))
             prior = i
             reveal = end - t >= 40
             practice = end - t >= 40
@@ -202,7 +204,7 @@ def encode(root, out, n, events, cloud=True):
                 subtitle(t, end, "Your turn")
             details.append(
                 {
-                    "section": TITLES[i],
+                    "section": titles[i],
                     "start": s / 10,
                     "speech_end": t / 10,
                     "pause": (end - t) / 10,
@@ -259,18 +261,19 @@ def encode(root, out, n, events, cloud=True):
 
 
 def render_directed(out, n, copy, source, trace, *, paired=True):
-    from .timing import TOTAL, free
+    from . import order
+    from .timing import TOTAL
 
     lesson = lesson_at(n)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         blocks = lesson_script(n, copy, paired=paired)
-        loose = free(copy.plan)
+        layout = order.of(copy.plan)
         from .art import register
         from .recovery import current
 
         try:
-            estimate(blocks, loose)
+            estimate(blocks, layout)
         except TimingEstimate as exc:
             job = current.get()
             if job:
@@ -284,7 +287,7 @@ def render_directed(out, n, copy, source, trace, *, paired=True):
         if current.get():
             current.get().mark("timing")
         try:
-            events = fit(blocks, n, root, loose)
+            events = fit(blocks, n, root, layout)
         except ValueError as exc:
             job = current.get()
             from .timing import TimingError
@@ -305,12 +308,12 @@ def render_directed(out, n, copy, source, trace, *, paired=True):
         (out / "teaching.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2)
         )
-        encode(root, out, n, events, cloud)
+        encode(root, out, n, events, cloud, layout)
         if current.get():
             current.get().mark("media_check")
         verify(out, root, events, key, stamp, events[-1][2])
     turns = sum(e - t >= 40 for s, t, e, i, l in events)
-    if turns < 20 or not loose and events[-1][2] != TOTAL:
+    if turns < 20 or not layout and events[-1][2] != TOTAL:
         raise ValueError("lesson acceptance")
     info = {
         "lesson": lesson.lesson_id,

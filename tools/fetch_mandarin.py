@@ -23,6 +23,11 @@ for url, filename, sha in [
         "7243892fb4e560d47014090ddf010f8b8b790f3c6b029ff82b2ac06aa4e27c8b",
     ),
     (
+        base + "voices/zf_xiaoxiao.bin",
+        "zf_xiaoxiao.bin",
+        "03adb5d5e3ddd88b047954e974e651cb0a4b524c985057e5d872e962c7be1169",
+    ),
+    (
         base + "tokenizer.json",
         "tokenizer.json",
         "77a02c8e164413299b4b4c403b14f8e0e1c1b727db4d46a09d6327b861060a34",

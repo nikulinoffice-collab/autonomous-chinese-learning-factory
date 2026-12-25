@@ -219,6 +219,7 @@ def verdict(raw, body, notices=None):
 
 
 def compose(n, state, api, review):
+    from . import order
     from .art import register, wrap
     from .directed import estimate
     from .lesson_v2 import lesson_script
@@ -231,7 +232,7 @@ def compose(n, state, api, review):
     u = a.parse(compact(body), review, p, state.get("marks"))
     course.check(u, u.plan, api.verified)
     blocks = lesson_script(n, u)
-    estimate(blocks)
+    estimate(blocks, order.of(u.plan))
     register(u)
     for block in blocks:
         for line in block:

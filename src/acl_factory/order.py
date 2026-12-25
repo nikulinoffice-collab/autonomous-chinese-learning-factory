@@ -1,0 +1,249 @@
+"""The order of a lesson written by the map (owner's decision, December 25): one talk from beginning to end,
+then the other, then both together. Every lesson of the course is put together here, none has an order of its own.
+
+Lessons of the models and released ones keep the old order of lesson_v2: a restored lesson must say the same lines.
+"""
+
+import re
+from dataclasses import dataclass, replace
+
+from . import tale
+from .punctuation import shown
+from .lesson_v2 import CHANNEL, SMALL, Line, does, meaning, rule_phrase
+
+SAY, REPEAT, LISTEN = "Say it in Chinese.", "Listen and repeat.", "Listen."
+
+
+@dataclass(frozen=True)
+class Layout:
+    parts: tuple  # name of the part and its steps
+    words: tuple  # chapters that teach words
+    repeat: tuple  # chapters of repeated lines: the first talk, the second, the examples
+    talks: tuple  # where each talk is heard whole for the first time
+    both: tuple = ()  # two characters stand here
+    memory: int = 10  # answers without the text
+    keys: int = 11  # the phrases to keep
+
+    @property
+    def titles(self):
+        """Names of the twelve chapters, also shown under the video."""
+        return tuple(step if not k else f"{name}: {step}" for k, (name, steps) in enumerate(self.parts) for step in steps)
+
+    def place(self, i):
+        """Number of the part, its name, its steps and the step of chapter i."""
+        for k, (name, steps) in enumerate(self.parts):
+            if i < len(steps):
+                return k, name, steps, i
+            i -= len(steps)
+        raise ValueError("chapter")
+
+
+TALKS = Layout(
+    (("Today", ("Your plan",)),
+     ("Part 1", ("Listen", "Words", "Repeat", "Speak")),
+     ("Part 2", ("Listen", "Words", "Repeat", "Rule", "Speak")),
+     ("Part 3", ("Remember", "Key phrases"))),
+    words=(2, 6), repeat=(3, 7, 8), talks=(1, 5), both=(1, 4, 5, 9),
+)
+STORY = Layout(
+    (("Today", ("Your plan",)),
+     ("Part 1", ("Listen", "Words", "Beginning", "Ending")),
+     ("Part 2", ("Listen again", "Questions", "Rule")),
+     ("Part 3", ("Old words", "Tell it", "Remember", "Key words"))),
+    words=(2,), repeat=(3, 4, 7), talks=(1, 1),
+)
+
+
+def of(plan):
+    """How the lesson of this plan is laid out, None for the old order."""
+    return None if not plan or plan.get("method") != 2 else STORY if tale.told(plan) else TALKS
+
+
+def goals(u):
+    """What the learner will be able to do, for the first screen and the names of the two parts."""
+    if tale.told(u.plan):
+        return ("Listen to a story", "Answer questions about it", "Tell the story yourself")
+    return tuple(g[0].upper() + g[1:] for g in (re.sub(r"\bthe other\b(?! \w+ is\b)", "someone", x) for x in u.plan["goals"][:2]))
+
+
+def keys(u):
+    """What stays on the last screen: a question and its answer from each talk, or the words of a story."""
+    if tale.told(u.plan):
+        return tuple((u.new or u.words)[:4])
+    return (*u.scenes[0][:2], *u.scenes[1][:2])
+
+
+def hello():
+    """The first word of the whole course. The lesson teaches its two characters one by one."""
+    return tale.phrases([("你好", "Hello!")])[0]
+
+
+def cues(u):
+    if tale.told(u.plan):
+        return tuple(map(tale.cue, tale.CUES))
+    return (hello(),) if not u.review else ()
+
+
+MEN, WOMEN = ("李明", "汤姆"), ("王芳", "安娜")
+
+
+def hers(scene):
+    """The lines of a talk that the woman says. A name tells who speaks: 我叫王芳 is said by her,
+    王芳，你好吗 is said to her. Without a name the second one is the woman."""
+    own = lambda z, p: re.search("我(?:叫|是)" + z, p.hanzi)  # noqa: E731
+    called = lambda z, p: re.match(z + "，|.*，" + z + "[。？！]?$", shown(p))  # noqa: E731
+    for says, other in ((own, 0), (called, 1)):
+        for k, p in enumerate(scene):
+            for z in MEN + WOMEN:
+                if says(z, p):
+                    return tuple(scene[(k + other + (z in MEN)) % 2 :: 2])
+    return tuple(scene[1::2])
+
+
+def names(u):
+    from .starter import NAMES
+
+    said = "".join(p.hanzi for p in u.scenes[0] + u.scenes[1])
+    found = [e for z, e in sorted(NAMES.items(), key=lambda x: said.find(x[0])) if z in said]
+    return " and ".join(found)
+
+
+def teach(u, fresh, say, ask):
+    """Each new word alone, then the sentence that uses it. fresh: groups of words with their sentence."""
+    out = []
+    for words, sentence in fresh:
+        for p in words:
+            out += [Line(meaning(p, True), "answer", speaker="luna"), say(p, 4, slow=True)]
+        out += [Line(sentence.gloss, "story", speaker="luna"), replace(say(sentence), style="context")]
+    new = [p for words, _ in fresh for p in words]
+    # Two words are recalled at once, all of them when there are only a few. A word that only builds a sentence is not asked alone.
+    asked = [p for p in new if not does(p.gloss)]
+    asked.sort(key=lambda p: p.gloss.lower() in SMALL)
+    return out + [x for p in asked[: 3 if len(new) <= 3 else 2] for x in ask(p)]
+
+
+def vocabulary(u, talks, say, ask):
+    """The words of each part. A word belongs to the talk that says it first."""
+    from .starter import groups
+
+    known = [p for p in u.words if p not in u.new]
+    parts = [[] for _ in talks]
+    owner = lambda sentence: next((k for k, talk in enumerate(talks) if sentence in talk), len(talks) - 1)  # noqa: E731
+    for fresh, sentence in groups(u.new, u.sentences) if u.new else []:
+        parts[owner(sentence)].append((fresh, sentence))
+    out = []
+    for k, talk in enumerate(talks):
+        old = [p for p in known if next((j for j, t in enumerate(talks) if any(p.hanzi in s.hanzi for s in t)), len(talks) - 1) == k]
+        block = [Line("Words you will need.")] if parts[k] or old else [Line("You know every word here.")]
+        block += teach(u, parts[k], say, ask) if parts[k] else []
+        block += [x for p in old for x in ask(p)]
+        if not parts[k] and not old:
+            block += [x if not x.phrase else replace(x, style="context") for x in ask(talk[3])]
+        out.append(block)
+    return out
+
+
+def rule(u, say, ask):
+    from .agents import spoken_rule
+
+    point = rule_phrase(u)
+    out = []
+    if point:
+        # The rule is met in a line the learner already says.
+        line = next((p for p in sorted(u.scenes[1] + u.scenes[0], key=lambda p: p in keys(u)) if point.hanzi in p.hanzi), None)
+        out = [Line("One rule from the talk." if not tale.told(u.plan) else "One rule from the story.")]
+        out += [say(line)] if line else []
+        out += [Line("Listen to this word."), replace(say(point), style="key")]
+    out.append(Line(spoken_rule(u.rule), "coach"))
+    return out + [x for p in u.examples for x in (Line(p.gloss, "story", speaker="luna"), say(p, 4, slow=True))] + ask(u.examples[1])
+
+
+def warm_up(u, say, ask):
+    """Old words come first, before anything new."""
+    if not u.review:
+        first = hello()
+        return [Line("Hello!", "answer", speaker="luna"), say(first), Line(REPEAT), say(first, 4.5)], ()
+    drill = tale.tone_drill(u, say, lambda text, p: ask(p)) if u.plan["level"] == 1 else None
+    if drill:
+        return [Line("First, some old words."), *drill, *(x for p in u.review[3:] for x in ask(p))], ()
+    if u.recall:
+        # Only the weeks that bring words back have more than three of them.
+        return [Line("First, old words in new sentences."), *(x for p in u.recall[:4] for x in ask(p))], u.recall[4:]
+    return [Line("First, some old words."), *(x for p in u.review for x in ask(p))], ()
+
+
+def script(n, u, say, ask_):
+    def ask(p):
+        gloss = ("to " if p.gloss.startswith("be ") else "") + p.gloss
+        return ask_(f"{SAY} {gloss[0].upper()}{gloss[1:]}" + ("" if gloss[-1] in ".!?" else "."), p)
+
+    lines = lambda scene: [x for p in scene for x in (Line(p.gloss, "story", speaker="luna"), say(p, 4.5, slow=True))]  # noqa: E731
+    build = story if tale.told(u.plan) else talks
+    aims = goals(u)
+    opening = [
+        Line(f"Hello, and welcome to {CHANNEL}!", "welcome"), Line(f"This is lesson {n}.", "title"),
+        Line(("Today's story is " if tale.told(u.plan) else "Today's topic is ") + u.scene + ".", "title"),
+        *(Line(word + " " + g + ".", "plan") for word, g in zip(("First.", "Second.", "Third."), aims)),
+    ]
+    closing = [
+        Line("Take these words with you." if tale.told(u.plan) else "Take these phrases with you.", "recap"),
+        *(replace(say(p), style="recap") for p in keys(u)),
+        Line("Your homework. " + u.task, "coach"), Line("Thanks for learning with us!", "welcome"),
+    ]
+    first, middle = build(n, u, say, ask, lines, aims)
+    blocks = [opening + list(first), *middle, closing]
+    if tale.told(u.plan):
+        return blocks
+    woman = hers(u.scenes[0]) + hers(u.scenes[1])
+    return [[replace(x, woman=True, speaker="luna") if x.phrase in woman else replace(x, speaker="orpheus") if x.phrase else x for x in b] for b in blocks]
+
+
+def talks(n, u, say, ask, lines, aims):
+    one, two = u.scenes
+    heard = lambda scene: [say(p) for p in scene]  # noqa: E731
+    first, rest = warm_up(u, say, ask)
+    words = vocabulary(u, u.scenes, say, ask)
+    met = names(u)
+
+    def role(scene, turn):
+        # The other part is heard, the learner's own is asked.
+        return [x for k, p in enumerate(scene) for x in (ask(p) if k % 2 == turn else [say(p)])]
+
+    return first, [
+        [Line(f"Part one. {aims[0]}.", "story"), *([Line(f"You will hear {met}.", "story")] if met else []), Line(LISTEN), *heard(one)],
+        words[0],
+        [Line(REPEAT), *lines(one)],
+        [Line("Now you answer.", "coach"), *role(one, 1)],
+        [Line(f"Part two. {aims[1]}.", "story"), Line(LISTEN), *heard(two)],
+        words[1],
+        [Line(REPEAT), *lines(two)],
+        rule(u, say, ask),
+        [Line("Now you speak first.", "coach"), *role(two, 0)],
+        [
+            Line("Part three. Everything together, without the text.", "coach"),
+            *(x for p in (one[1], two[2]) for x in (Line("Listen. What does it mean?", "coach"), say(p, 5, hidden=True), Line(p.gloss, "answer", speaker="luna"))),
+            # The lines of the talks that the learner has only repeated so far.
+            *(x for p in (one[0], one[2], two[1], two[3], *rest) for x in ask(p)),
+        ],
+    ]
+
+
+def story(n, u, say, ask, lines, aims):
+    one, two = u.scenes
+    lead = lambda key: say(tale.cue(key), 1.2)  # noqa: E731
+    whole = [say(p, 0.8) for p in one + two]
+    answers = [x for q, a in zip(u.questions[::2], u.questions[1::2], strict=True) for x in (say(q, 5, hidden=True), say(a))]
+    turn = n % 2  # two sentences of each half, others in the next lesson
+    kept = 7
+    return (), [
+        [Line("Part one. The story.", "story"), lead("listen"), *whole],
+        vocabulary(u, (one + two,), say, ask)[0],
+        [Line("The beginning. " + REPEAT), *lines(one)],
+        [Line("The ending. " + REPEAT), *lines(two)],
+        [Line("Part two. Questions.", "story"), lead("again"), *whole],
+        [lead("answer"), *answers],
+        rule(u, say, ask),
+        [Line("Part three. You speak. First, old words in new sentences.", "coach"), *(x for p in u.recall[:kept] for x in ask(p))],
+        [lead("tell"), *(x for p in (one[turn], one[turn + 2], two[turn], two[turn + 2]) for x in ask(p))],
+        [Line("One last time from memory.", "coach"), *(x for p in (one[1 - turn], two[1 - turn], *u.recall[kept:]) for x in ask(p))],
+    ]

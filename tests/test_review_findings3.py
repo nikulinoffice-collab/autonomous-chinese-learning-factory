@@ -216,11 +216,11 @@ def test_one_character_and_silence(monkeypatch):
 def test_the_writer_hears_that_the_lesson_is_too_long(tool, monkeypatch):  # noqa: F811
     real, calls = directed.estimate, []
 
-    def estimate(blocks):
+    def estimate(blocks, layout=None):
         calls.append(1)
         if len(calls) == 1:
             raise directed.TimingEstimate(3, -40)
-        return real(blocks)
+        return real(blocks, layout)
 
     monkeypatch.setattr(directed, "estimate", estimate)
     _, sent, _ = run(tool, [whole(NAMES, HOW), SAYS, {}], 1)
