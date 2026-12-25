@@ -23,9 +23,10 @@ def preflight():
 def ordered(blocks, u, layout, cues):
     """One talk is finished before the other begins, so that nothing is mixed in the head of the learner."""
     from .order import goals, keys
+    from .steps import STYLES
     from .tale import told
 
-    said = lambda i: {x.phrase for x in blocks[i] if x.phrase and x.phrase not in cues}  # noqa: E731
+    said = lambda i: {x.phrase for x in blocks[i] if x.phrase and x.phrase not in cues and x.style not in STYLES}  # noqa: E731
     one, two = map(set, u.scenes)
     if [x.text.split(", ", 1)[1].lower() for x in blocks[0] if x.style == "plan"] != [g.lower() + "." for g in goals(u)]:
         raise ValueError("lesson without a plan")
@@ -47,7 +48,7 @@ def audit(n, blocks, u, *, paired=True):
     if len(blocks) != 12 or not all(blocks):
         raise ValueError("sections")
     closed = bool(u.plan and u.plan.get("closed"))
-    from . import order
+    from . import order, steps
     from .lesson_v2 import rule_phrase
     from .tale import told
 
@@ -58,7 +59,10 @@ def audit(n, blocks, u, *, paired=True):
     memory = layout.memory if layout else 9
     point = rule_phrase(u)
     lines = [x for b in blocks for x in b]
-    counts = Counter(x.text for x in lines if x.phrase and x.echo != 1 and x.style != "key")
+    counts = Counter(x.text for x in lines if x.phrase and x.echo != 1 and x.style not in ("key", *steps.STYLES))
+    # A light word such as 呢 is taught inside a short piece.
+    inside = lambda x: x.style == "step" and x.of in u.new  # noqa: E731
+    counts.update(x.of.hanzi for x in lines if inside(x))
     if paired:
         for i, block in enumerate(blocks):
             for j, line in enumerate(block):
@@ -87,7 +91,7 @@ def audit(n, blocks, u, *, paired=True):
             if [x.phrase for x in blocks[idx] if x.echo == 2] != list(targets):
                 raise ValueError("repetition coverage")
         vocabulary = [x for i in words_in for x in blocks[i]]
-        taught = [x.phrase for x in vocabulary if x.echo == 2]
+        taught = [x.of if inside(x) else x.phrase for x in vocabulary if x.echo == 2 or inside(x)]
         if u.new and (
             sorted(taught, key=lambda p: p.hanzi)
             != sorted(u.new, key=lambda p: p.hanzi)
@@ -99,8 +103,8 @@ def audit(n, blocks, u, *, paired=True):
             # Every new word is explained alone, then heard in the next full sentence.
             waiting = []
             for x in vocabulary:
-                if x.echo == 2:
-                    waiting.append(x.text)
+                if x.echo == 2 or inside(x):
+                    waiting.append(x.of.hanzi if inside(x) else x.text)
                 elif x.style == "context":
                     if x.phrase not in u.sentences or not all(
                         w in x.text for w in waiting
@@ -110,7 +114,10 @@ def audit(n, blocks, u, *, paired=True):
             if waiting:
                 raise ValueError("word without its sentence")
     for x in lines:
-        if x.phrase and (
+        if x.style in steps.STYLES:
+            if not steps.belongs(x.phrase, u.approved) or x.text != x.phrase.hanzi or len(x.text) != len(x.phrase.pinyin.split()):
+                raise ValueError("unapproved Mandarin")
+        elif x.phrase and (
             (x.phrase not in (*u.approved, *cues) and not (x.style == "key" and x.phrase == point))
             or x.text != x.phrase.hanzi
             or len(x.text) != len(x.phrase.pinyin.split())
@@ -132,7 +139,7 @@ def audit(n, blocks, u, *, paired=True):
     if standalone > (9 if layout else 5 if closed else 4):
         raise ValueError(f"isolated repetition {n} {standalone}")
     words = {p.hanzi for p in u.words}
-    if words != {x.text for i in words_in for x in blocks[i] if x.phrase and x.style != "context"}:
+    if words != {x.of.hanzi if inside(x) else x.text for i in words_in for x in blocks[i] if x.phrase and (inside(x) or x.style not in ("context", *steps.STYLES))}:
         raise ValueError("early teaching")
     if any(not x.hidden for x in blocks[6] if x.gap >= 4) if not layout else any(x.phrase and not x.hidden for x in blocks[memory] if x.gap >= 4):
         raise ValueError("answer leak")
@@ -164,7 +171,8 @@ def audit(n, blocks, u, *, paired=True):
         "quiz": quiz,
         "turns": turns,
         "isolated_max": standalone,
-        "echo_pairs": sum(x.echo == 2 for x in lines),
+        # The database wants ten sentences and every new word here. A light word is heard twice too, inside its short piece.
+        "echo_pairs": sum(x.echo == 2 or inside(x) for x in lines),
         "english_characters": chars,
         "review": [p.hanzi for p in u.review],
     }

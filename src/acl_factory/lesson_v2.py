@@ -38,6 +38,8 @@ class Line:
     woman: bool = False  # the second Chinese voice, in the talks of written lessons
     pace: float = 0  # speed of the Chinese voice in a written lesson, 0 is the old speed
     card: object = None  # the word on the screen while the English voice explains it
+    of: object = None  # the word or the sentence that a small step belongs to, see steps.py
+    hint: str = ""  # the beginning of the learner's own answer on the screen
 
 
 SAME = "Match the same tone on this new sound."
@@ -69,6 +71,7 @@ DOES = {
     "counting word": "counts people and things",
     "counting word for family": "counts the people in a family",
     "polite counting word": "counts people in a polite way",
+    "makes people plural": "makes a word for people plural",
     "linking word": "links a person and a feeling",
 }
 SMALL = frozenset(

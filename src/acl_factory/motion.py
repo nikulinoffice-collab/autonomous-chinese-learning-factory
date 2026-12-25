@@ -101,7 +101,7 @@ def syllables(rms, line):
     makes the syllable before it longer. A quiet moment is mostly the start of a consonant,
     not a border, so none is searched for. Mean error 34 ms, before it was 72.
     """
-    count = len(art.SYL[line.text])
+    count = len(line.text)
     weights = np.ones(count)
     if count > 1:
         weights[0] += 0.4

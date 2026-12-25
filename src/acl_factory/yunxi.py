@@ -15,13 +15,15 @@ def path_for(root, text):
 def script(blocks):
     """{characters: [reading, the same characters with commas and an end mark, whether the woman says it, for written lessons]}"""
     from .punctuation import shown
+    from .steps import recording
 
     out = {}
     for x in (x for b in blocks for x in b if x.phrase):
         text = shown(x.phrase) if hasattr(x.phrase, "hanzi") else x.text
         # A word that is also a whole sentence keeps the calm reading of the word.
-        if x.text not in out or len(text) < len(out[x.text][1]):
-            out[x.text] = [x.phrase.pinyin, text, *([x.woman] if getattr(x, "pace", 0) else [])]
+        name = recording(x)
+        if name not in out or len(text) < len(out[name][1]):
+            out[name] = [x.phrase.pinyin, text, *([x.woman] if getattr(x, "pace", 0) else [])]
     return out
 
 

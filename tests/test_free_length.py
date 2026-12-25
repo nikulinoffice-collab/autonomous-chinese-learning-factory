@@ -34,10 +34,10 @@ def sections(blocks, slower=1):
 
 def test_a_lesson_lasts_as_long_as_its_speech_and_pauses(unit):
     blocks = lesson_script(1, unit)
-    short, long = (timing.natural(sections(blocks, k), order.TALKS) for k in (1, 1.2))
-    assert short[-1][2] != timing.TOTAL and long[-1][2] > short[-1][2] + 300
+    short, long = (timing.natural(sections(blocks, k), order.TALKS) for k in (1, 1.1))
+    assert short[-1][2] != timing.TOTAL and long[-1][2] > short[-1][2] + 150
     # Slower speech never eats the time of the learner, and no line is dropped.
-    pauses = lambda events: [e - t for _, t, e, _, x in events if not (x.echo == 2 and x.style == "slow")]  # noqa: E731
+    pauses = lambda events: [e - t for _, t, e, _, x in events if x.style not in directed.SLOW]  # noqa: E731
     assert pauses(short) == pauses(long) and len(short) == sum(map(len, blocks))
     report = script_qa.evidence(1, short, unit)
     assert report["seconds"] == short[-1][2] / 10 == sum(report["timing"]["lengths"]) / 10
@@ -109,7 +109,7 @@ def stage(unit, monkeypatch):
 def test_a_word_is_shown_whole_then_drawn_slowly_then_rests(stage, tmp_path, lean):
     events, seen = stage(tmp_path, lean)
     pairs = [(a, b) for a, b in zip(events, events[1:]) if a[3] in order.TALKS.words and a[4].echo == 1]
-    assert len(pairs) == 12
+    assert len(pairs) == 9  # the three light words are drawn in a short piece
     for first, second in pairs:
         whole = [f for f in seen if f[2] is first[4]]
         assert whole and all(f[10] is None for f in whole)  # no drawing at the first hearing

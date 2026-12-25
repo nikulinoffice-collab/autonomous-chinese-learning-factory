@@ -143,7 +143,7 @@ def prepare_audio(root, blocks, checkpoint=None):
         # A few phrases at a time: a restarted worker keeps what is already checked.
         names = list(todo)
         for part in (names[i : i + 12] for i in range(0, len(names), 12)):
-            clips = record([(z, ssml(todo[z][0], z, todo[z][1]), VOICES[bool(todo[z][2])][turn]) for z in part])
+            clips = record([(z, ssml(todo[z][0], z.split("/")[0], todo[z][1]), VOICES[bool(todo[z][2])][turn]) for z in part])
             bad = check(root, clips, todo)
             for z in part:
                 if z in bad:

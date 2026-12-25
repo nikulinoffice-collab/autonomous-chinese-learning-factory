@@ -10,14 +10,17 @@ from .audio_qc import contour_error, inspect_clip, mastering, verify
 from .lesson_v2 import CHANNEL, TITLES, lesson_script
 from .pathway import lesson_at
 from .script_qa import evidence
+from .steps import recording
 from .studio import RATE
 
 UNIT = RATE // 10
+# A name and a small step are new to the mouth, so they are said slowly at once.
+SLOW = ("slow", "step", "name")
 
 
 def key(line):
     return (
-        hashlib.sha256((line.speaker + line.style + line.text).encode()).hexdigest()
+        hashlib.sha256((line.speaker + line.style + recording(line)).encode()).hexdigest()
         + ".pcm"
     )
 
@@ -97,10 +100,10 @@ def prepare(root, n, blocks, *, cloud=True):
         if path.exists():
             continue
         if line.phrase:
-            normal = speak("z", line.text, False, *([line.pace] if line.pace else []))
+            normal = speak("z", recording(line), False, *([line.pace] if line.pace else []))
             data = normal
-            if line.style == "slow":
-                data = speak("z", line.text, True, *([line.pace * slower(line.pace)] if line.pace else []))
+            if line.style in SLOW:
+                data = speak("z", recording(line), True, *([line.pace * slower(line.pace)] if line.pace else []))
                 if contour_error(normal, data) > 1:
                     # Use the verified normal take if stretching shifts voiced pitch.
                     data = normal
@@ -148,7 +151,7 @@ def spoken(line):
         from .punctuation import clauses, shown
 
         speech = 0.3 + 0.165 * len(line.text) + 0.24 * len(clauses(shown(line.phrase)))
-        return speech / pace / (slower(pace) if line.style == "slow" else 1)
+        return speech / pace / (slower(pace) if line.style in SLOW else 1)
     return (0.47 + 0.153 * len(line.text)) / (0.82 if line.style == "slow" else 1)
 
 

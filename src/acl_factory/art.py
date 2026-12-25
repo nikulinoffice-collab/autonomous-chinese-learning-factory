@@ -54,8 +54,8 @@ def register(u):
     if point:
         SYL.setdefault(point.hanzi, point.pinyin.split())
     root = Path(os.environ.get("MANDARIN_ASSETS", "/opt/mandarin"))
-    for p in u.words:
-        for ch in p.hanzi:
+    for z in [p.hanzi for p in u.words] + ([p.hanzi for p in u.sentences] if LAYOUT else []):
+        for ch in z:
             if ch not in STROKES:
                 path = root / "strokes" / (ch + ".json")
                 STROKES[ch] = json.loads(path.read_text())["medians"]
@@ -636,7 +636,8 @@ def note_rows(d, text):
 
 
 def vocab(d, p, active, stroke, anim, note=None):
-    syllables = SYL[p.hanzi]
+    # A small step is not in the list of the lesson, it brings its own reading.
+    syllables = SYL.get(p.hanzi) or p.pinyin.split()
     tones = heard(p, syllables)
     count = len(syllables)
     marks = beside(p)
@@ -678,6 +679,9 @@ def vocab(d, p, active, stroke, anim, note=None):
             color,
             limit=spacing - 8,
         )
+    # A piece of a long line shows the translation of the whole line, in two rows when one would be too small to read.
+    if not note and p.gloss.startswith("from ") and width(p.gloss, 28) > 592:
+        note = p.gloss
     if note:
         return note_rows(d, note)
     label(d, (394, 579), p.gloss, 40, INK, limit=592)
@@ -767,7 +771,7 @@ def frame(
     )
     if practice and line.phrase and not line.hidden:
         # The learner repeats what is in front of the eyes. The time left is a small ring in the corner.
-        vocab(d, line.phrase, active, stroke, anim)
+        vocab(d, line.phrase, active, stroke, anim, line.hint or None)
         d.ellipse((671, 122, 721, 172), outline="#DAE0DF", width=6)
         d.arc((671, 122, 721, 172), -90, -90 + 360 * ratio, TEAL, 6)
         label(d, (696, 146), str(max(1, math.ceil(remain))), 24, INK)
@@ -780,7 +784,7 @@ def frame(
         label(d, (394, 458), "What did you hear?" if line.hidden else "Say it in Chinese" if LAYOUT and line.style == "question" else "Your turn!", 45)
         hint = ("Answer in Chinese" if story else "Say it in English") if line.hidden else "Speak out loud"
         if line.style == "question" and not line.hidden:
-            hint = line.text
+            hint = line.text.replace("“", '"').replace("”", '"')
         if width(hint, 25) > 590:
             words = hint.split()
             cut = min(

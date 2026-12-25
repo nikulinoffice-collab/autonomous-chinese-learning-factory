@@ -20,7 +20,7 @@ def unit(monkeypatch):
 def test_the_first_lesson_goes_step_by_step(unit):
     blocks = lesson_script(1, unit)
     one, two = ([p.hanzi for p in talk] for talk in unit.scenes)
-    heard = [[x.text for x in b if x.phrase and x.echo != 1] for b in blocks]
+    heard = [[x.text for x in b if x.phrase and x.echo != 1 and (i in order.TALKS.words or x.style != "step")] for i, b in enumerate(blocks)]
     assert heard[1] == heard[3] == one and heard[5] == heard[7] == two
     # Each part ends with the whole talk once more and a question to the learner himself.
     assert heard[4] == [*one, *one, one[0]] and heard[9] == [*two, *two, two[1]]

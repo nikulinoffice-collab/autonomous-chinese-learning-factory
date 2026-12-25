@@ -11,7 +11,7 @@ import pytest
 from test_one_talk import FREE
 from test_starter import BLIND, FINE, OK, reply, tool  # noqa: F401
 
-from acl_factory import order, agents, course_engine, course_map, draft, memory, readings, script_qa, staged, starter, written
+from acl_factory import order, agents, course_engine, course_map, draft, memory, readings, script_qa, staged, starter, steps, written
 from acl_factory.directed import estimate
 from acl_factory.lesson_v2 import TIPS, lesson_script
 
@@ -130,6 +130,21 @@ def release(unit, job):
         "active": [w.hanzi for w in unit.words], "topic": unit.scene, "course": course_engine.evidence(unit, unit.plan)}}
 
 
+def promised(n, unit, blocks, lines):
+    """What the owner asked for on December 25 for every video of the course, not only for the first one."""
+    assert any(x.style == "step" and x.of not in unit.new for x in lines), n
+    parts = {(x.of, x.text) for x in lines if x.style == "part"}
+    assert all((p, c) in parts for p in unit.new if len(p.hanzi) > 1 for c in p.hanzi), n
+    # A light word is repeated in a short piece, unless it is a whole clause of its own, like 呀.
+    apart = {z for p in unit.sentences for z in steps.pieces(p)}
+    assert all(any(x.style == "step" and x.of == p for x in lines) for p in unit.new if steps.light(p) and p.hanzi not in apart), n
+    # A single word is asked as "The word for …", never as a bare "To be called.".
+    asked = [(a.text, b.phrase) for a, b in zip(lines, lines[1:]) if a.style == "question" and b.phrase in unit.words]
+    assert all(text.startswith("The word ") or text[-1] in "?!" for text, _ in asked), (n, asked)
+    assert all(b.hint.startswith("You: 我") for a, b in zip(lines, lines[1:]) if a.text == "Now answer for yourself."), n
+    assert "Chinese" in next(x.text for x in blocks[11] if x.text.startswith("Your homework")), n
+
+
 def test_the_factory_takes_the_written_lessons_without_a_model(factory):
     factory.setattr(written, "seal", lambda lesson: lesson.get("read"))  # as if the owner had read them all
     history = []
@@ -159,6 +174,7 @@ def test_the_factory_takes_the_written_lessons_without_a_model(factory):
         # The database refuses a release with another number, migration public_edition.
         assert checked["echo_pairs"] == 10 + len(made["record"]["introduced"]), job.n
         lines = [x for b in blocks for x in b]
+        promised(job.n, unit, blocks, lines)
         if unit.plan["level"] == 1 and len(unit.review) >= 3:
             assert any(x.text.startswith("Which word ") or x.text in TIPS for x in blocks[0]), job.n  # tones, every lesson
         asked = {b.text for a, b in zip(lines, lines[1:]) if a.style == "question" and b.phrase}

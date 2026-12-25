@@ -86,6 +86,8 @@ def pause(section, j, ink, talk, last):
     after = section[j + 1][0] if not last else None
     if line.echo == 1:
         gap = 10
+    elif line.style == "part":
+        gap = 6
     elif line.gap >= 4:
         if line.phrase and line.hidden:
             gap = 50 + 2 * len(line.text)

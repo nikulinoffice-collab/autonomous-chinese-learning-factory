@@ -1,0 +1,135 @@
+"""The owner after the fifth trial video, December 25: every character is taken apart, in the order of the talk,
+and there are small steps between a word and a sentence."""
+
+from dataclasses import replace
+
+import pytest
+
+from acl_factory import directed, order, script_qa, steps, tale
+from acl_factory.curriculum import Phrase
+from acl_factory.lesson_v2 import lesson_script
+from test_free_length import unit_of
+from test_written_lessons import LESSONS
+
+
+@pytest.fixture
+def unit(monkeypatch):
+    return unit_of(monkeypatch)
+
+
+def test_every_character_is_heard_alone_in_the_order_of_the_talk(unit):
+    blocks = lesson_script(1, unit)
+    explained = [[x.card.hanzi for x in blocks[i] if x.card] for i in order.TALKS.words]
+    assert explained == [["你", "好", "叫", "什么", "我", "王芳", "呢", "李明"], ["吗", "很", "累", "也", "休息", "吧"]]
+    said = "".join(p.hanzi for scene in unit.scenes for p in scene)
+    alone = {x.text for i in order.TALKS.words for x in blocks[i] if x.phrase and len(x.text) == 1}
+    assert {*said} == alone
+    row = [(x.text, x.style) for x in blocks[2] if x.phrase]
+    k = row.index(("什", "part"))
+    assert row[k : k + 4] == [("什", "part"), ("么", "part"), ("什么", "model"), ("什么", "slow")]
+
+
+def test_a_name_is_introduced_where_the_course_first_says_it():
+    first = {}
+    for x in LESSONS:
+        text = "".join(row[0] for talk in x["talks"] for row in talk)
+        for z in steps.NAMES:
+            if z in text:
+                first.setdefault(z, x["number"])
+    assert first == {z: n for n, names in steps.MEET.items() for z in names}
+
+
+def test_a_light_word_is_said_inside_a_short_piece(unit):
+    blocks = lesson_script(1, unit)
+    small = {x.of.hanzi: x.text for i in order.TALKS.words for x in blocks[i] if x.style == "step"}
+    assert small == {"呢": "你呢", "吗": "你好吗", "吧": "休息吧"}
+
+
+def test_a_beginner_climbs_to_the_sentence(unit):
+    blocks = lesson_script(1, unit)
+    row = [x.text for x in blocks[3] if x.phrase]
+    assert row[:4] == ["叫什么", "你叫什么", "你好你叫什么", "你好你叫什么"]
+    made = [x.text for i in (3, 7) for x in blocks[i] if x.style == "step"]
+    assert len(made) <= steps.MOST and len(made) == len({*made})
+    higher = lesson_script(1, replace(unit, plan={**unit.plan, "level": 2}))
+    assert [[x.text for x in higher[i] if x.style == "step"] for i in (3, 7)] == [["你叫什么"], ["你好吗"]]
+    from acl_factory.punctuation import shown
+
+    assert all(shown(x.phrase) == x.text for b in blocks for x in b if x.style in steps.STYLES)
+    # A step is new to the mouth, so it is slow.
+    step = next(x for x in blocks[3] if x.style == "step")
+    assert directed.spoken(step) > 1.3 * directed.spoken(replace(step, style="model"))
+
+
+def test_words_are_asked_in_short_sentences(unit):
+    blocks = lesson_script(1, unit)
+    asked = [[x.text for x in blocks[i] if x.style == "question"] for i in order.TALKS.words]
+    assert asked == [["I'm Li Ming.", "Hello, Li Ming."], ["I'm tired too.", "Let's take a break, Li Ming."]]
+
+
+def test_the_learner_sees_how_his_own_answer_begins(unit):
+    hints = [x.hint for b in lesson_script(1, unit) for x in b if x.hint]
+    assert hints == ["You: 我叫 ___", "You: 我很 ___"]
+
+
+def test_the_english_of_the_first_lesson(unit):
+    lines = [x.text for b in lesson_script(1, unit) for x in b if not x.phrase]
+    assert "Here the first sound rises." in lines and "I'm tired. And you?" in lines and not any("third tones" in x for x in lines)
+    assert "Your homework, in Chinese. Tell a friend how you feel today." in lines
+
+
+def test_only_pieces_of_approved_lines_are_heard(unit):
+    blocks = lesson_script(1, unit)
+    i, j = next((i, j) for i, b in enumerate(blocks) for j, x in enumerate(b) if x.style == "step")
+    for bad in (Phrase("叫谁", "jiào shéi", ""), Phrase("叫什么", "jiào shén mē", "")):
+        wrong = [list(b) for b in blocks]
+        wrong[i][j] = replace(blocks[i][j], text=bad.hanzi, phrase=bad)
+        with pytest.raises(ValueError, match="unapproved"):
+            script_qa.audit(1, wrong, unit)
+
+
+def test_every_reading_has_its_own_recording():
+    """生 is light in 学生 and full in 医生, 行 has two sounds. One file for both would say one of them wrong."""
+    from acl_factory import google_voice, yunxi
+    from acl_factory.lesson_v2 import Line
+
+    def part(p, word):
+        return Line(p.hanzi, "part", phrase=p, of=word, pace=0.8)
+
+    words = tale.phrases([("学生", "student"), ("医生", "doctor"), ("银行", "bank")])
+    walk = tale.phrases([("行", "all right")])[0]
+    row = [part(c, w) for w in words for c in steps.characters(w)]
+    rows = yunxi.script([[*row, Line("行", "model", phrase=walk, pace=0.8)]])
+    assert {k: v[0] for k, v in rows.items() if k[0] in "生行"} == {"生/sheng": "sheng", "生/shēng": "shēng", "行/háng": "háng", "行": "xíng"}
+    assert len({directed.key(x) for x in row}) == len(row)
+    assert 'ph="hang2">行<' in google_voice.ssml(rows["行/háng"][0], "行/háng".split("/")[0], rows["行/háng"][1])
+    assert [p.pinyin for p in steps.characters(Phrase("一下", "yí xià", ""))] == ["yī", "xià"]
+
+
+def test_words_stand_in_the_order_of_the_sentence():
+    assert steps.place("动物", "我去动物园看动物了", ["动物园"]) == 6 and steps.place("好", "你好你叫什么", ["你"]) == 1
+
+
+def test_a_vague_word_is_asked_with_its_sentence(unit):
+    """The owner: "To be called" and "Also" are hard to understand without a phrase."""
+    also = next(p for p in unit.words if p.hanzi == "也")
+    from acl_factory.lesson_v2 import Line
+
+    ask = lambda p: [Line(f"The word for “{p.gloss}”.", "question"), Line(p.hanzi, phrase=p)]  # noqa: E731
+    talk = unit.scenes[1]
+    assert order.within(also, talk, ask)[0].text == "The word for “also”, as in “I'm tired too”."
+    you = next(p for p in unit.words if p.hanzi == "你")
+    assert order.within(replace(you, gloss="be you"), [unit.scenes[0][0]], ask)[0].text.endswith("name?”")
+    assert directed.aloud(order.within(also, talk, ask)[0].text) == "The word for: also, as in: I'm tired too."
+    tired = next(p for p in unit.words if p.hanzi == "累")
+    assert order.within(tired, talk, ask)[0].text == "The word for “tired”."
+
+
+def test_the_translation_of_a_long_step_fits_the_screen():
+    """A piece carries the English of its whole sentence, and that needs two rows. Found on lessons 371 to 1750."""
+    from PIL import Image, ImageDraw
+
+    from acl_factory import art
+
+    p = Phrase("两个人说了一个小时谁也不同意谁的观点", "liǎng gè rén shuō le yí gè xiǎo shí shéi yě bù tóng yì shéi de guān diǎn", "They talk for an hour, and neither agrees with the other's view.", "两个人说了一个小时，谁也不同意谁的观点")
+    art.vocab(ImageDraw.Draw(Image.new("RGB", (1280, 720))), steps.half(p)[0], -1, None, 1)
