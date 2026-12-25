@@ -4,17 +4,25 @@ Each lesson knows only the words of the lessons before it. The reviewer is a stu
 """
 
 import json
+from functools import lru_cache
 from types import SimpleNamespace
 
 import pytest
 from test_one_talk import FREE
 from test_starter import BLIND, FINE, OK, reply, tool  # noqa: F401
 
-from acl_factory import agents, course_engine, course_map, memory, script_qa, staged, written
+from acl_factory import agents, course_engine, course_map, memory, readings, script_qa, staged, written
 from acl_factory.directed import estimate
 from acl_factory.lesson_v2 import lesson_script
 
 LESSONS = [*written.lessons().values()]
+
+
+@pytest.fixture(autouse=True)
+def readings_once(monkeypatch):
+    """Every lesson reads all the words before it again. The reading of a word never changes, so here it is worked out once."""
+    read = lru_cache(None)(lambda z, plain=readings.read: tuple(plain(z)))
+    monkeypatch.setattr(readings, "read", lambda z: [*read(z)])
 
 
 def plain(line):
