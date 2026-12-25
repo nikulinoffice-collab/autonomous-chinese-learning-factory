@@ -523,6 +523,8 @@ def wrap(s, maximum=600):
 
 
 def karaoke(d, s, active, dy=0):
+    # The Chinese font draws the curly quotation marks as wide as a character.
+    s = s.replace("“", '"').replace("”", '"')
     size, rows = wrap(s)
     for k, row in enumerate(rows):
         step = width(" ", size)
@@ -636,8 +638,10 @@ def note_rows(d, text):
 
 
 def vocab(d, p, active, stroke, anim, note=None):
-    # A small step is not in the list of the lesson, it brings its own reading.
-    syllables = SYL.get(p.hanzi) or p.pinyin.split()
+    # What is heard: 假 is jiǎ as a word of the lesson and jià as a part of 放假. The list serves the oldest phrases, written in one word.
+    syllables = p.pinyin.split()
+    if len(syllables) != len(p.hanzi):
+        syllables = SYL[p.hanzi]
     tones = heard(p, syllables)
     count = len(syllables)
     marks = beside(p)

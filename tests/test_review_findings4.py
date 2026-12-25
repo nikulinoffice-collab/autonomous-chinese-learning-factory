@@ -133,7 +133,7 @@ def test_a_saved_lesson_needs_a_real_reviewer(approved, monkeypatch, trace, chec
     assert [c.args[0] for c in job.call.call_args_list] == (["timing", "approve"] if again else [])
     if again:
         # The database lets nobody write while the old approval is there. The text itself is reviewed again.
-        assert job.state["draft"] is None and job.state["work152"] and asked.call_args.args[1].correction is None
+        assert job.state["draft"]["trace"] == ["reviewed by q"] and job.state["work152"] and asked.call_args.args[1].correction is None
 
 
 def test_after_two_corrections_a_person_must_look(approved, monkeypatch):  # noqa: F811

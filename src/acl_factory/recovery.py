@@ -139,6 +139,8 @@ def validate(blob, n, legacy=False):
             roles = json.loads(z.read("roles.json"))
             audio = json.loads(z.read("audio-qa.json"))
             motion = json.loads(z.read("motion.json"))
+            from .script_qa import dense
+
             if not (
                 motion.get("handwriting_checked")
                 and motion["frames"] >= 800
@@ -147,8 +149,7 @@ def validate(blob, n, legacy=False):
                 and audio["minimum_envelope_correlation"] >= 0.92
                 and t["dialogues"] == 2
                 and t["examples"] == 10
-                and 4 <= t["quiz"] <= 6
-                and t["first_mandarin"] <= 25
+                and dense(t)
             ):
                 raise ValueError("release evidence")
             if not all(roles["qa"].values()) or not roles["reviewer"]["decisions"][
@@ -329,7 +330,7 @@ class Job:
 
             selected = select(n, index(self.history))
             if record.get("course"):
-                from .course_engine import prepare, progression
+                from .course_engine import SENTENCES, prepare, progression
 
                 progression([*self.history, {"record": record}])
 
@@ -337,7 +338,7 @@ class Job:
                 expected, selected = prepare(self.history, index(self.history))
                 if "plan" in draft:
                     # An update may plan this lesson differently. It was made with its own plan.
-                    expected = {k: v for k, v in draft["plan"].items() if k != "policy"}
+                    expected = {k: v for k, v in draft["plan"].items() if k not in ("policy", *SENTENCES)}
                 if "review" in draft:
                     from .curriculum import Phrase
 

@@ -79,7 +79,9 @@ def produce(out: Path, n: int, day: str):
     )
     # The fixed cues of the lessons, such as 请听故事, are not part of this text.
     allowed = {p.hanzi for p in u.approved} | ({p.hanzi for p in order.cues(u)} if layout else set())
-    if not set(state["research"]) <= set(state["facts"]) <= allowed:
+    # A light word is not repeated alone: 呢 is heard once and then said inside 你呢, see steps.py.
+    heard = set(state["facts"]) | ({x["spoken"] for x in script if x["direction"] == "part"} if layout else set())
+    if not set(state["research"]) <= heard or not set(state["facts"]) <= allowed:
         raise ValueError("unreviewed phrase")
     state["voice"] = {
         "styles": sorted({x["direction"] for x in script}),

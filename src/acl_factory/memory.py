@@ -183,7 +183,7 @@ def approved(job):
                 "script_qa.py",
                 "memory.py",
                 "written.py",
-                "tale.py", "order.py",
+                "tale.py", "order.py", "steps.py",
             )
         )
     ).hexdigest()
@@ -240,4 +240,6 @@ def approved(job):
     }
     value["binding17"] = binding(n, job.history, plan, value["body"], trace, source, sealed(value))
     job.call("approve", value=value)
+    # The archive is compared with the plan and the old words that were approved, in this run too and not only after a restart.
+    job.state["draft"] = value
     return u, source, trace

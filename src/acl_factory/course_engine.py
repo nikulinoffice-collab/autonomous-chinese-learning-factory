@@ -73,6 +73,7 @@ FORMS = (
 )
 INTERVALS = (1, 3, 7, 14, 30, 60, 90, 180)
 RECALLED = range(6, 9)  # words of a lesson that repeats, the database counts them too
+SENTENCES = ("recall", "questions", "new")  # they stay with the approved lesson, the history needs only the words
 BESIDE = 4  # and at most so many of them are new, only in the lessons written ahead
 MAXLEN = (8, 9, 10, 11, 12, 13, 14, 15, 16)
 
@@ -315,8 +316,7 @@ def evidence(u, p):
     entry = course_map.lesson(p["step"] + 1) or {}
     sounds = Counter(str(tone(s)) for x in u.words for s in x.pinyin.split())
     return dict(
-        # The sentences stay with the approved lesson, the history needs only the words.
-        {k: v for k, v in p.items() if k not in ("recall", "questions", "new")},
+        {k: v for k, v in p.items() if k not in SENTENCES},
         grammar=u.rule,
         upcoming={
             k: following[k]

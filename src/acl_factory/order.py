@@ -225,8 +225,9 @@ def vocabulary(n, u, talks, say, ask):
         rows = parts[k] + [([], s) for s in names if s not in homes]
         rows.sort(key=lambda row: talk.index(row[1]) if row[1] in talk else len(talk))
         block += teach(u, rows, say, names)
-        block += recall([p for words, _ in parts[k] for p in words], talk, ask, 6 if u.plan["level"] == 1 else 10)
-        block += [Line(SAY), *(x for p in old for x in within(p, talk, ask))] if old else []
+        asked = recall([p for words, _ in parts[k] for p in words], talk, ask, 6 if u.plan["level"] == 1 else 10)
+        # One command is enough for the new words and the old ones after them.
+        block += asked + ([] if asked or not old else [Line(SAY)]) + [x for p in old for x in within(p, talk, ask)]
         if not parts[k] and not old:
             block += [Line(SAY)] + [x if not x.phrase else replace(x, style="context") for x in ask(talk[3])]
         out.append(block)
@@ -280,7 +281,7 @@ def script(n, u, say, ask_):
     aims = goals(u)
     opening = [
         Line(f"Hello, and welcome to {CHANNEL}!", "welcome"), Line(f"This is lesson {n}.", "title"),
-        Line(("Today's story is " if tale.told(u.plan) else "Today's topic is ") + u.scene + ".", "title"),
+        Line(("Today's story is " if tale.told(u.plan) else "Today's topic is ") + u.scene + ("" if u.scene[-1] in "?!" else "."), "title"),
         *(Line(f"{word}, {g[0].lower()}{g[1:]}.", "plan") for word, g in zip(("First", "Second", "Third"), aims)),
     ]
     closing = [

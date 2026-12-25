@@ -7,13 +7,15 @@ import json
 from functools import lru_cache
 from types import SimpleNamespace
 
+import paper
 import pytest
 from test_one_talk import FREE
 from test_starter import BLIND, FINE, OK, reply, tool  # noqa: F401
 
 from acl_factory import order, agents, course_engine, course_map, draft, memory, readings, script_qa, staged, starter, steps, written
-from acl_factory.directed import estimate
+from acl_factory.directed import estimate, spoken
 from acl_factory.lesson_v2 import TIPS, lesson_script
+from acl_factory.timing import natural
 
 LESSONS = [*written.lessons().values()]
 TALKS = [x for x in LESSONS if "questions" not in x]  # HSK 1-4: dialogues. HSK 5 and 6 are told as stories, see test_method.py
@@ -145,8 +147,28 @@ def promised(n, unit, blocks, lines):
     assert "Chinese" in next(x.text for x in blocks[11] if x.text.startswith("Your homework")), n
 
 
+def finished(n, unit, blocks):
+    """The rules that a finished video meets after the render: in roles.json, in the archive and on the channel."""
+    layout = order.of(unit.plan)
+    events = natural([[(x, round(spoken(x) * 10)) for x in b] for b in blocks], layout)
+    report = script_qa.evidence(n, events, unit)
+    assert script_qa.dense(report), (n, report["quiz"], report["first_mandarin"])
+    heard = {x.text for *_, x in events if x.phrase and x.style in ("model", "slow", "part")}
+    assert {p.hanzi for p in unit.words} <= heard, n
+    # The voice repeats its text: one recording cannot have two readings, and the screen shows the one that is heard.
+    readings_of = {}
+    for *_, x in events:
+        if x.phrase:
+            assert readings_of.setdefault(steps.recording(x), x.phrase.pinyin) == x.phrase.pinyin, (n, x.text)
+    for block in blocks:
+        assert sum(order.SAY in x.text for x in block if not x.phrase) <= 1, n  # one command for one step
+    # Enough time to say the phrase again.
+    assert all(e - t >= t - s for s, t, e, _, x in events if x.phrase and x.gap >= 4), n
+
+
 def test_the_factory_takes_the_written_lessons_without_a_model(factory):
     factory.setattr(written, "seal", lambda lesson: lesson.get("read"))  # as if the owner had read them all
+    paper.install(factory)
     history = []
     for lesson in LESSONS:
         job = Job(history)
@@ -175,6 +197,7 @@ def test_the_factory_takes_the_written_lessons_without_a_model(factory):
         assert checked["echo_pairs"] == 10 + len(made["record"]["introduced"]), job.n
         lines = [x for b in blocks for x in b]
         promised(job.n, unit, blocks, lines)
+        finished(job.n, unit, blocks)
         if unit.plan["level"] == 1 and len(unit.review) >= 3:
             assert any(x.text.startswith("Which word ") or x.text in TIPS for x in blocks[0]), job.n  # tones, every lesson
         asked = {b.text for a, b in zip(lines, lines[1:]) if a.style == "question" and b.phrase}
@@ -183,6 +206,8 @@ def test_the_factory_takes_the_written_lessons_without_a_model(factory):
             # The whole story is told in Chinese before the first explanation, then twice more.
             told = [x.text for x in lines if x.phrase]
             assert told[1:9] == [plain(z) for z, _ in said[:8]] and all(told.count(plain(z)) >= 3 for z, _ in said[:8]), job.n
+        if job.n % 40 == 1 or job.n == len(LESSONS):
+            paper.publish(history)  # the whole way to the archive, test_whole_release.py
         history = [*history, made]
     assert course_engine.progression(history)["step"] == len(LESSONS)
 

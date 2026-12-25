@@ -178,6 +178,16 @@ def audit(n, blocks, u, *, paired=True):
     }
 
 
+def dense(report):
+    """The same limits before the render and in the finished archive. A written lesson opens with its plan,
+    and its length decides how many answers it asks from memory."""
+    from .order import of
+
+    if of(report.get("course")):
+        return report["quiz"] >= 2 and report["first_mandarin"] <= 45
+    return 4 <= report["quiz"] <= 6 and report["first_mandarin"] <= 25
+
+
 def evidence(n, events, u, *, paired=True):
     from . import order
     from .lesson_v2 import TITLES

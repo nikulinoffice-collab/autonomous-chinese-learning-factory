@@ -147,6 +147,27 @@ def test_a_single_word_must_have_its_tone():
     assert hearing.shape(sound(290, 290, seconds=0.3) + sound(150, 134, seconds=0.15), 4) is None
 
 
+def test_a_full_third_tone_may_end_high():
+    """辅 of the second voice, December 25: it falls by four semitones and rises above its beginning."""
+    assert hearing.shape(sound(214, 196, 170, 170, 176, 245, 270), 3) is None
+    assert hearing.shape(sound(180, 170, 260), 3)
+
+
+def test_a_single_syllable_gets_three_hearings_and_a_phrase_only_one(monkeypatch):
+    """The recogniser wrote 第一 for a good 滴 and refused 9 of 200 good single recordings."""
+    answers = []
+    monkeypatch.setattr(hearing, "heard", lambda model, data: answers.pop(0))
+    flat = sound(250, 250, seconds=0.25)
+    answers[:] = ["第一", "低"]
+    assert hearing.verdict(None, "dī", flat) is None and not answers
+    answers[:] = ["第一", "第一", "第一"]
+    assert "extra" in hearing.verdict(None, "dī", flat)
+    answers[:] = ["低"]
+    assert "too long" in hearing.verdict(None, "dī", sound(250, 250, seconds=0.9))
+    answers[:] = ["这里的民族", "这里的民俗"]
+    assert "民族" in hearing.verdict(None, "zhè lǐ de mín sú", flat) and len(answers) == 1
+
+
 def test_old_lessons_keep_their_voice(unit, monkeypatch, tmp_path):
     from dataclasses import replace
 

@@ -9,6 +9,7 @@ from pathlib import Path
 from .studio import RATE
 
 LIGHT = 5
+LONGEST = 0.8  # seconds of a single syllable
 
 
 def engine(assets):
@@ -57,7 +58,8 @@ def shape(data, tone):
     fits = {
         1: abs(end - start) < 3.5,
         2: end - low > 1.5,
-        3: start - low > 0.8 and end - start < 3,
+        # A full third tone may end higher than it starts, after a deep fall that a second tone never has.
+        3: start - low > (0.8 if end - start < 3 else 2.5),
         4: start - end > 1.5,
     }.get(tone, True)
     return None if fits else f"not tone {tone}"
@@ -76,6 +78,24 @@ def problem(py, text, data):
     return None if same(py, text) else f"heard {text or 'nothing'}"
 
 
+def verdict(model, py, data):
+    """None when the recording is good. The recogniser often adds a syllable to a single one: 滴 becomes 第一. At another
+    speed it hears it right, and a recording with two syllables is longer. 400 Google recordings, December 25: all single
+    ones last 0.4 to 0.66 seconds."""
+    from .google_voice import stretch
+
+    why = problem(py, heard(model, data), data)
+    if len(py.split()) > 1:
+        return why
+    if len(data) > LONGEST * RATE * 2:
+        return "extra syllable, too long"
+    for tempo in (1.15, 0.85):
+        if not why:
+            break
+        why = problem(py, heard(model, stretch(data, tempo)), data)
+    return why
+
+
 def main(root):
     from .yunxi import path_for
 
@@ -83,7 +103,7 @@ def main(root):
     out = {}
     for z, py in json.loads((root / "hearing.json").read_text()).items():
         data = path_for(root, z).with_suffix(".try").read_bytes()
-        why = problem(py, heard(model, data), data)
+        why = verdict(model, py, data)
         if why:
             out[z] = why
     (root / "heard.json").write_text(json.dumps(out, ensure_ascii=False))

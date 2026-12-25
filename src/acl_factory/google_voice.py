@@ -19,17 +19,18 @@ from .studio import RATE
 from .yunxi import path_for, script
 
 URL = "https://texttospeech.googleapis.com/v1/text:synthesize"
-# {the woman speaks: her voice, then another one if the check does not recognise the phrase}
+# {the woman speaks: her voice, then others if the check does not recognise the phrase}. The last one is of the other
+# speaker: one line in a different voice is better than a course that stops.
 VOICES = {
-    False: ("cmn-CN-Wavenet-C", "cmn-CN-Wavenet-B"),
-    True: ("cmn-CN-Wavenet-A", "cmn-CN-Wavenet-D"),
+    False: ("cmn-CN-Wavenet-C", "cmn-CN-Wavenet-B", "cmn-CN-Wavenet-A"),
+    True: ("cmn-CN-Wavenet-A", "cmn-CN-Wavenet-D", "cmn-CN-Wavenet-C"),
 }
 # One reservation of the ledger. Google counts the characters of the tags too.
 BATCH = 3900
 
 
 class Mispronounced(ValueError):
-    """The phrase sounds wrong in both voices. Such a lesson is not made."""
+    """The phrase sounds wrong in every voice. Such a lesson is not made."""
 
 
 def ssml(py, z, text):
@@ -139,7 +140,7 @@ def check(root, clips, lines):
 def prepare_audio(root, blocks, checkpoint=None):
     lines = {z: row for z, row in script(blocks).items() if not path_for(root, z).exists()}
     todo, wrong = dict(lines), {}
-    for turn in (0, 1):
+    for turn in range(3):
         # A few phrases at a time: a restarted worker keeps what is already checked.
         names = list(todo)
         for part in (names[i : i + 12] for i in range(0, len(names), 12)):
