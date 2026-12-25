@@ -36,6 +36,8 @@ class Line:
     speaker: str = "orpheus"
     echo: int = 0
     woman: bool = False  # the second Chinese voice, in the talks of written lessons
+    pace: float = 0  # speed of the Chinese voice in a written lesson, 0 is the old speed
+    card: object = None  # the word on the screen while the English voice explains it
 
 
 SAME = "Match the same tone on this new sound."
@@ -83,7 +85,8 @@ def meaning(p, whole=False):
     if whole and does(p.gloss):
         return f"This word {does(p.gloss)}."
     if whole and len(p.hanzi) < 5 and gloss.lower().split()[-1] in SMALL:
-        return "This word means " + ("to " if gloss.startswith("be ") else "") + gloss + "."
+        # The voice makes a pause before the quotation marks, see directed.breathe.
+        return "This word means “" + ("to " if gloss.startswith("be ") else "") + gloss + "”."
     if whole and gloss.startswith("be "):
         gloss = "to " + gloss
     return gloss[0].upper() + gloss[1:] + "."
@@ -196,7 +199,7 @@ def lesson_script(n, u, *, paired=True):
 
     def ask(text, p):
         if method and does(p.gloss):
-            text = f"Say it in Chinese. The word that {does(p.gloss)}."
+            text = f"The word that {does(p.gloss)}."
         return [Line(text, "question", 4.5, speaker="luna"), say(p)]
 
     def translate(p):

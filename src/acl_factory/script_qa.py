@@ -27,7 +27,7 @@ def ordered(blocks, u, layout, cues):
 
     said = lambda i: {x.phrase for x in blocks[i] if x.phrase and x.phrase not in cues}  # noqa: E731
     one, two = map(set, u.scenes)
-    if [x.text.split(". ", 1)[1] for x in blocks[0] if x.style == "plan"] != [g + "." for g in goals(u)]:
+    if [x.text.split(", ", 1)[1].lower() for x in blocks[0] if x.style == "plan"] != [g.lower() + "." for g in goals(u)]:
         raise ValueError("lesson without a plan")
     if [x.phrase for x in blocks[layout.keys] if x.phrase] != list(keys(u)):
         raise ValueError("lesson without a summary")
@@ -129,7 +129,7 @@ def audit(n, blocks, u, *, paired=True):
         raise ValueError("missing phrase")
     standalone = max(counts.values())
     # Beginner lessons add one hearing of a sentence right after its new words.
-    if standalone > (7 if layout else 5 if closed else 4):
+    if standalone > (9 if layout else 5 if closed else 4):
         raise ValueError(f"isolated repetition {n} {standalone}")
     words = {p.hanzi for p in u.words}
     if words != {x.text for i in words_in for x in blocks[i] if x.phrase and x.style != "context"}:

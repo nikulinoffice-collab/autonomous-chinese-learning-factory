@@ -22,6 +22,42 @@ def key(line):
     )
 
 
+def slower(pace):
+    """Every line to repeat is heard twice: at the pace of the level, then this much slower. Beginners get more help."""
+    return 0.7 if pace < 0.89 else 0.82
+
+
+def aloud(text):
+    """Quotation marks are for the eye, the voice gets a colon."""
+    return text.replace(" “", ": ").replace("”", "")
+
+
+def breathe(data, line, rest=0.4):
+    """This word means, a real pause, you. The voice alone runs over the quotation marks."""
+    import numpy as np
+
+    from .motion import alignment
+
+    x = np.frombuffer(data, dtype="<i2")
+    before = len(line.text.split("“")[0].split())
+    rms, edges = alignment(data, line)
+    # The quietest moment near the border between the two words, 10 ms a step.
+    a, b = max(1, edges[before] - 18), min(len(rms) - 1, edges[before] + 18)
+    quiet = np.convolve(rms, np.ones(3) / 3, "same")
+    k = a + int(np.argmin(quiet[a:b]))
+    left = right = k
+    while left > 0 and rms[left - 1] < 0.04 * rms.max():
+        left -= 1
+    while right < len(rms) - 1 and rms[right + 1] < 0.04 * rms.max():
+        right += 1
+    more = max(0, round(rest * RATE) - (right - left) * 240)
+    cut, fade = k * 240 + 120, np.linspace(1, 0, 96)
+    head, tail = x[:cut].astype(float), x[cut:].astype(float)
+    head[-96:] *= fade
+    tail[:96] *= fade[::-1]
+    return np.concatenate([head, np.zeros(more), tail]).astype("<i2").tobytes()
+
+
 def prepare(root, n, blocks, *, cloud=True):
     from .recovery import current, digest
     from .yunxi import path_for, prepare_audio, script
@@ -34,7 +70,7 @@ def prepare(root, n, blocks, *, cloud=True):
     if job:
         job.mark("yunxi")
         for text, (py, marks, *who) in chinese.items():
-            cache = "pcm-" + digest((("xiaoxiao/" if who else "yunxi/") + marks + "/" + py).encode())
+            cache = "pcm-" + digest(((f"{who}/" if who else "yunxi/") + marks + "/" + py).encode())
             saved = job.load(cache)
             if saved is None:
                 missing[text] = cache
@@ -61,7 +97,7 @@ def prepare(root, n, blocks, *, cloud=True):
             normal = speak("z", line.text, False)
             data = normal
             if line.style == "slow":
-                data = speak("z", line.text, True)
+                data = speak("z", line.text, True, *([slower(line.pace)] if line.pace else []))
                 if contour_error(normal, data) > 1:
                     # Use the verified normal take if stretching shifts voiced pitch.
                     data = normal
@@ -70,9 +106,10 @@ def prepare(root, n, blocks, *, cloud=True):
             inputs[path.name] = line
     if job:
         job.mark("aura")
-    clips = aura.synthesize([(v.speaker, v.text) for v in inputs.values()])
+    clips = aura.synthesize([(v.speaker, aloud(v.text)) for v in inputs.values()])
     for filename, v in inputs.items():
-        (root / filename).write_bytes(clips[v.speaker, v.text])
+        clip = clips[v.speaker, aloud(v.text)]
+        (root / filename).write_bytes(breathe(clip, v) if "“" in v.text else clip)
     return True
 
 
@@ -102,8 +139,10 @@ def revise(job, issue, stuck=False):
 def spoken(line):
     """Seconds of a clip: Yunxi on 120 real phrases, English on 670 recordings of a real voice."""
     if not line.phrase:
-        return 0.36 + 0.058 * len(line.text)
-    return (0.47 + 0.153 * len(line.text)) / (0.82 if line.style == "slow" else 1)
+        return 0.36 + 0.058 * len(line.text) + (0.3 if "“" in line.text else 0)
+    pace = getattr(line, "pace", 0)
+    speech = (0.47 + 0.153 * len(line.text)) * (0.89 / pace if pace else 1)
+    return speech / ((slower(pace) if pace else 0.82) if line.style == "slow" else 1)
 
 
 def least(block, i):

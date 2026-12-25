@@ -145,7 +145,7 @@ def test_not_every_story_ends_with_a_joke():
 
 
 def test_the_owner_has_read_only_what_did_not_change():
-    assert [n for n, x in LESSONS.items() if "read" in x and x["read"] == written.seal(x)] == list(range(1, 11))
+    assert [n for n, x in LESSONS.items() if "read" in x and x["read"] == written.seal(x)] == list(range(2, 11))  # the rule of the first one changed
     assert not any("read" in x for n, x in LESSONS.items() if n > 10)
 
 

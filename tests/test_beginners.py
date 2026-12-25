@@ -1,0 +1,93 @@
+"""The owner after the third trial video, December 25: the Chinese is too fast for the first lessons, long lines are
+to be heard fast and slow, and in "This word means you" the voice made no pause before "you"."""
+
+import re
+from dataclasses import replace
+
+import numpy as np
+import pytest
+
+from acl_factory import art, directed, order, yunxi
+from acl_factory.lesson_v2 import Line, lesson_script
+from test_free_length import unit_of
+from test_written_lessons import LESSONS
+
+
+@pytest.fixture
+def unit(monkeypatch):
+    return unit_of(monkeypatch)
+
+
+def phrases(blocks):
+    return [x for b in blocks for x in b if x.phrase]
+
+
+def test_beginners_hear_slower_chinese(unit):
+    pace = []
+    for level in range(1, 7):
+        said = phrases(lesson_script(1, replace(unit, plan={**unit.plan, "level": level})))
+        assert len({x.pace for x in said}) == 1
+        pace.append(said[0].pace)
+    assert pace == sorted(pace) and pace[0] == 0.7 and pace[-1] == 0.89
+    # A released lesson is restored with the old speed.
+    old = phrases(lesson_script(1, replace(unit, plan={k: v for k, v in unit.plan.items() if k != "method"})))
+    assert {x.pace for x in old} == {0} and all(len(row) == 2 for row in yunxi.script([old]).values())
+
+
+def test_every_line_to_repeat_is_heard_at_two_speeds(unit):
+    for i in order.TALKS.repeat[:2]:
+        said = [x for x in lesson_script(1, unit)[i] if x.phrase]
+        assert [x.style for x in said] == ["model", "slow"] * 4 and [x.text for x in said[::2]] == [x.text for x in said[1::2]]
+        for one, two in zip(said[::2], said[1::2], strict=True):
+            assert directed.spoken(two) > 1.4 * directed.spoken(one)
+
+
+def test_the_translation_stands_apart_from_the_explanation(unit):
+    """A real silence before the quoted word, whatever voice reads the line."""
+    line = next(x for b in lesson_script(1, unit) for x in b if x.text == "This word means “you”.")
+    assert line.card.hanzi == "你" and directed.aloud(line.text) == "This word means: you."
+    t = np.arange(24000 * 1.2) / 24000
+    voice = 9000 * np.sin(2 * np.pi * 180 * t) * (0.6 + 0.4 * np.sin(2 * np.pi * 4 * t))
+    out = np.frombuffer(directed.breathe(voice.astype("<i2").tobytes(), line), "<i2")
+    quiet = np.abs(out) < 1
+    longest = max(len(x) for x in re.findall("1+", "".join("1" if q else "0" for q in quiet)))
+    assert longest >= 0.38 * 24000 and len(out) <= len(voice) + 0.4 * 24000
+    assert np.abs(out[-6000:]).max() > 1000 and np.abs(out[:6000]).max() > 1000
+
+
+def test_the_screen_shows_the_word_while_it_is_explained(unit, monkeypatch):
+    monkeypatch.setattr(art, "SYL", {p.hanzi: p.pinyin.split() for p in (*unit.approved, *order.cues(unit))})
+    explained = [x for b in lesson_script(1, unit) for x in b if x.card]
+    assert {p.hanzi for p in unit.new} <= {x.card.hanzi for x in explained}
+    seen = []
+    monkeypatch.setattr(art, "vocab", lambda d, p, *a: seen.append((p.hanzi, a[-1])))
+    for name, value in (("LAYOUT", order.TALKS), ("PLAN", order.goals(unit)), ("KEYS", order.keys(unit)), ("CURRENT_TITLE", unit.scene)):
+        monkeypatch.setattr(art, name, value)
+    art.base.cache_clear()
+    for x in explained:
+        art.frame(1, 2, x, 0.5, False, 1, 1, -1, 0, False, None, 1, True)
+    art.base.cache_clear()
+    assert seen == [(x.card.hanzi, x.text) for x in explained]
+
+
+def test_the_screen_shows_the_tone_that_is_heard(unit):
+    hello, tired = order.hello(), next(p for p in unit.scenes[1] if p.hanzi == "我也很累")
+    assert art.heard(hello, hello.pinyin.split()) == [2, 3]
+    assert art.heard(tired, tired.pinyin.split())[-1] == 4
+
+
+def test_the_first_lesson_explains_tones_and_the_word_before_a_feeling(unit):
+    first = lesson_script(1, unit)
+    assert [x.text for x in first[0] if x.phrase][:4] == ["妈", "麻", "马", "骂"]
+    words = [x.text for x in first[2] if x.phrase]
+    assert words.index("你") < words.index("好") < words.index("叫")
+    rule = [x.text for x in first[8]]
+    assert rule[1] == "我很累你呢" and "Use this word before a feeling, where English says am or is." in rule
+    assert [p.hanzi for p in unit.examples] == ["我很好", "王芳很累"]
+
+
+def test_only_a_question_about_the_learner_is_put_to_him():
+    asked = [z for x in LESSONS if "talks" in x for talk in x["talks"] for z, _ in talk if z.endswith("？")]
+    own = [z for z in asked if order.OWN.search(re.sub("[，。？！、]", "", z)) and not order.OTHERS.search(z)]
+    assert {"你好，你叫什么？", "我很累，你呢？", "你喜欢跑步吗？"} <= {*own}
+    assert not {"坐新地铁怎么去你家？", "你喜欢新买的椅子吗？", "明天你有时间吗？", "王芳，你好吗？"} & {*own}

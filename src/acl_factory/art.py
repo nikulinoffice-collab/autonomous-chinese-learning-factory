@@ -13,8 +13,8 @@ from PIL import Image, ImageDraw, ImageFont
 from . import order
 from .lesson_v2 import TITLES
 from .pathway import lesson_at, slot
-from .punctuation import beside, shown
-from .tones import tone
+from .punctuation import beside, clauses, shown
+from .tones import pronounced, tone
 
 INK = "#18294A"
 PAPER = "#FFF6E5"
@@ -386,7 +386,7 @@ def plan_card(d, text):
     label(d, (394, 222), "In this lesson you will", 34, INK, limit=600)
     gap = 118 if len(PLAN) < 3 else 98
     for k, goal in enumerate(PLAN):
-        now = text.split(". ", 1)[1] == goal + "."
+        now = text.split(", ", 1)[1].lower() == goal.lower() + "."
         y = 318 + k * gap
         d.rounded_rectangle((80, y - gap * 0.42, 708, y + gap * 0.42), 20, "#FFF1C8" if now else "#F4F1EA")
         dot(d, 122, y, 24, CORAL if now else TEAL)
@@ -584,7 +584,7 @@ def brush(d, ch, x, y, size, progress, color):
         dot(d, u + 26, v - 33, 5, GOLD)
 
 
-def two_rows(d, p, syllables, marks, active):
+def two_rows(d, p, syllables, marks, active, tones):
     """A long sentence breaks at its pause, or in the middle. Colors alone show the tones."""
     count = len(syllables)
     pauses = [j + 1 for j, m in enumerate(marks[:-1]) if m and j < 8 and count - j <= 9]
@@ -595,7 +595,7 @@ def two_rows(d, p, syllables, marks, active):
         row = j >= cut
         length, place = (count - cut, j - cut) if row else (cut, j)
         x, y = 394 + (place - (length - 1) / 2) * spacing, 252 + 150 * row
-        color = TONES[tone(syl)]
+        color = TONES[tones[j]]
         if active == j:
             d.rounded_rectangle((x - spacing * 0.47, y - 52, x + spacing * 0.47, y + 86), 16, "#FFF1C8")
         label(d, (x, y), ch, size, color)
@@ -613,16 +613,39 @@ def two_rows(d, p, syllables, marks, active):
         label(d, (394, 579), p.gloss, 40, INK, limit=592)
 
 
-def vocab(d, p, active, stroke, anim):
+def heard(p, syllables):
+    """The tones that the voice says, clause by clause like yunxi.tokens: 你 rises in 你好. 0 is a light syllable."""
+    tones, at = [], 0
+    for part, _ in clauses(shown(p)):
+        tones += pronounced(" ".join(syllables[at : at + len(part)]), part)
+        at += len(part)
+    return [t % 5 for t in tones] if len(tones) == len(syllables) else [tone(s) for s in syllables]
+
+
+def note_rows(d, text):
+    """What the voice explains about the word above it."""
+    # The Chinese font draws the curly quotation marks as wide as a character.
+    text = text.replace("“", '"').replace("”", '"')
+    words = text.split()
+    cut = len(words)
+    if width(text, 34) > 592:
+        cut = min(range(1, cut), key=lambda j: abs(width(" ".join(words[:j]), 30) - width(" ".join(words[j:]), 30)))
+    rows = [r for r in (" ".join(words[:cut]), " ".join(words[cut:])) if r]
+    for j, row in enumerate(rows):
+        label(d, (394, 582 + (j - (len(rows) - 1) / 2) * 42), row, 34, INK, limit=592)
+
+
+def vocab(d, p, active, stroke, anim, note=None):
     syllables = SYL[p.hanzi]
+    tones = heard(p, syllables)
     count = len(syllables)
     marks = beside(p)
     if count > 9:
-        return two_rows(d, p, syllables, marks, active)
+        return two_rows(d, p, syllables, marks, active, tones)
     spacing = min(207, 617 // count)
     for j, (ch, syl) in enumerate(zip(p.hanzi, syllables, strict=True)):
         x = 394 + (j - (count - 1) / 2) * spacing
-        t = tone(syl)
+        t, written = tones[j], tone(syl)
         color = TONES[t]
         if active == j:
             d.rounded_rectangle(
@@ -646,14 +669,17 @@ def vocab(d, p, active, stroke, anim):
         pts = [(x + min(74, spacing - 12) * (u - 0.5), 452 + v) for u, v in CURVES[t]]
         d.line(pts, "#D6DEDF", 5)
         trace_path(d, pts, anim if j == active else 1, color, 5)
+        name = f"{written} → {t}" if t and written and t != written else str(t)
         label(
             d,
             (x, 517),
-            "TONE " + str(t) if t else "LIGHT",
+            ("TONE " + name if width("TONE " + name, 18) <= spacing - 8 else name) if t else "LIGHT",
             18,
             color,
             limit=spacing - 8,
         )
+    if note:
+        return note_rows(d, note)
     label(d, (394, 579), p.gloss, 40, INK, limit=592)
 
 
@@ -751,7 +777,7 @@ def frame(
         d.arc((309, 225, 479, 395), -90, -90 + 360 * ratio, MINT, 12)
         label(d, (394, 304), str(max(1, math.ceil(remain))), 72, WHITE)
         story = LAYOUT is order.STORY
-        label(d, (394, 458), "What did you hear?" if line.hidden else "Your turn!", 45)
+        label(d, (394, 458), "What did you hear?" if line.hidden else "Say it in Chinese" if LAYOUT and line.style == "question" else "Your turn!", 45)
         hint = ("Answer in Chinese" if story else "Say it in English") if line.hidden else "Speak out loud"
         if line.style == "question" and not line.hidden:
             hint = line.text
@@ -775,6 +801,8 @@ def frame(
             pill(d, x, 320 - h, 12, 2 * h, TEAL if j % 3 else CORAL)
         label(d, (394, 465), "Listen closely", 52)
         label(d, (394, 541), "Answer the question." if LAYOUT is order.STORY else "Meaning first. No hints.", 29, TEAL)
+    elif line.card:
+        vocab(d, line.card, -1, None, 1, line.text)
     elif line.style == "plan" and PLAN:
         plan_card(d, line.text)
     elif line.style == "recap" and KEYS:
@@ -786,7 +814,7 @@ def frame(
         label(
             d,
             (394, 581),
-            "Answer in Mandarin"
+            ("Say it in Chinese" if LAYOUT else "Answer in Mandarin")
             if line.style == "question"
             else "Listen and repeat"
             if line.gap >= 4

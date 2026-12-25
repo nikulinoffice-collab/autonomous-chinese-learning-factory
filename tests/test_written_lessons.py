@@ -174,6 +174,7 @@ def test_the_factory_takes_the_written_lessons_without_a_model(factory):
 def test_the_commas_reach_the_voice(factory):
     from acl_factory import punctuation
 
+    factory.setattr(written, "seal", lambda x: x.get("read"))  # the first lesson waits for the owner
     unit = memory.approved(Job([]))[0]
     assert punctuation.shown(unit.scenes[0][1]) == "我叫王芳，你呢？"
 
@@ -188,6 +189,7 @@ def test_a_lesson_the_owner_has_not_read_waits(factory):
 
 
 def test_a_text_that_did_not_fit_is_not_voiced_again(factory):
+    factory.setattr(written, "seal", lambda x: x.get("read"))  # the first lesson waits for the owner
     job = Job([])
     memory.approved(job)
     for issue in ("section overflow 7 -8", "section overflow 3 -8"):

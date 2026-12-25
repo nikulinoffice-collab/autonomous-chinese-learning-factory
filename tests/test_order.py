@@ -21,19 +21,24 @@ def test_the_first_lesson_goes_step_by_step(unit):
     blocks = lesson_script(1, unit)
     one, two = ([p.hanzi for p in talk] for talk in unit.scenes)
     heard = [[x.text for x in b if x.phrase and x.echo != 1] for b in blocks]
-    assert heard[1] == heard[3] == heard[4] == one and heard[5] == heard[7] == heard[9] == two
+    assert heard[1] == heard[3] == one and heard[5] == heard[7] == two
+    # Each part ends with the whole talk once more and a question to the learner himself.
+    assert heard[4] == [*one, *one, one[0]] and heard[9] == [*two, *two, two[1]]
     # The words of a talk come right after it, none of the other talk before its turn.
     assert {"叫", "什么", "我", "呢"} <= {*heard[2]} and not {"累", "也", "休息"} & {*heard[2]} and {"累", "也", "休息"} <= {*heard[6]}
-    assert heard[0] == ["你好", "你好"]  # the first word of the course, nothing to review yet
+    assert heard[0] == ["妈", "麻", "马", "骂", "你好", "你好"]  # the four tones and the first word of the course
     said = [x.text for x in blocks[0] if not x.phrase]
-    assert "First. Learn each other's names." in said and "Second. Ask how someone is." in said
+    assert "First, learn each other's names." in said and "Second, ask how someone is." in said
     assert heard[11] == [*one[:2], *two[:2]]
     assert order.TALKS.titles[4] == "Part 1: Speak" and len({*order.TALKS.titles}) == len({*order.STORY.titles}) == 12
 
 
 def test_a_lesson_uses_only_three_commands(unit):
-    asked = {x.text.split(". ")[0] for b in lesson_script(1, unit) for x in b if x.style == "question"}
-    assert asked == {"Say it in Chinese"}
+    for block in lesson_script(1, unit):
+        said = [x for x in block if not x.phrase]
+        # The command comes once, before the first question of a step, then only what to say.
+        commands, asked = [k for k, x in enumerate(said) if order.SAY in x.text], [k for k, x in enumerate(said) if x.style == "question"]
+        assert len(commands) == bool(asked) and (not asked or commands[0] < asked[0])
 
 
 def test_mixed_talks_are_refused(unit):
@@ -84,7 +89,7 @@ def test_two_people_have_two_voices(unit):
     said = {x.text: x.woman for b in lesson_script(1, unit) for x in b if x.phrase}
     assert [said[p.hanzi] for talk in unit.scenes for p in talk] == [False, True, False, True, False, True, False, True]
     rows = yunxi.script(lesson_script(1, unit))
-    assert rows["我叫王芳你呢"][2:] == ["woman"] and rows["我叫李明"][2:] == [] and rows["累"][2:] == []
+    assert rows["我叫王芳你呢"][2:] == [True, 0.7] and rows["我叫李明"][2:] == rows["累"][2:] == [False, 0.7]
     from types import SimpleNamespace
 
     talk = [SimpleNamespace(hanzi=re.sub("[，？。！]", "", z), author=z, gloss="Yes.") for z in ("您好，请问您姓什么？", "这是我的姓名，李明。", "我叫王芳，是经理。", "很高兴认识您！")]
