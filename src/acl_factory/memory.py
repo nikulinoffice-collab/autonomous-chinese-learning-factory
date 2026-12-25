@@ -183,6 +183,7 @@ def approved(job):
                 "script_qa.py",
                 "memory.py",
                 "written.py",
+                "tale.py",
             )
         )
     ).hexdigest()
@@ -235,7 +236,7 @@ def approved(job):
         "trace": trace,
         # What the lesson was reviewed with. A later version may choose other words to repeat.
         "review": [[p.hanzi, p.pinyin, p.gloss] for p in u.review],
-        "marks": {p.hanzi: p.author for p in u.sentences if p.author},
+        "marks": {p.hanzi: p.author for p in u.sentences + u.recall + u.questions if p.author},
     }
     value["binding17"] = binding(n, job.history, plan, value["body"], trace, source, sealed(value))
     job.call("approve", value=value)

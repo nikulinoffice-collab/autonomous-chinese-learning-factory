@@ -9,6 +9,7 @@ from pathlib import Path
 
 AUTHOR, READER = "claude", "owner"
 READ = ("title", "talks", "grammar", "examples", "homework")  # what the owner reads
+MORE = ("recall", "questions")  # and this, where a lesson has it
 
 
 @lru_cache(1)
@@ -25,7 +26,7 @@ def seal(lesson):
     """Stands in the file as "read" once the owner has read the lesson."""
     from .staged import digest
 
-    return digest([lesson[k] for k in READ])[:16]
+    return digest([lesson[k] for k in (*READ, *(k for k in MORE if k in lesson))])[:16]
 
 
 def stop(job, why):
@@ -34,13 +35,24 @@ def stop(job, why):
     raise ValueError(why.replace("_", " "))
 
 
+def extra(lesson):
+    """Sentences outside the two talks: old words in new sentences, questions about the story and their answers."""
+    return [row for k in MORE for row in lesson.get(k, ())]
+
+
+def method(lesson, plan):
+    """What the plan of a written lesson adds, see tale.py."""
+    out = {"method": 2} | {k: lesson[k] for k in MORE if k in lesson}
+    return out | ({"tale": True} if "questions" in lesson else {})
+
+
 def body_of(lesson, api):
     """The lesson in the form of the factory, and the pauses of its lines."""
     from . import agents, draft, punctuation, starter
 
     rows = [row for talk in lesson["talks"] for row in talk]
     state = {"body": {}, "marks": {}}
-    punctuation.keep(state, {"dialogs": rows, "examples": lesson["examples"]})
+    punctuation.keep(state, {"dialogs": rows, "examples": [*lesson["examples"], *extra(lesson)]})
     plain = lambda pairs: [[agents.normalize_hanzi(agents.join_clauses(z), 1, 40), e] for z, e in pairs]  # noqa: E731
     dialogs = plain(rows)
     if starter.recalls(api.course_plan):
@@ -57,7 +69,8 @@ def body_of(lesson, api):
 
 def take(n, api, review):
     """The unit, its source and its trace, as staged.produce returns them. None when this lesson is not written yet."""
-    from . import staged
+    from . import staged, tale
+    from .memory import index
 
     job = api.job
     lesson = lessons().get(api.course_plan["step"] + 1)
@@ -65,7 +78,10 @@ def take(n, api, review):
         return None
     if lesson.get("read") != seal(lesson):
         stop(job, "unread_lesson")
+    api.course_plan |= method(lesson, api.course_plan)
     body, marks = body_of(lesson, api)
+    if lesson.get("recall"):
+        review = tale.recalled(lesson["recall"], index(job.history), {z for z, _ in body["words"]})
     if (job.state.get("correction") or {}).get("prior") == body:
         stop(job, "written_lesson_length")  # the recorded voice did not fit, the same text would not fit again
     s = {

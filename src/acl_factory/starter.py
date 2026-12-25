@@ -16,7 +16,14 @@ from . import course_map, hsk
 # so up to MOST are accepted instead of writing both talks again.
 LEAST, ASKED, MOST = 6, 8, 12
 UNSAID = 2  # words that no line of the talks has. The check of the lesson allows as many, the examples of the rule bring them.
-WORDS = range(LEAST, MOST + 1)
+# A written lesson from HSK 4 on may bring fewer, so that the old words come back more often.
+WORDS = range(4, MOST + 1)
+
+
+def wanted(plan):
+    """A model is still asked for six: only the lessons written ahead spread their words over the course."""
+    return WORDS if plan and plan.get("method") == 2 else range(LEAST, MOST + 1)
+
 
 # Everyday beginner words, easiest first. A lesson may choose from the first open ones,
 # so numbers and shopping cannot appear before a greeting.

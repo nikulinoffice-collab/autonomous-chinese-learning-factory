@@ -169,7 +169,7 @@ def layout(role, p, n=0):
         return "examples", 2
     if starter.recalls(p):
         return "words", n  # its talks bring them, nobody is asked for a list
-    return "words", n if n in starter.WORDS else max(starter.LEAST, min(starter.ASKED, p.get("preferred") or 6))
+    return "words", n if n in starter.wanted(p) else max(starter.LEAST, min(starter.ASKED, p.get("preferred") or 6))
 
 
 def reopen(s, role, actions):

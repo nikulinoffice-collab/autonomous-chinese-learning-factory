@@ -27,6 +27,8 @@ class Unit:
     review: tuple
     scene: str
     plan: dict | None = None
+    recall: tuple = ()  # new sentences with old words
+    questions: tuple = ()  # question, answer, question, answer
 
     @property
     def sentences(self):
@@ -34,7 +36,11 @@ class Unit:
 
     @property
     def approved(self):
-        return self.words + self.sentences + self.review
+        from .tale import CUES, cue, told
+
+        # Old words come back inside sentences, so they are not said alone.
+        old = self.recall + self.questions if self.recall else self.review
+        return self.words + self.sentences + old + (tuple(map(cue, CUES)) if told(self.plan) else ())
 
 
 def english(s, limit):
@@ -206,6 +212,7 @@ def parse(raw, review, plan=None, marks=None):
         raise ValueError("schema")
 
     from .punctuation import marked, voiced
+    from .tale import ENGLISH, phrases, told
 
     if plan and isinstance(obj["words"], list) and all(isinstance(r, list) and len(r) == 2 for r in obj["words"]):
         from .course_engine import with_words
@@ -229,7 +236,7 @@ def parse(raw, review, plan=None, marks=None):
                 z = normalize_hanzi(z, 1 if word else 2, 4 if word else 8)
             if word and plan and z in plan["meanings"]:
                 g = plan["meanings"][z]
-            words = 5 if word else ENGLISH_WORDS if plan else 8
+            words = 5 if word else ENGLISH if told(plan) else ENGLISH_WORDS if plan else 8
             g = english(g, words)
             pauses = "" if word else (marks or {}).get(z, "")
             out.append(Phrase(z, voiced(marked(z, g, pauses), reading(z)), g, pauses))
@@ -246,6 +253,7 @@ def parse(raw, review, plan=None, marks=None):
         review,
         english(obj["scene"], 6),
         plan,
+        *(phrases((plan or {}).get(k, ()), marks) for k in ("recall", "questions")),
     )
     if plan and plan.get("policy") == 152:
         from .staged import validate_complete

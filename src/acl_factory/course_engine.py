@@ -306,7 +306,8 @@ def evidence(u, p):
     entry = course_map.lesson(p["step"] + 1) or {}
     sounds = Counter(str(tone(s)) for x in u.words for s in x.pinyin.split())
     return dict(
-        p,
+        # The sentences stay with the approved lesson, the history needs only the words.
+        {k: v for k, v in p.items() if k not in ("recall", "questions")},
         grammar=u.rule,
         upcoming={
             k: following[k]

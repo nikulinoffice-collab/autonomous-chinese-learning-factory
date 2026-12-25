@@ -4,6 +4,8 @@ import json
 import re
 from pathlib import Path
 
+from . import tale
+
 
 def compact(obj):
     return json.dumps(obj, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
@@ -58,4 +60,6 @@ def decode(raw):
 def bounds(field, plan):
     if field == "words":
         return 1, 4
+    if tale.told(plan) and field == "dialogs":
+        return 4, tale.LINE
     return (1 if field == "dialogs" else 2), min(16, plan["limit"] + 2)

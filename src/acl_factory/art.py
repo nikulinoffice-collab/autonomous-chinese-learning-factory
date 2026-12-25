@@ -10,6 +10,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageFont
 
+from . import tale
 from .lesson_v2 import TITLES
 from .pathway import lesson_at, slot
 from .punctuation import beside
@@ -30,10 +31,12 @@ SYL = {}
 CURRENT_TITLE = None
 CURRENT_THEME = None
 GREETING = False
+CHAPTERS = TITLES
 
 
 def register(u):
-    global CURRENT_TITLE, CURRENT_THEME, GREETING
+    global CURRENT_TITLE, CURRENT_THEME, GREETING, CHAPTERS
+    CHAPTERS = tale.TITLES if tale.told(getattr(u, "plan", None)) else TITLES
     CURRENT_TITLE = u.scene if getattr(u, "plan", None) else None
     CURRENT_THEME = theme_for(u) if CURRENT_TITLE else None
     GREETING = bool(CURRENT_TITLE and GREET.search(CURRENT_TITLE.lower()))
@@ -381,7 +384,7 @@ def base(n, i):
     d.rounded_rectangle((49, 103, 739, 643), 40, WHITE)
     pill(d, 78, 129, 64, 43, INK)
     label(d, (110, 149), f"{i + 1:02}", 23, WHITE)
-    label(d, (160, 149), TITLES[i].upper(), 23, TEAL, "lm")
+    label(d, (160, 149), CHAPTERS[i].upper(), 23, TEAL, "lm")
     for j in range(12):
         pill(
             d,
@@ -547,7 +550,14 @@ def two_rows(d, p, syllables, marks, active):
             low = 0.2 if marks[j] in "，。" else 0.05
             label(d, (x + size * 0.47, y + size * low), marks[j], 40, INK, "lm")
         label(d, (x, y + 62), syl, 30, color, limit=spacing - 4)
-    label(d, (394, 579), p.gloss, 40, INK, limit=592)
+    if width(p.gloss, 28) > 592:
+        # A long translation takes two rows, one row would be too small for a phone.
+        words = p.gloss.split()
+        half = min(range(1, len(words)), key=lambda j: abs(width(" ".join(words[:j]), 30) - width(" ".join(words[j:]), 30)))
+        label(d, (394, 562), " ".join(words[:half]), 34, INK, limit=592)
+        label(d, (394, 602), " ".join(words[half:]), 34, INK, limit=592)
+    else:
+        label(d, (394, 579), p.gloss, 40, INK, limit=592)
 
 
 def vocab(d, p, active, stroke, anim):
@@ -681,8 +691,9 @@ def frame(
         d.ellipse((300, 216, 488, 404), fill=INK)
         d.arc((309, 225, 479, 395), -90, -90 + 360 * ratio, MINT, 12)
         label(d, (394, 304), str(max(1, math.ceil(remain))), 72, WHITE)
+        story = CHAPTERS is tale.TITLES
         label(d, (394, 458), "What did you hear?" if line.hidden else "Your turn!", 45)
-        hint = "Say it in English" if line.hidden else "Speak out loud"
+        hint = ("Answer in Chinese" if story else "Say it in English") if line.hidden else "Speak out loud"
         if line.style == "question" and not line.hidden:
             hint = line.text
         if width(hint, 25) > 590:
@@ -704,7 +715,7 @@ def frame(
             h = 10 + abs(math.sin(j * 0.73 + mouth)) * (68 - abs(10 - j) * 4)
             pill(d, x, 320 - h, 12, 2 * h, TEAL if j % 3 else CORAL)
         label(d, (394, 465), "Listen closely", 52)
-        label(d, (394, 541), "Meaning first. No hints.", 29, TEAL)
+        label(d, (394, 541), "Answer the question." if CHAPTERS is tale.TITLES else "Meaning first. No hints.", 29, TEAL)
     elif line.phrase:
         vocab(d, line.phrase, active, stroke, anim)
     else:

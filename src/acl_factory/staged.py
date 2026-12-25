@@ -9,7 +9,7 @@ from copy import deepcopy
 from . import agents as a
 from . import course_engine as course
 from . import model_routing as routes
-from . import dialogue_generation, draft, free_routes, punctuation, readings, script_state, section_repair, starter, story, talk, variants
+from . import dialogue_generation, draft, free_routes, punctuation, readings, script_state, section_repair, starter, story, tale, talk, variants
 from .gateway import Denied
 from .repair import bounds, compact, decode
 
@@ -69,7 +69,7 @@ def normalize(body, p, review, known, history=(), read=False):
         except ValueError:
             errors[key] = f"unique English {lo}-{hi} words"
     for key, counts in (
-        ("words", (course.RECALLED if "dialogs" in body else range(course.RECALLED[-1] + 1)) if recalls else starter.WORDS),
+        ("words", (course.RECALLED if "dialogs" in body else range(course.RECALLED[-1] + 1)) if recalls else starter.wanted(p)),
         ("dialogs", (8,)),
         ("examples", (2,)),
     ):
@@ -102,7 +102,7 @@ def normalize(body, p, review, known, history=(), read=False):
                         raise ValueError(readings.UNCLEAR % unclear)
                 g = a.english(
                     clean(row[1]),
-                    5 if key == "words" else story.ENGLISH_WORDS,
+                    5 if key == "words" else tale.ENGLISH if tale.told(p) else story.ENGLISH_WORDS,
                 )
                 fixed.append([z, g])
                 local.add(z)
@@ -116,7 +116,7 @@ def normalize(body, p, review, known, history=(), read=False):
                     continue
                 if sum(len(z) >= 2 and z not in isolated for z, g in group) < 2:
                     errors[f"dialogs[{start}]"] = "need two substantive turns per scene"
-                if sum(len(z) for z, g in group) > 4 * p["limit"]:
+                if not tale.told(p) and sum(len(z) for z, g in group) > 4 * p["limit"]:
                     errors[f"dialogs[{start}]"] = "shorten scene"
             if None not in fixed and "words" in valid:
                 words = {x[0] for x in valid["words"]}
@@ -225,7 +225,7 @@ def compose(n, state, api, review):
 
     p = api.course_plan
     body = validate_complete(state["body"], p, review, api.history, api.verified, section_repair.settled(api))
-    if starter.recalls(p):
+    if starter.recalls(p) and not p.get("recall"):
         # The talks chose the words of the lesson, so the warm-up takes others.
         review = course.select_due(n, api.history, 7, {z for z, _ in body["words"]})
     u = a.parse(compact(body), review, p, state.get("marks"))

@@ -90,7 +90,7 @@ def teaching_pairs(blocks):
         blocks[i] = result
 
 
-def word_then_sentence(u, say):
+def word_then_sentence(u, say, ask):
     """Explain each new word alone, then play the full sentence that uses it."""
     out = [Line("New words first, then the whole sentence.")]
     for fresh, sentence in groups(u.words, u.sentences):
@@ -102,6 +102,9 @@ def word_then_sentence(u, say):
             Line(sentence.gloss, "story", speaker="luna", optional=True),
             replace(say(sentence), style="context"),
         ]
+    # Fewer than six words leave time to recall them at once.
+    for p in u.words[: 2 * max(0, 6 - len(u.words))]:
+        out += ask("What was this? " + p.gloss, p)
     return out
 
 
@@ -157,6 +160,16 @@ def lesson_script(n, u, *, paired=True):
     def translate(p):
         return ask("Say it in Mandarin. " + p.gloss, p)
 
+    from . import tale
+
+    if tale.told(u.plan):
+        blocks = tale.script(n, u, say, ask)
+        teaching_pairs(blocks)
+        from .script_qa import audit
+
+        audit(n, blocks, u, paired=paired)
+        return blocks
+
     def exchange(scene):
         return [say(p, mia=j % 2 == 1) for j, p in enumerate(scene)]
 
@@ -174,7 +187,13 @@ def lesson_script(n, u, *, paired=True):
         *exchange(first),
         extra("Which words did you recognize?"),
     ]
-    if u.review:
+    method = u.plan and u.plan.get("method") == 2
+    drill = tale.tone_drill(u, say, ask) if method and u.plan["level"] == 1 else None
+    if drill:
+        blocks[2] = drill
+    elif u.recall:
+        blocks[2] = [Line("Old words in new sentences."), *(x for p in u.recall[:2] for x in ask("Translate. " + p.gloss, p))]
+    elif u.review:
         blocks[2] = [
             Line(
                 copy["warmup"]
@@ -297,7 +316,7 @@ def lesson_script(n, u, *, paired=True):
     pool = [p for p in responses + context + list(u.words) if used[p.hanzi] < 4]
     if u.plan and u.plan.get("policy") == 152:
         pool = [p for p in pool if p.hanzi not in {r.hanzi for r in u.review}]
-    picks = list(u.review[3:7]) + list({p.hanzi: p for p in pool}.values())
+    picks = list(u.recall[2:] if u.recall else u.review[3:7]) + list({p.hanzi: p for p in pool}.values())
     blocks[9] = [
         Line("Four answers, no hints.", "coach"),
         *ask(copy["quiz_a"], u.examples[0]),
@@ -341,7 +360,7 @@ def lesson_script(n, u, *, paired=True):
             ]
         blocks[7][5] = replace(blocks[7][5], optional=True)
         if u.plan and u.plan.get("closed") and not revisiting:
-            blocks[3] = word_then_sentence(u, say)
+            blocks[3] = word_then_sentence(u, say, ask)
         teaching_pairs(blocks)
     audit(n, blocks, u, paired=paired)
     return blocks

@@ -25,7 +25,9 @@ def audit(n, blocks, u, *, paired=True):
         raise ValueError("sections")
     closed = bool(u.plan and u.plan.get("closed"))
     from .lesson_v2 import rule_phrase
+    from .tale import CUES, cue, told
 
+    cues = tuple(map(cue, CUES)) if told(u.plan) else ()
     point = rule_phrase(u)
     lines = [x for b in blocks for x in b]
     counts = Counter(x.text for x in lines if x.phrase and x.echo != 1 and x.style != "key")
@@ -84,11 +86,12 @@ def audit(n, blocks, u, *, paired=True):
             or len(x.text) != len(x.phrase.pinyin.split())
         ):
             raise ValueError("unapproved Mandarin")
-    for section, scene in zip((1, 7), u.scenes, strict=True):
-        dialogue = [x for x in blocks[section] if x.phrase][:4]
+    tale = told(u.plan)
+    for section, scene in zip((1, 2) if tale else (1, 7), u.scenes, strict=True):
+        dialogue = [x for x in blocks[section] if x.phrase and x.phrase not in cues][:4]
         if (
             tuple(x.phrase for x in dialogue) != scene
-            or [x.speaker for x in dialogue] != ["orpheus", "luna"] * 2
+            or [x.speaker for x in dialogue] != (["orpheus"] * 4 if tale else ["orpheus", "luna"] * 2)
         ):
             raise ValueError("dialogue")
     if not {p.hanzi for p in u.approved} <= counts.keys():
@@ -100,7 +103,7 @@ def audit(n, blocks, u, *, paired=True):
     words = {p.hanzi for p in u.words}
     if words != {x.text for x in blocks[3] if x.phrase and x.style != "context"}:
         raise ValueError("early teaching")
-    if any(not x.hidden for x in blocks[6] if x.gap >= 4):
+    if not tale and any(not x.hidden for x in blocks[6] if x.gap >= 4):
         raise ValueError("answer leak")
     turns = sum(x.gap >= 4 for x in lines)
     quiz = sum(x.gap >= 4 for x in blocks[9])

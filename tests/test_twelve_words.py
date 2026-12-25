@@ -90,7 +90,7 @@ def week(count):
 def test_history_accepts_twelve_words_and_not_thirteen():
     for n in (6, 9, 12):
         assert course_engine.progression(week(n))["step"] == 1
-    for n in (5, 13):
+    for n in (3, 13):
         with pytest.raises(ValueError, match="curriculum coverage"):
             course_engine.progression(week(n))
 
