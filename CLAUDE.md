@@ -51,10 +51,12 @@
 ## Тесты
 Установка: `pip install -e '.[test,studio]'`, нужен ffmpeg. Части запускать одновременно:
 ```bash
-python -m pytest -q --ignore=tests/test_step15.py > /tmp/a.log 2>&1 &
+python -m pytest -q --ignore=tests/test_step15.py --ignore=tests/test_written_lessons.py > /tmp/a.log 2>&1 &
+python -m pytest -q tests/test_written_lessons.py -k accepted_unchanged > /tmp/d.log 2>&1 &  # 7 минут
+python -m pytest -q tests/test_written_lessons.py -k "not accepted_unchanged" > /tmp/e.log 2>&1 &
 python -m pytest -q tests/test_step15.py > /tmp/b.log 2>&1 &
 node --test tests/*.mjs > /tmp/c.log 2>&1 &
-wait; tail -n 4 /tmp/a.log /tmp/b.log; grep -E '^# (pass|fail)' /tmp/c.log
+wait; tail -n 4 /tmp/[abde].log; grep -E '^# (pass|fail)' /tmp/c.log
 ```
 - SQL-тесты (`tests/run_sql.sh`) идут в GitHub Actions.
 - Настоящие черновики моделей: `tests/real_drafts.json`, `tests/measured_drafts.json`. Новые правила проверять на них. 66 диалогов с оценкой «хороший» или «плохой»: `tests/labelled_talks.json`, тест `test_talk_checks.py`.

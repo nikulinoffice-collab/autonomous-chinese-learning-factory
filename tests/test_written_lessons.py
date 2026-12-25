@@ -19,10 +19,12 @@ LESSONS = [*written.lessons().values()]
 
 
 @pytest.fixture(autouse=True)
-def readings_once(monkeypatch):
-    """Every lesson reads all the words before it again. The reading of a word never changes, so here it is worked out once."""
+def worked_out_once(monkeypatch):
+    """Every lesson goes over all the words before it again. What depends on the text alone never changes, so here it is worked out once."""
     read = lru_cache(None)(lambda z, plain=readings.read: tuple(plain(z)))
     monkeypatch.setattr(readings, "read", lambda z: [*read(z)])
+    monkeypatch.setattr(agents, "reading", lru_cache(None)(agents.reading))
+    monkeypatch.setattr(course_engine, "signature", lru_cache(None)(course_engine.signature))
 
 
 def plain(line):
