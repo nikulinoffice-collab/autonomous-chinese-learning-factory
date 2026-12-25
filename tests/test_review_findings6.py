@@ -86,7 +86,7 @@ def test_the_writing_code_and_its_data_are_part_of_the_version():
 
     listed = (ROOT / "memory.py").read_text()
     # They make sound and pictures, or run the machine. None of them says what a script may contain.
-    other = set("art audio_qc aura curriculum directed lesson_budget motion pathway quota recovery studio timing tones watchdog yunxi".split())
+    other = set("art audio_qc aura curriculum directed google_voice hearing lesson_budget motion pathway quota recovery studio timing tones watchdog yunxi".split())
     modules, seen, todo = {p.stem for p in ROOT.glob("*.py")}, set(), ["staged"]
     while todo:
         if (name := todo.pop()) not in seen:

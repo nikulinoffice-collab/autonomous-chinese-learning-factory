@@ -72,7 +72,7 @@ def test_released_lessons_keep_ten_minutes_and_their_words(markers):
 
 def test_no_scraps_of_translation_are_read_aloud(unit):
     lines = [x.text for b in lesson_script(1, unit) for x in b if not x.phrase]
-    assert "This word turns a sentence into a question." in lines and "This word means “I”." in lines and "Tired." in lines
+    assert "This word turns a sentence into a question." in lines and "This word means “I”." in lines and "This word means “tired”." in lines
     for scrap in ("question ending", "suggestion ending", "and what about"):
         assert not any(scrap in x.lower() for x in lines), scrap
 
@@ -82,7 +82,7 @@ def test_every_grammar_word_of_the_course_is_said_in_full():
     said = {g: meaning(SimpleNamespace(hanzi="字", gloss=g), True) for g in glosses}
     assert not [g for g, s in said.items() if (g.endswith(" ending") or "counting word" in g or "particle" in g) and not s.startswith("This word ")]
     assert said["counting word for books"] == "This word counts books." and said["look for"] == "This word means “look for”."
-    assert said["be good at"] == "This word means “to be good at”." and said["tired"] == "Tired." and said["be called"] == "To be called."
+    assert said["be good at"] == "This word means “to be good at”." and said["tired"] == "This word means “tired”." and said["be called"] == "This word means “to be called”."
 
 
 @pytest.fixture

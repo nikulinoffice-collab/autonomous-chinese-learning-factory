@@ -28,7 +28,7 @@ def test_beginners_hear_slower_chinese(unit):
         said = phrases(lesson_script(1, replace(unit, plan={**unit.plan, "level": level})))
         assert len({x.pace for x in said}) == 1
         pace.append(said[0].pace)
-    assert pace == sorted(pace) and pace[0] == 0.7 and pace[-1] == 0.89
+    assert pace == sorted(pace) and pace[0] == 0.8 and pace[-1] == 1
     # A released lesson is restored with the old speed.
     old = phrases(lesson_script(1, replace(unit, plan={k: v for k, v in unit.plan.items() if k != "method"})))
     assert {x.pace for x in old} == {0} and all(len(row) == 2 for row in yunxi.script([old]).values())
@@ -91,3 +91,24 @@ def test_only_a_question_about_the_learner_is_put_to_him():
     own = [z for z in asked if order.OWN.search(re.sub("[，。？！、]", "", z)) and not order.OTHERS.search(z)]
     assert {"你好，你叫什么？", "我很累，你呢？", "你喜欢跑步吗？"} <= {*own}
     assert not {"坐新地铁怎么去你家？", "你喜欢新买的椅子吗？", "明天你有时间吗？", "王芳，你好吗？"} & {*own}
+
+
+def test_every_word_is_explained_in_the_same_way(unit):
+    """The owner after the last script, December 25: one bare word is not an explanation, and 很 is not "very" here."""
+    blocks = lesson_script(1, unit)
+    explained = [x.text for i in order.TALKS.words for x in blocks[i] if x.card]
+    assert len(explained) == len(unit.new) and all(x.startswith("This word ") for x in explained)
+    assert "This word links a person and a feeling." in explained and not any(x.text == "Very." for b in blocks for x in b)
+    assert [blocks[i][0].text for i in order.TALKS.words] == ["Words you will need. Listen and repeat each word."] * 2
+
+
+def test_the_learner_repeats_each_of_the_four_tones(unit):
+    first = lesson_script(1, unit)[0]
+    assert "Almost every Chinese syllable has a tone. Another tone makes another word." in [x.text for x in first]
+    assert [x.gap for x in first if x.text in ("妈", "麻", "马", "骂")] == [4] * 4
+
+
+def test_the_talk_is_introduced_with_both_names_or_none(unit):
+    assert order.names(unit) == "Wang Fang and Li Ming"
+    alone = tuple(p for p in unit.scenes[0] if "李明" not in p.hanzi)
+    assert order.names(replace(unit, scenes=(alone, unit.scenes[1][1:3]))) == ""

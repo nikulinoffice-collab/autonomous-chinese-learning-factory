@@ -89,7 +89,7 @@ def test_two_people_have_two_voices(unit):
     said = {x.text: x.woman for b in lesson_script(1, unit) for x in b if x.phrase}
     assert [said[p.hanzi] for talk in unit.scenes for p in talk] == [False, True, False, True, False, True, False, True]
     rows = yunxi.script(lesson_script(1, unit))
-    assert rows["我叫王芳你呢"][2:] == [True, 0.7] and rows["我叫李明"][2:] == rows["累"][2:] == [False, 0.7]
+    assert rows["我叫王芳你呢"][2:] == [True] and rows["我叫李明"][2:] == rows["累"][2:] == [False]
     from types import SimpleNamespace
 
     talk = [SimpleNamespace(hanzi=re.sub("[，？。！]", "", z), author=z, gloss="Yes.") for z in ("您好，请问您姓什么？", "这是我的姓名，李明。", "我叫王芳，是经理。", "很高兴认识您！")]

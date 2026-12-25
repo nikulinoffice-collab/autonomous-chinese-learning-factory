@@ -11,7 +11,11 @@ from pathlib import Path
 dest = Path(os.environ.get("MANDARIN_ASSETS", "/opt/mandarin"))
 dest.mkdir(parents=True, exist_ok=True)
 base = "https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/"
+# Listens to every new Chinese recording, see hearing.py. Paraformer small from FunASR, 82 MB.
+hear = "https://huggingface.co/csukuangfj/sherpa-onnx-paraformer-zh-small-2024-03-09/resolve/main/"
 for url, filename, sha in [
+    (hear + "model.int8.onnx", "hear.onnx", "3ef6c19369b912f7caf3cef8e545c5ccd1a33d9d7ec792a46668dc41c4b229ec"),
+    (hear + "tokens.txt", "hear.txt", "4b2d964e18b9cf139b473003b6698fb2ed9a2a5ec55b93daa677b28f578897aa"),
     (
         base + "onnx/model_quantized.onnx",
         "q.onnx",
@@ -21,11 +25,6 @@ for url, filename, sha in [
         base + "voices/zm_yunxi.bin",
         "zm_yunxi.bin",
         "7243892fb4e560d47014090ddf010f8b8b790f3c6b029ff82b2ac06aa4e27c8b",
-    ),
-    (
-        base + "voices/zf_xiaoxiao.bin",
-        "zf_xiaoxiao.bin",
-        "03adb5d5e3ddd88b047954e974e651cb0a4b524c985057e5d872e962c7be1169",
     ),
     (
         base + "tokenizer.json",

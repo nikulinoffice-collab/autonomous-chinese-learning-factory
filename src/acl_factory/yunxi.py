@@ -13,7 +13,7 @@ def path_for(root, text):
 
 
 def script(blocks):
-    """{characters: [reading, the same characters with commas and an end mark, which voice and how fast, for written lessons]}"""
+    """{characters: [reading, the same characters with commas and an end mark, whether the woman says it, for written lessons]}"""
     from .punctuation import shown
 
     out = {}
@@ -21,7 +21,7 @@ def script(blocks):
         text = shown(x.phrase) if hasattr(x.phrase, "hanzi") else x.text
         # A word that is also a whole sentence keeps the calm reading of the word.
         if x.text not in out or len(text) < len(out[x.text][1]):
-            out[x.text] = [x.phrase.pinyin, text, *([x.woman, x.pace] if getattr(x, "pace", 0) else [])]
+            out[x.text] = [x.phrase.pinyin, text, *([x.woman] if getattr(x, "pace", 0) else [])]
     return out
 
 
@@ -146,8 +146,8 @@ def main(root, mode):
         inputs.write_text(
             json.dumps(
                 [
-                    (z, tokens(py, vocab, z, text), *who)
-                    for z, (py, text, *who) in json.loads(
+                    (z, tokens(py, vocab, z, text))
+                    for z, (py, text) in json.loads(
                         (root / "mandarin.json").read_text()
                     ).items()
                 ]
@@ -156,8 +156,8 @@ def main(root, mode):
         return
     import numpy as np
 
-    z, ids, *who = json.loads(inputs.read_text())[int(mode)]
-    voice = np.fromfile(assets / ("zf_xiaoxiao.bin" if who and who[0] else "zm_yunxi.bin"), np.float32).reshape(-1, 256)
+    z, ids = json.loads(inputs.read_text())[int(mode)]
+    voice = np.fromfile(assets / "zm_yunxi.bin", np.float32).reshape(-1, 256)
     import resource
 
     print("MM17 Yunxi input", len(ids), "tokens", flush=True)
@@ -174,7 +174,7 @@ def main(root, mode):
             {
                 "input_ids": np.array([[0, *ids, 0]], np.int64),
                 "style": voice[len(ids) : len(ids) + 1],
-                "speed": np.array([who[1] if who else 0.89], np.float32),
+                "speed": np.array([0.89], np.float32),
             },
         )[0].flatten()
         active = np.where(abs(x) > 0.006)[0]

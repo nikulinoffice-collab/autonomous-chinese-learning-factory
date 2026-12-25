@@ -69,6 +69,7 @@ DOES = {
     "counting word": "counts people and things",
     "counting word for family": "counts the people in a family",
     "polite counting word": "counts people in a polite way",
+    "linking word": "links a person and a feeling",
 }
 SMALL = frozenset(
     "i you he she it we us they not or and but if so too as is are am be why how of to from by for with at in on about than the a".split()
@@ -84,11 +85,10 @@ def meaning(p, whole=False):
     gloss = p.gloss.rstrip(".!?")
     if whole and does(p.gloss):
         return f"This word {does(p.gloss)}."
-    if whole and len(p.hanzi) < 5 and gloss.lower().split()[-1] in SMALL:
-        # The voice makes a pause before the quotation marks, see directed.breathe.
+    if whole:
+        # Every word of a written lesson is explained in the same way. The voice makes a pause before the quotation marks,
+        # see directed.breathe.
         return "This word means “" + ("to " if gloss.startswith("be ") else "") + gloss + "”."
-    if whole and gloss.startswith("be "):
-        gloss = "to " + gloss
     return gloss[0].upper() + gloss[1:] + "."
 
 

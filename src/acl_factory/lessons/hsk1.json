@@ -2,7 +2,7 @@
 {"number":1,"title":"How to Greet New People",
 "talks":[[["你好，你叫什么？","Hi, what's your name?"],["我叫王芳，你呢？","I'm Wang Fang. And you?"],["我叫李明。","I'm Li Ming."],["你好，李明。","Hello, Li Ming."]],
 [["王芳，你好吗？","Wang Fang, how are you?"],["我很累，你呢？","I'm really tired. And you?"],["我也很累。","I'm tired too."],["休息吧，李明。","Let's take a break, Li Ming."]]],
-"words":{"好":"good","吗":"question ending","你":"you","叫":"be called","什么":"what","我":"I","呢":"and what about","很":"very","累":"tired","也":"also","休息":"rest","吧":"suggestion ending"},"point":"很","broken":"王芳累很",
+"words":{"好":"good","吗":"question ending","你":"you","叫":"be called","什么":"what","我":"I","呢":"and what about","很":"linking word","累":"tired","也":"also","休息":"rest","吧":"suggestion ending"},"point":"很","broken":"王芳累很",
 "grammar":"Use 很 before a feeling, where English says am or is.",
 "examples":[["我很好。","I'm fine."],["王芳很累。","Wang Fang is tired."]],
 "homework":"Tell a friend how you feel today"},

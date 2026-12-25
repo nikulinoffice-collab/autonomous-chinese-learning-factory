@@ -12,8 +12,9 @@ from .punctuation import shown
 from .lesson_v2 import CHANNEL, SMALL, Line, does, meaning, rule_phrase, tone
 
 SAY, REPEAT, LISTEN = "Say it in Chinese.", "Listen and repeat.", "Listen."
-# The Chinese voice speaks slower to beginners (the owner found the first lesson too fast, December 25).
-PACE = {1: 0.7, 2: 0.76, 3: 0.82}
+# The Chinese is slower for beginners (the owner found the first lesson too fast, December 25). 1 is the natural speed of
+# the Google voice, about four syllables a second. The recording is slowed down, never the voice: see google_voice.speak.
+PACE = {1: 0.8, 2: 0.86, 3: 0.92}
 # A question of a talk that a learner can answer about himself: it starts with 你 or gives the speaker's own answer first.
 OWN = re.compile("^(?:你好|请问)?(?:你(?:叫什么|喜欢|最喜欢|会|去过|每天|住|家|有伞|觉得|周末|几点)|我(?!也).*你呢)")
 OTHERS = re.compile("[这那它他她了]|你.*我|新买|能赢|你家离|王芳|李明|安娜|汤姆")
@@ -111,11 +112,13 @@ def hers(scene):
 
 
 def names(u):
+    """Who speaks, when the talks name both people."""
     from .starter import NAMES
 
     said = "".join(p.hanzi for p in u.scenes[0] + u.scenes[1])
     found = [e for z, e in sorted(NAMES.items(), key=lambda x: said.find(x[0])) if z in said]
-    return " and ".join(found)
+    # One name alone sounds as if somebody were forgotten.
+    return " and ".join(found) if len(found) > 1 else ""
 
 
 def teach(u, fresh, say, ask):
@@ -150,7 +153,7 @@ def vocabulary(u, talks, say, ask):
     out = []
     for k, talk in enumerate(talks):
         old = [p for p in known if next((j for j, t in enumerate(talks) if any(p.hanzi in s.hanzi for s in t)), len(talks) - 1) == k]
-        block = [Line("Words you will need.")] if parts[k] or old else [Line("You know every word here.")]
+        block = [Line("Words you will need. Listen and repeat each word.")] if parts[k] or old else [Line("You know every word here.")]
         block += teach(u, parts[k], say, ask) if parts[k] else []
         block += [Line(SAY), *(x for p in old for x in ask(p))] if old else []
         if not parts[k] and not old:
@@ -180,8 +183,8 @@ def warm_up(u, say, ask):
         first = hello()
         moves = ("The first tone stays high.", "The second tone rises.", "The third tone is low.", "The fourth tone falls.")
         return [
-            Line("Every Chinese syllable has a tone. Another tone makes another word."),
-            *(x for text, p in zip(moves, four_tones(), strict=True) for x in (Line(text, "coach", card=p), say(p))),
+            Line("Almost every Chinese syllable has a tone. Another tone makes another word."), Line(REPEAT),
+            *(x for text, p in zip(moves, four_tones(), strict=True) for x in (Line(text, "coach", card=p), say(p, 4))),
             Line("Now say hello.", "answer", speaker="luna", card=first), say(first), Line(tone(first), "coach", card=first), Line(REPEAT), say(first, 4.5),
         ], ()
     drill = tale.tone_drill(u, say, lambda text, p: ask(p)) if u.plan["level"] == 1 else None
@@ -214,7 +217,7 @@ def script(n, u, say, ask_):
     first, middle = build(n, u, say, ask, lines, aims)
     blocks = [opening + list(first), *middle, closing]
     woman = () if tale.told(u.plan) else hers(u.scenes[0]) + hers(u.scenes[1])
-    pace = PACE.get(u.plan["level"], 0.89)
+    pace = PACE.get(u.plan["level"], 1)
     return [[replace(x, pace=pace, woman=x.phrase in woman, speaker="luna" if x.phrase in woman else "orpheus") if x.phrase else x for x in b] for b in blocks]
 
 

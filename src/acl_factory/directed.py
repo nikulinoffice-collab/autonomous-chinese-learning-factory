@@ -24,7 +24,7 @@ def key(line):
 
 def slower(pace):
     """Every line to repeat is heard twice: at the pace of the level, then this much slower. Beginners get more help."""
-    return 0.7 if pace < 0.89 else 0.82
+    return 0.7 if pace < 1 else 0.82
 
 
 def aloud(text):
@@ -60,17 +60,20 @@ def breathe(data, line, rest=0.4):
 
 def prepare(root, n, blocks, *, cloud=True):
     from .recovery import current, digest
-    from .yunxi import path_for, prepare_audio, script
+    from . import google_voice, yunxi
+    from .yunxi import path_for, script
 
     if not cloud:
         raise ValueError("voice profile")
     job = current.get()
     chinese = script(blocks)
+    # Written lessons have a pace, their Chinese comes from Google. The others keep the voice they were released with.
+    voice = google_voice if any(x.pace for b in blocks for x in b if x.phrase) else yunxi
     missing = {}
     if job:
         job.mark("yunxi")
         for text, (py, marks, *who) in chinese.items():
-            cache = "pcm-" + digest(((f"{who}/" if who else "yunxi/") + marks + "/" + py).encode())
+            cache = "pcm-" + digest(((f"google/{who[0]}/" if who else "yunxi/") + marks + "/" + py).encode())
             saved = job.load(cache)
             if saved is None:
                 missing[text] = cache
@@ -87,17 +90,17 @@ def prepare(root, n, blocks, *, cloud=True):
 
     if job:
         job.progress(len(chinese) - len(missing), len(chinese))
-    speak = prepare_audio(root, blocks, persist) if job else prepare_audio(root, blocks)
+    speak = voice.prepare_audio(root, blocks, persist) if job else voice.prepare_audio(root, blocks)
     inputs = {}
     for line in [v for block in blocks for v in block]:
         path = root / key(line)
         if path.exists():
             continue
         if line.phrase:
-            normal = speak("z", line.text, False)
+            normal = speak("z", line.text, False, *([line.pace] if line.pace else []))
             data = normal
             if line.style == "slow":
-                data = speak("z", line.text, True, *([slower(line.pace)] if line.pace else []))
+                data = speak("z", line.text, True, *([line.pace * slower(line.pace)] if line.pace else []))
                 if contour_error(normal, data) > 1:
                     # Use the verified normal take if stretching shifts voiced pitch.
                     data = normal
@@ -137,12 +140,16 @@ def revise(job, issue, stuck=False):
 
 
 def spoken(line):
-    """Seconds of a clip: Yunxi on 120 real phrases, English on 670 recordings of a real voice."""
+    """Seconds of a clip: Yunxi on 120 real phrases, Google on 48, English on 670 recordings of a real voice."""
     if not line.phrase:
         return 0.36 + 0.058 * len(line.text) + (0.3 if "“" in line.text else 0)
     pace = getattr(line, "pace", 0)
-    speech = (0.47 + 0.153 * len(line.text)) * (0.89 / pace if pace else 1)
-    return speech / ((slower(pace) if pace else 0.82) if line.style == "slow" else 1)
+    if pace:
+        from .punctuation import clauses, shown
+
+        speech = 0.3 + 0.165 * len(line.text) + 0.24 * len(clauses(shown(line.phrase)))
+        return speech / pace / (slower(pace) if line.style == "slow" else 1)
+    return (0.47 + 0.153 * len(line.text)) / (0.82 if line.style == "slow" else 1)
 
 
 def least(block, i):

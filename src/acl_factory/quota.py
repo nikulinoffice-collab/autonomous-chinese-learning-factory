@@ -15,6 +15,8 @@ class Denied(Exception):
 CAPS = {name: (7, 28_000) for name in ("zai", "cloudflare", "openrouter")}
 CAPS["openrouter"] = (45, 180_000)
 CAPS["groq"] = (14, 56_000)
+# Characters of the Chinese voice with their tags. The month is counted by the database: 3 of the 4 free million.
+CAPS["google"] = (40, 160_000)
 CAPS.update({name: (7, 7) for name in ("exa", "firecrawl", "ocr", "horde", "mistral-list")})
 
 

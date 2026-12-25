@@ -10,7 +10,7 @@ requires-python = ">=3.11"
 dependencies = []
 
 [project.optional-dependencies]
-directed = ["misaki==0.9.4", "pypinyin==0.55.0", "ordered-set==4.1.0", "onnxruntime>=1.20,<2","numpy>=1.26,<3", "av==16.0.1"]
+directed = ["misaki==0.9.4", "pypinyin==0.55.0", "ordered-set==4.1.0", "onnxruntime>=1.20,<2","sherpa-onnx==2.0.4","numpy>=1.26,<3", "av==16.0.1"]
 test = ["pytest>=8,<10", "Pillow>=10", "numpy>=1.26,<3", "pypinyin==0.55.0", "misaki==0.9.4; python_version<'3.13'", "ordered-set==4.1.0"]
 studio = ["Pillow>=10"]
 
