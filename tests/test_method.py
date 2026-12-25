@@ -8,6 +8,7 @@ from acl_factory import agents, course_engine, course_map, draft, grammar_lab, h
 
 LESSONS = written.lessons()
 LATE = {n: x for n, x in LESSONS.items() if course_map.weeks()[(n - 1) // 7]["level"] >= 4}
+BACK = {n: x for n, x in LATE.items() if course_map.weeks()[(n - 1) // 7]["theme"].startswith(course_map.WORDS)}
 TALES = {n: x for n, x in LATE.items() if course_map.weeks()[(n - 1) // 7]["level"] >= tale.FROM}
 
 
@@ -35,7 +36,8 @@ def known():
 
 
 def test_the_numbers():
-    assert len(LATE) == 1043 and len(TALES) == 791 == sum("questions" in x for x in LESSONS.values()) and TALES.keys() <= LATE.keys()
+    assert len(LESSONS) == 1750 and len(BACK) == 385 and not any("words" in x or "new" in x for x in BACK.values())
+    assert len(LATE) == 1428 and len(TALES) == 1127 == sum("questions" in x for x in LESSONS.values()) and TALES.keys() <= LATE.keys()
 
 
 def test_fewer_new_words_from_hsk_4():
@@ -45,7 +47,7 @@ def test_fewer_new_words_from_hsk_4():
 def test_repetitions_from_hsk_4_bring_the_missing_words(known):
     """The words left out of the other lessons (owner's decision, December 25), said in the talks themselves."""
     brought = {n: x["new"] for n, x in LESSONS.items() if "new" in x}
-    assert brought.keys() == {n for n, x in LATE.items() if "words" not in x} and len(brought) == 490
+    assert brought.keys() == {n for n, x in LATE.items() if "words" not in x and n not in BACK} and len(brought) == 490
     assert {n: w for n, w in brought.items() if not 2 <= len(w) <= course_engine.BESIDE} == {}
     seen = {}
     for n, x in LESSONS.items():
@@ -66,15 +68,27 @@ def test_what_the_course_leaves_out():
     assert len([w for w in hsk.table() if hsk.level(w) in (4, 5, 6) and w not in taught and w not in said]) <= 80
 
 
-def test_three_new_sentences_with_old_words(known):
+def test_new_sentences_with_old_words(known):
     first = {}
     for n, (_, own) in known.items():
         for w in own:
             first.setdefault(w, n)
     for n, x in LATE.items():
-        assert len(x["recall"]) == 3, n
+        assert len(x["recall"]) == 3 or n in BACK and 3 <= len(x["recall"]) <= 14, n
         said = {w for z, _ in x["recall"] for w in course_map.words(plain(z))}
         assert sum(first.get(w, n) < n for w in said) >= 3, n
+
+
+def test_every_word_from_hsk_4_comes_back_three_times(known):
+    """The owner chose it on December 25: 385 more lessons, and each word of HSK 4 to 6 is heard in three later lessons."""
+    count = {w: 0 for n in LATE for w in known[n][1]}
+    for n, x in LATE.items():
+        words, own = known[n]
+        rows = [r for t in x["talks"] for r in t] + written.extra(x) + x["examples"]
+        for w in {w for z, _ in rows for w in draft.pieces(plain(z), own, own, words) or ()} - own.keys():
+            if w in count:
+                count[w] += 1
+    assert {w: k for w, k in count.items() if k < 3} == {}
 
 
 def test_the_added_sentences_use_known_words(known):
@@ -126,7 +140,7 @@ def test_a_story_is_a_story():
 
 
 def test_not_every_story_ends_with_a_joke():
-    """787 of the 791 lessons used to end with an exclamation mark."""
+    """787 of the first 791 stories used to end with an exclamation mark."""
     assert sum(x["talks"][1][-1][0].endswith("！") for x in TALES.values()) < len(TALES) // 20
 
 

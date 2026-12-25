@@ -1,4 +1,4 @@
-; Карта курса HSK 1–6. Недель: 195, уроков: 1365. Программа HSK 2025 года, экзамен HSK 3.0 с 13 декабря 2026 года.
+; Карта курса HSK 1–6. Недель: 250, уроков: 1750. Программа HSK 2025 года, экзамен HSK 3.0 с 13 декабря 2026 года.
 ; Фабрика берёт отсюда цели разговоров и правила (course_map.py). Мелкие формы (+) и задания экзамена (~, >) она пока не использует.
 ; Здесь нет готовых уроков, диалогов и списков слов. Из китайского записаны только грамматические формы и служебные слова.
 ; # уровень HSK | тема недели
@@ -8,6 +8,7 @@
 ; = урок грамматики: название | образец | правило по-английски | как узнать правило в предложении (знаки объяснены в course_map.py), если одних слов из названия мало
 ; ~ день 6, практика: раздел экзамена и материал. День 7: проверка недели, её фабрика строит сама.
 ; > неделя без новых слов: какие разделы экзамена тренирует каждый из семи уроков, старые слова выбирает фабрика.
+; Неделя «Повторение слов» (решение владельца 25 декабря 2026): семь уроков, где возвращаются редкие слова последних недель.
 ; Ниже разделы экзамена по официальным образцам: L слушание, R чтение, W письмо, S говорение.
 
 % 1 L1 | hear a word or a phrase, choose one of three pictures
@@ -499,6 +500,9 @@
 = Что сделать с вещью 2: 把…了 | person + 把 + thing + verb + 了, 一下 or how many times | after 把 the verb is never bare, even 了, 一下 or a number of times is enough, as in 把信寄了 | 把 … V … 了|一下|N
 ~ L1 a call from a courier | W1 a parcel in a picture
 
+# HSK 4 | Повторение слов HSK 4: 1
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
+
 # HSK 4 | Готовим дома
 Собрать продукты | ask what is in the fridge | decide what is missing
 Объяснить рецепт | ask what to do first | ask how long to cook it
@@ -556,6 +560,9 @@
 = Никогда: 从来 | 从来 + 不 or 没 + verb | 从来 with 不 says that it never happens, with 没 and 过 that it has never happened | 从来 … [不没].*
 ~ L2 two people compare phones | W2 your city before and now
 
+# HSK 4 | Повторение слов HSK 4: 2
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
+
 # HSK 4 | Квартира
 Посмотреть квартиру | ask what the rent is | ask what is included in it
 Спросить о районе | ask whether it is noisy at night | ask how far the subway is
@@ -582,6 +589,9 @@
 + 老师表扬他学得好; 偶尔; 不看也知道
 = Боюсь, что: 恐怕 | 恐怕 + sentence | 恐怕 is a soft guess, mostly about something unwelcome
 ~ R1 a teacher's letter to parents | S1 how somebody learned a language
+
+# HSK 4 | Повторение слов HSK 4: 3
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
 
 # HSK 4 | Школьная жизнь
 Рассказать о курсах | ask how many classes a week there are | ask which teacher explains best
@@ -631,6 +641,9 @@
 = Не то, а это: 不是…而是… | 不是 A, 而是 B | it corrects a wrong idea and puts the right one in its place | 不是 …… 而是
 ~ L2 a short talk about an invention | W2 a new device that changed your day
 
+# HSK 4 | Повторение слов HSK 4: 4
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
+
 # HSK 4 | Поездка по Китаю
 Составить маршрут | choose three cities | ask how many days each needs
 Показать на карте, где что | ask where the longest river is | ask why the south is warmer than the north
@@ -657,6 +670,9 @@
 + 多么…啊; 棵; 然而
 = Даже если: 即使…也… | 即使 + supposed case, 也 + result | the case may not be real, unlike 虽然, which names a fact | 即使 …… 也|都
 ~ R2 a text about the night sky | S2 a walk in the hills
+
+# HSK 4 | Повторение слов HSK 4: 5
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
 
 # HSK 4 | Забота о природе
 Сортировать мусор | ask where a bottle goes | ask where old clothes go
@@ -706,6 +722,9 @@
 = Разве: 难道 | 难道 + sentence + 吗 | a question with 难道 expects the answer no and sounds surprised or reproachful
 ~ L2 two friends meet after years | W2 how you met your best friend
 
+# HSK 4 | Повторение слов HSK 4: 6
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
+
 # HSK 4 | Привычки и правила
 Бросить вредную привычку | ask why the other still eats sweets at night | agree on a small step
 Поговорить о времени в телефоне | ask how many hours a day it is | leave the phones aside at dinner
@@ -732,6 +751,9 @@
 + older forms again
 = Так что же: 到底 и 究竟 | 到底 or 究竟 + question | the speaker wants the real answer at last, and the question takes no 吗
 ~ R3 a text about a festival | S2 an evening at a festival
+
+# HSK 4 | Повторение слов HSK 4: 7
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
 
 # HSK 4 | История и её люди
 Рассказать о великом учителе | ask who Confucius was | ask what he taught his students
@@ -772,6 +794,9 @@
 = Давно и вот-вот: 早已 и 即将 | 早已 or 即将 + verb | 早已 says that it was so long ago, 即将 that it will be very soon, both are written
 ~ R1 a text about first meetings | S2 two people in a cafe
 
+# HSK 5 | Повторение слов HSK 5: 1
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
+
 # HSK 5 | Свадьба
 Рассказать о помолвке | tell that you are getting married | ask how it happened
 Получить приглашение | ask when and where the wedding is | ask what to wear
@@ -790,6 +815,9 @@
 = Когда-то: 曾经 | 曾经 + verb + 过 or 了 | 曾经 says that something was so in the past and usually is no longer | 曾经 … 过|了
 ~ R2 a memory of childhood | S1 a story about a first teacher
 
+# HSK 5 | Повторение слов HSK 5: 2
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
+
 # HSK 5 | Мечты
 Рассказать о мечте | ask what the other wanted to be as a child | ask what the dream is now
 Спланировать большую поездку | ask where the other would go first | ask with whom
@@ -807,6 +835,9 @@
 + 去也不是, 不去也不是; 什么钱不钱的
 = Всё равно: 反正 | condition or fact, 反正 + what does not change | 反正 says that the result stays the same whatever happens
 ~ R3 two sides of a dispute | S3 how you settle an argument
+
+# HSK 5 | Повторение слов HSK 5: 3
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
 
 # HSK 5 | Советы
 Попросить совета | describe a hard choice | ask which way seems better
@@ -847,6 +878,9 @@
 = Понемногу: 渐渐 | 渐渐 + verb or change | 渐渐 is a slow change that is noticed step by step
 ~ R2 a text about a river that came back to life | S2 a weekend in a village
 
+# HSK 5 | Повторение слов HSK 5: 4
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
+
 # HSK 5 | Вещи и время
 Починить вместо покупки | ask whether the bag can be saved | say why you keep it
 Продать старое | set a price for a bicycle | answer a buyer's question
@@ -865,6 +899,9 @@
 = Для чего: 为的是 | action, 为的是 + aim | the action comes first and 为的是 names its aim
 ~ R3 a user manual | S3 which device you cannot do without
 
+# HSK 5 | Повторение слов HSK 5: 5
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
+
 # HSK 5 | Цифровая жизнь
 Отдохнуть от экрана | say how the phone tires you | plan a day without it
 Защитить пароль | say that somebody entered your account | ask what to change first
@@ -882,6 +919,9 @@
 + 批; 好是它, 坏也是它
 = Как и ждали или вопреки: 果然 и 居然 | 果然 or 居然 + fact | 果然 says that it went as expected, 居然 that nobody would have thought so
 ~ R1 an ad for a sale | S1 how somebody returned an order
+
+# HSK 5 | Повторение слов HSK 5: 6
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
 
 # HSK 5 | Жалобы
 Пожаловаться в ресторане | say that this is not what you ordered | ask to change the dish
@@ -922,6 +962,9 @@
 = Стараться: 尽量 | 尽量 + verb | 尽量 before the verb means as far as one can
 ~ R3 the terms of an insurance | S3 whether you prepare for bad days
 
+# HSK 5 | Повторение слов HSK 5: 7
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
+
 # HSK 5 | Здоровый образ жизни
 Изменить питание | ask what the other stopped eating | ask what replaces sugar
 Начать заниматься | ask how to begin after a long break | set a goal for a month
@@ -940,6 +983,9 @@
 = До такой степени: 得 + предложение | verb or adjective + 得 + sentence | what follows 得 shows how far it goes, as in 累得不想说话 | V|A 得 … V-好
 ~ R1 tips against stress | S1 how somebody learned to rest
 
+# HSK 5 | Повторение слов HSK 5: 8
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
+
 # HSK 5 | Чувства
 Рассказать о радости | ask what made the day good | share the joy
 Признаться в страхе | say what you are afraid of | hear how the other got over it
@@ -957,6 +1003,9 @@
 + 打也打不得, 骂也骂不得; 舍不得
 = Сколько ни: 再…也… | 再 + verb or adjective, 也 + result | however much it is so, the result does not change | 再.? …… 也
 ~ R2 an article about pocket money | S3 what parents should teach first
+
+# HSK 5 | Повторение слов HSK 5: 9
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
 
 # HSK 5 | Поколения
 Поговорить с бабушкой | ask how people lived then | ask how she met grandfather
@@ -997,6 +1046,9 @@
 = Предположим: 假如 | 假如 + case, 就 + result | 假如 is the written 如果 and likes cases that are not real
 ~ R1 rules for choosing courses | S2 the first week of a student
 
+# HSK 5 | Повторение слов HSK 5: 10
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
+
 # HSK 5 | Стажировка
 Найти стажировку | ask how the other got it | ask what they pay
 Получить первое задание | ask what exactly to do | ask when it is needed
@@ -1015,6 +1067,9 @@
 = Живой страдательный залог: 被…给… | thing + 被, 叫 or 让 + doer + 给 + verb + result | 给 before the verb adds no new sense, it makes the sentence sound spoken, as in 杯子被他给打破了 | 被|叫|让 … 给 V
 ~ R2 a text about a change of profession | S1 a story of success
 
+# HSK 5 | Повторение слов HSK 5: 11
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
+
 # HSK 5 | Собеседование
 Представиться на собеседовании | say in short who you are | say why you came
 Рассказать о сильных сторонах | ask what the other is best at | ask for an example
@@ -1032,6 +1087,9 @@
 + 较
 = Состоит из: 由…组成 | whole + 由 + parts + 组成 | the whole comes first and the parts stand between 由 and 组成 | 由 … 组成
 ~ R3 a customer's letter and the answer | S3 how you calm an angry person
+
+# HSK 5 | Повторение слов HSK 5: 12
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
 
 # HSK 5 | Чэнъюи
 Узнать идиому из четырёх иероглифов | ask what the story behind it is | ask what it means today
@@ -1072,6 +1130,9 @@
 = Поэтому: 因而 | cause, 因而 + result | 因而 opens the second part and is the written 所以
 ~ R2 a text about Confucius | S3 why people work
 
+# HSK 5 | Повторение слов HSK 5: 13
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
+
 # HSK 5 | Книги
 Посоветовать книгу | ask what kind of books the other likes | say what this one is about
 Обсудить героя | ask whether the hero was right | ask what the other would do
@@ -1090,6 +1151,9 @@
 = Друг друга и так: 彼此 и 如此 | 彼此 + verb, 如此 + adjective | 彼此 means each other, 如此 is the written 这样 | 彼此 / 如此
 ~ R3 a story of one family | S1 how a family moved to another city
 
+# HSK 5 | Повторение слов HSK 5: 14
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
+
 # HSK 5 | Традиции
 Отметить Праздник середины осени | ask why mooncakes are round | look at the moon together
 Сравнить вкусы разных краёв | ask why people in Sichuan like it so spicy | ask what people eat by the sea
@@ -1107,6 +1171,9 @@
 + 没大没小; 把他当朋友
 = Без одного нет другого: 不…不… | 不 A 不 B | two denials in a row mean that without A there is no B, as in 不见不散, or that there is neither A nor B, as in 不吃不喝 | ~不(?!得)([^不]{1,3})不(?!\1)[^不]
 ~ R1 a text about lucky numbers | S3 whether you believe in luck
+
+# HSK 5 | Повторение слов HSK 5: 15
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
 
 # HSK 5 | Иероглифы
 Разобрать иероглиф на части | ask what the left part means | guess the meaning of another one
@@ -1147,6 +1214,9 @@
 = Становится тише или светлее: 下来 и 起来 | adjective + 下来 or 起来 | 下来 is a change toward quiet, dark or slow, as in 安静下来, 起来 toward bright, loud or warm, as in 热起来 | A 下来|起来
 ~ R3 a text about a painter | S2 a visit to an exhibition
 
+# HSK 5 | Повторение слов HSK 5: 16
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
+
 # HSK 5 | Театр и опера
 Сходить в театр | ask what is playing | ask how long it lasts
 Понять пекинскую оперу | ask what the red face means | ask how to follow the story
@@ -1164,6 +1234,9 @@
 + 把头一抬
 = В сторону: 朝 и 沿着 | 朝 + direction, 沿着 + line + verb | 朝 is facing or moving toward something, 沿着 is following a road or a shore | 朝|沿着|沿
 ~ R1 tips for a good picture | S2 how an old photo was found
+
+# HSK 5 | Повторение слов HSK 5: 17
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
 
 # HSK 5 | Волонтёрство
 Предложить свою помощь | ask what help is needed | ask how many hours a week
@@ -1183,6 +1256,9 @@
 = Пусть даже: 哪怕…也… | 哪怕 + extreme case, 也 + result | it is the spoken form of 即使 and likes the most extreme case | 哪怕 …… 也|都
 ~ R2 a text about a champion | S3 whether winning matters most
 
+# HSK 5 | Повторение слов HSK 5: 18
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
+
 # HSK 5 | Стихия
 Поговорить о землетрясении | ask what to do when the ground shakes | ask how people helped each other
 Показать горы и реки на карте | ask which rivers begin in the mountains of the west | ask where the great plain lies
@@ -1200,6 +1276,9 @@
 + older forms again
 = В конце концов: 毕竟 | 毕竟 + basic fact | 毕竟 reminds of a fact that explains or excuses the rest
 ~ R3 a legend | S1 how a legend ends
+
+# HSK 5 | Повторение слов HSK 5: 19
+> L1+L2 R1+R2 R3+W1 W2 S1 S2 S3
 
 # HSK 5 | Старые дома и изобретения
 Рассказать о старом дворе | ask how many families lived there | ask why the gate faces south
@@ -1240,6 +1319,9 @@
 = Что касается: 至于 | sentence, 至于 + new topic, sentence | 至于 turns to another topic connected with the one before
 ~ R1 an article that looks for the cause of a failure | S1 how one mistake led to another
 
+# HSK 6 | Повторение слов HSK 6: 1
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
+
 # HSK 6 | Предположения
 Представить другую жизнь | ask what the other would do without money worries | ask what would stay the same
 Угадать причину молчания | ask why somebody does not answer | choose the kindest guess
@@ -1248,6 +1330,9 @@
 + 除 as a written 除了; 除非…才…
 = Пусть даже и так: 就算 | 就算 + case, 也 + result | 就算 is the spoken 即使 and grants the case only for the sake of the talk | 就算 …… 也|都
 ~ L2 two people guess why a plan failed | W2 the life you did not choose
+
+# HSK 6 | Повторение слов HSK 6: 2
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
 
 # HSK 6 | Намёки и вежливость
 Понять скрытый отказ | ask what we will see really means | decide how to answer
@@ -1267,6 +1352,9 @@
 + older forms again
 ~ L3 a call about a fine | W1 a request to pay you back for a delay
 
+# HSK 6 | Повторение слов HSK 6: 3
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
+
 # HSK 6 | Публичная речь
 Подготовить тост | ask for whom the toast is | cut it to one minute
 Справиться с волнением | say what you fear most | practice before one listener
@@ -1276,6 +1364,9 @@
 = Невольно: 不禁 | person + 不禁 + verb | 不禁 says that somebody cannot help doing or feeling it
 ~ R3 a speech | S2 a nervous speaker and a full hall
 
+# HSK 6 | Повторение слов HSK 6: 4
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
+
 # HSK 6 | Университет изнутри
 Рассказать о своём университете | ask what it is known for | ask what could be better there
 Составить план учёбы | ask which courses the profession needs | choose what to leave for the last year
@@ -1284,6 +1375,9 @@
 Попросить изменить правило | ask why the library closes so early | write the request together
 + older forms again
 ~ L1 an open day at a university | W1 an invitation to a student event
+
+# HSK 6 | Повторение слов HSK 6: 5
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
 
 # HSK 6 | Споры об учёбе
 Обсудить домашние задания | ask how much homework is too much | hear a teacher's side
@@ -1315,6 +1409,9 @@
 = Все, кто: 凡是…都… | 凡是 + noun phrase, 都 + verb | it covers every case without exception
 ~ R2 an article about praise at work | S1 a story about a boss who listened
 
+# HSK 6 | Повторение слов HSK 6: 6
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
+
 # HSK 6 | Своё место в работе
 Найти дело по душе | ask what the other does without being asked | ask which job needs it
 Выбрать между двумя предложениями | compare the pay and the freedom | ask what the other would regret
@@ -1323,6 +1420,9 @@
 Поговорить о выгорании | ask when the work stopped being a joy | plan a long break
 + older forms again
 ~ L3 an interview about a career | W2 what work means to you
+
+# HSK 6 | Повторение слов HSK 6: 7
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
 
 # HSK 6 | Конфликты
 Выслушать обе стороны | ask each what happened | find where the stories meet
@@ -1342,6 +1442,9 @@
 = Опять и опять: 一再 и 再三 | 一再 or 再三 + verb | both mean again and again, and 再三 may also follow the verb, as in 考虑再三
 ~ L1 a talk about price and dates | W1 a business letter with an offer
 
+# HSK 6 | Повторение слов HSK 6: 8
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
+
 # HSK 6 | Договоры
 Прочитать договор | ask what one point means | ask what happens if somebody leaves early
 Изменить условие | say which point does not suit | offer other words
@@ -1351,6 +1454,9 @@
 = Разве что: 除非…否则… | 除非 + the only condition, 否则 + what happens without it | 除非 names the one case that would change the result | 除非 …… 否则|才
 ~ R1 the terms of a contract | S2 two sides close a deal
 
+# HSK 6 | Повторение слов HSK 6: 9
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
+
 # HSK 6 | Закон и права
 Узнать свои права | ask what the shop must do | ask where to complain
 Посоветоваться с юристом | tell the matter in short | ask what the chances are
@@ -1359,6 +1465,9 @@
 + older forms again
 = Имена на 化 и 性 | word + 化, word + 性 | 化 makes a change out of a word, as in 现代化, and 性 a quality, as in 重要性 | ~..(?<![文变男女个异])[化性](?![格别子妆])
 ~ L2 a lawyer answers questions | W2 a rule that seems unfair to you
+
+# HSK 6 | Повторение слов HSK 6: 10
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
 
 # HSK 6 | Компании
 Рассказать, как началась компания | ask who had the idea | ask what nearly ended it
@@ -1390,6 +1499,9 @@
 = Нарочно ради этого: 特意 и 特地 | person + 特意 or 特地 + verb | they say that something was done just for this purpose or this person
 ~ R3 an article about saving | S3 whether the best investment is in yourself
 
+# HSK 6 | Повторение слов HSK 6: 11
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
+
 # HSK 6 | Общество потребления
 Купить и пожалеть | ask why the other bought it | think how to wait a day next time
 Жить с меньшим | ask what the other gave away | ask what is really missed
@@ -1398,6 +1510,9 @@
 + 看把你高兴得
 = Неожиданно: 不料 | expectation, 不料 + what happened | 不料 opens the second part, and things go against the plan
 ~ L1 a talk about a thing bought in vain | W2 things you could live without
+
+# HSK 6 | Повторение слов HSK 6: 12
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
 
 # HSK 6 | Реклама
 Разобрать рекламу | ask what it really promises | ask whom it speaks to
@@ -1417,6 +1532,9 @@
 + older forms again
 ~ L2 a review of a device for the home | W1 an ad for something you sell
 
+# HSK 6 | Повторение слов HSK 6: 13
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
+
 # HSK 6 | Медиа и правда
 Сравнить два источника | ask what each paper says | ask what both leave out
 Распознать подделку | ask what is strange in the picture | look for the first source
@@ -1426,6 +1544,9 @@
 = Чтобы: 以便 | sentence, 以便 + aim | 以便 opens the second part and names what becomes possible
 ~ R2 two news stories about one event | S1 a story about a false report
 
+# HSK 6 | Повторение слов HSK 6: 14
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
+
 # HSK 6 | Наука
 Объяснить опыт | ask what was tested | ask how it came out
 Поговорить об открытии | ask what is new about it | ask what it can be used for
@@ -1434,6 +1555,9 @@
 + 异常; 一同
 = Наконец-то и с трудом: 总算 и 好不容易 | 总算 or 好不容易 + verb | 总算 says that it worked at last, 好不容易 that it was hard | 总算|好不容易
 ~ L3 an interview with a scientist | W2 whether science makes people more free
+
+# HSK 6 | Повторение слов HSK 6: 15
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
 
 # HSK 6 | Искусственный интеллект
 Поручить задачу машине | ask what it does well | ask what must be checked
@@ -1465,6 +1589,9 @@
 = Всегда так было: 一向 | 一向 + verb or adjective | 一向 names a habit or a quality that holds from the past until now
 ~ R1 a text about vaccines | S3 whether a patient should always know the truth
 
+# HSK 6 | Повторение слов HSK 6: 16
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
+
 # HSK 6 | Город будущего
 Обсудить стройку | ask who wins from the new road | ask who loses
 Спроектировать двор | ask what children need | ask what old people need
@@ -1473,6 +1600,9 @@
 + 扇
 = То, что: 所 + глагол + 的 | 所 + verb + 的 + noun | 所 before the verb makes a written phrase for what is done, as in 我所知道的 | 所 V … 的
 ~ L2 a public talk about a new road | W1 a letter to the city about a yard
+
+# HSK 6 | Повторение слов HSK 6: 17
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
 
 # HSK 6 | Еда, земля и энергия
 Проверить, что ешь | ask what is written on the package | ask how long it keeps
@@ -1492,6 +1622,9 @@
 + older forms again
 ~ L3 news about plastic in the sea | W2 what one person can do for nature
 
+# HSK 6 | Повторение слов HSK 6: 18
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
+
 # HSK 6 | Карта Китая
 Показать главные части страны | ask how the north and the south are divided | ask where most people live
 Рассказать о высоких горах | ask how people live so high up | ask why visitors feel ill there
@@ -1501,6 +1634,9 @@
 + older forms again
 ~ R3 a text about the parts of China | S2 a trip down a river
 
+# HSK 6 | Повторение слов HSK 6: 19
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
+
 # HSK 6 | Литература
 Прочитать стихотворение | ask what picture it paints | ask which word matters most
 Поговорить о классическом романе | ask why people still read it | ask with whom to begin
@@ -1509,6 +1645,9 @@
 + 枝, 滴
 = То так, то этак: 一时…一时… | 一时 A, 一时 B | two states change places in a short time
 ~ L1 a talk about a classic novel | W2 a book worth reading twice
+
+# HSK 6 | Повторение слов HSK 6: 20
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
 
 # HSK 6 | Климат и законы природы
 Объяснить смену сезонов | ask why the days get longer | show it with a lamp and an orange
@@ -1540,6 +1679,9 @@
 = Недолго думая: 干脆 | 干脆 + verb | 干脆 is a quick and firm decision after other ways did not work
 ~ R2 a text about dialects | S3 whether dialects should be saved
 
+# HSK 6 | Повторение слов HSK 6: 21
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
+
 # HSK 6 | Путешествие по-своему
 Составить свой маршрут | ask what is not in the guidebooks | leave a day without a plan
 Пересказать дорожное приключение | tell how you got lost at night | ask who showed the way
@@ -1557,6 +1699,9 @@
 Обсудить красоту стола | ask why the colors matter | choose the plates for a feast
 + older forms again
 ~ R3 an article by a food critic | S2 a family feast
+
+# HSK 6 | Повторение слов HSK 6: 22
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
 
 # HSK 6 | Поговорки
 Сравнить английскую и китайскую поговорки | ask for a saying about patience | find one with the same sense
@@ -1576,6 +1721,9 @@
 + older forms again
 ~ R1 a review of a film | S1 the plot of a film
 
+# HSK 6 | Повторение слов HSK 6: 23
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
+
 # HSK 6 | Большой спорт
 Рассказать об Олимпийских играх | ask which event the other never misses | ask what a small country gains from them
 Поговорить о цене победы | ask what training from the age of five takes away | ask whether it was worth it
@@ -1584,6 +1732,9 @@
 Поговорить о боевых искусствах | ask what the teacher taught besides fighting | ask why the slow moves are hard
 + older forms again
 ~ L2 a report from a match | W2 a sports story that taught you something
+
+# HSK 6 | Повторение слов HSK 6: 24
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
 
 # HSK 6 | Жизнь между двумя странами
 Рассказать о первом годе за границей | ask what was hardest | ask who helped
@@ -1624,6 +1775,9 @@
 = Насквозь: 透了 | adjective or verb + 透了 | 透了 says that it is so to the very end, mostly about bad things
 ~ L1 a radio talk about lonely people | W1 a letter after a long silence
 
+# HSK 6 | Повторение слов HSK 6: 25
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
+
 # HSK 6 | Как жили в старину
 Рассказать об одном дне в старой столице | ask when the gates closed | ask what was sold at night
 Поговорить о старой одежде | ask who might wear yellow | ask why the young wear such clothes again
@@ -1650,6 +1804,9 @@
 + 那倒是; 好容易
 = Одно вызвало другое: 把 без человека | cause + 把 + person + verb + result | in this use of 把 a thing or an event makes somebody feel or become so, as in 这件事把他急坏了 | 把 + … V|A
 ~ R2 an essay about small joys | S3 how much is enough
+
+# HSK 6 | Повторение слов HSK 6: 26
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
 
 # HSK 6 | Живопись, сады и музыка
 Понять картину с горами и водой | ask why so much of it is empty | ask where the small man is going
@@ -1678,6 +1835,9 @@
 = Да будет так: …就…了 | verb + 了 + 就 + verb + 了 | the same verb twice accepts what has happened, as in 错了就错了 | ~(.{1,2})了就\1了
 ~ L1 people talk about their plans | W1 a letter to yourself in ten years
 
+# HSK 6 | Повторение слов HSK 6: 27
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
+
 # HSK 6 | Древняя наука
 Рассказать о книгопечатании | ask how the signs were set and used again | ask what became cheaper
 Рассказать о наблюдателе звёзд | ask what he saw in the night sky | ask how he counted the days of the year
@@ -1696,5 +1856,11 @@
 = Не попробуешь, не узнаешь: 不…不…, 一… | 不 + verb + 不 + verb, 一 + the same verb + result | one try shows what nobody expected, as in 不看不知道, 一看吓一跳 | ~不(.{1,2})不.+一\1
 ~ L2 learners tell how they learned | W2 what Chinese has given you
 
+# HSK 6 | Повторение слов HSK 6: 28
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
+
 # HSK 6 | Пробный экзамен HSK 6
+> L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3
+
+# HSK 6 | Повторение слов HSK 6: 29
 > L1+L2 L3+R1 R2+R3 W1+W2 S1 S2 S3

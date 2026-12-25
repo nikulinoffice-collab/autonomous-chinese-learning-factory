@@ -22,7 +22,7 @@ def test_every_rule_of_the_map_has_sentences():
 
 @pytest.mark.parametrize("number,good,bad", SENTENCES)
 def test_right_sentences_pass_every_check(number, good, bad):
-    """1, 2, 8 and 9: lessons 137, 151 and 439 could never end, and a character inside another word counted as the rule."""
+    """1, 2, 8 and 9: lessons 137, 151 and 460 could never end, and a character inside another word counted as the rule."""
     level, rule = RULES[int(number)]
     limit, lines = LIMIT[level], [z.rstrip("？") for z in good.split(" / ")]
     for z, asked in zip(lines, good.split(" / "), strict=True):
@@ -155,8 +155,8 @@ def test_a_rule_shown_in_one_talk_is_enough_after_two_refusals():
 
 # 2. Three long words do not fit into one sentence.
 def test_the_examples_share_a_long_rule():
-    level, rule = RULES[439]
-    assert course_map.spread(rule, LIMIT[level]) and [n for n, (k, r) in RULES.items() if course_map.spread(r, LIMIT[k])] == [439]
+    level, rule = RULES[460]
+    assert course_map.spread(rule, LIMIT[level]) and [n for n, (k, r) in RULES.items() if course_map.spread(r, LIMIT[k])] == [460]
     assert course_map.exemplified(rule, ["首先要多听", "其次要多说"], 11) == [1]  # 最后 is missing
     assert course_map.exemplified(rule, ["要多听", "首先要听其次要说"], 11) == [0]
 
@@ -193,7 +193,7 @@ def test_the_free_words_of_a_rule_include_those_of_its_pattern():
      [["你买过这条裤子吗", "Have you ever bought these pants?"], ["买过，花了五块钱", "I have, they cost five yuan."], ["妈妈让你买过吗", "Did your mom ever let you buy them?"], ["没有，她不喜欢", "No, she doesn't like them."]],
      "过 after a verb says that somebody has done it at least once.",
      [["我没自己做过饭", "I have never cooked by myself."], ["他八点起来过", "He once got up at eight."]]),
-    (438, "How to Plan Your Evening",
+    (459, "How to Plan Your Evening",
      [["你晚上是否写日记", "Do you write in your diary at night?"], ["首先吃晚餐，其次写日记", "First I have dinner, second I write in my diary."], ["最后呢，你做什么", "And last, what do you do?"], ["最后我说晚安", "Last, I say good night."]],
      [["怎么找一个好日子", "How do I find a good day?"], ["首先看月份，其次看日期", "First look at the month, second at the date."], ["最后呢，看什么", "And last, what do I look at?"], ["最后看日常工作", "Last, look at your daily work."]],
      "首先 opens a list of points that go in order.",

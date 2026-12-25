@@ -94,9 +94,13 @@ def test_the_course_follows_the_map():
 def test_a_week_without_new_words_looks_back_to_the_last_one():
     course_ = course_map.weeks()
     quiet = [n for n, w in enumerate(course_) if not w["goals"]]
-    for before, number in zip([-1, *quiet], quiet, strict=False):
+    words = [n for n in quiet if course_[n]["theme"].startswith(course_map.WORDS)]
+    assert len(words) == 55
+    for number in quiet:
+        # A week that only brings words back does not take the place of the older repetition after it.
+        before = max((n for n in quiet if n < number and (number in words or n not in words)), default=-1)
         back = {s // 7 for day in range(7) for s in course_map.lesson(7 * number + day)["sources"]}
-        last = number + 1 == len(course_) or course_[number + 1]["level"] != course_[number]["level"]
+        last = number + 1 == len(course_) or course_[number]["theme"].startswith(course_map.EXAM)
         assert {course_[n]["level"] for n in back} == {course_[number]["level"]}
         assert last or min(back) > before
         assert len(back) >= min(7, number - before - 1)

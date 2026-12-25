@@ -11,6 +11,7 @@ from . import hsk
 
 DAYS = 7
 HANZI = re.compile("[一-鿿]+")
+EXAM, WORDS, OLD = "Пробный экзамен", "Повторение слов", "Повторение HSK"  # how weeks without goals are called
 
 
 def forms(title):
@@ -58,12 +59,16 @@ def again(number, turn):
 
 
 def review(number, day):
-    """The same for a week without new words. It looks back to the last one, at the end of a level to its beginning."""
+    """The same for a week without new words. It looks back to the last one, a trial exam to the beginning of its level.
+
+    A week that only brings words back looks to any week without goals before it. The other weeks look past it.
+    """
     course = weeks()
     level = course[number]["level"]
-    last = number + 1 == len(course) or course[number + 1]["level"] != level
+    last = course[number]["theme"].startswith(EXAM) or number + 1 == len(course)
+    stops = (WORDS, EXAM, OLD) if course[number]["theme"].startswith(WORDS) else (EXAM, OLD)
     start = number
-    while start and course[start - 1]["level"] == level and (last or course[start - 1]["goals"]):
+    while start and course[start - 1]["level"] == level and (last or not course[start - 1]["theme"].startswith(stops)):
         start -= 1
     back = [n for n in range(start, number) if course[n]["goals"]]
     out = []
