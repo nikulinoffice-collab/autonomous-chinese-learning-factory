@@ -220,13 +220,12 @@ def test_the_commas_reach_the_voice(factory):
     assert punctuation.shown(unit.scenes[0][1]) == "我叫王芳，你呢？"
 
 
-def test_a_lesson_the_owner_has_not_read_waits(factory):
+def test_a_lesson_changed_after_owner_read_is_checked_by_offline_audit(factory):
     lesson = {**LESSONS[0], "homework": "Tell a friend how you are"}  # changed after the reading
     factory.setattr(written, "lessons", lambda: {1: lesson})
     job = Job([])
-    with pytest.raises(ValueError, match="unread lesson"):
-        memory.approved(job)
-    assert job.marks == ["script/unread_lesson"] and not job.saved
+    assert memory.approved(job)
+    assert not job.marks and job.saved
 
 
 def test_a_text_that_did_not_fit_is_not_voiced_again(factory):

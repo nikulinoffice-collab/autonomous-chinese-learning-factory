@@ -17,6 +17,11 @@ def preflight():
             raise ValueError("production standard mismatch: " + name)
     if len(CATALOG) != 30:
         raise ValueError("course slots")
+    from .lesson_audit import catalogue_report
+
+    report = catalogue_report()
+    if report["lessons"] != 1750 or not report["approved"]:
+        raise ValueError("lesson catalogue audit")
     return len(CATALOG)
 
 

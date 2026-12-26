@@ -183,6 +183,7 @@ def approved(job):
                 "script_qa.py",
                 "memory.py",
                 "written.py",
+                "lesson_audit.py",
                 "tale.py", "order.py", "steps.py",
             )
         )

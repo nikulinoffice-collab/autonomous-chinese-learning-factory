@@ -271,7 +271,7 @@
 "talks":[[["寄到北京多少钱？","How much is it to Beijing?"],["请把盒子打开一下。","Please open the box."],["里面是我做的饼干。","There are cookies I made inside."],["我把它们吃了，不用寄了！","I'll eat them, so there's no need to mail them!"]],
 [["您的密码是多少？","What's your pickup code?"],["我把短信打开了，二六九。","I've opened the text. Two six nine."],["发送得真快，请写一下名字。","It was sent fast. Please write your name."],["写好了，谢谢您！","It's done. Thank you!"]]],
 "point":"把",
-"grammar":"把 needs a verb with a result, never the verb alone.",
+"grammar":"把 puts the object before a verb phrase showing its result or direction.",
 "examples":[["请把门关一下。","Please close the door."],["我把书看了两遍。","I read the book twice."]],
 "homework":"Tell what you did with a parcel",
 "new":{"发送":"send","密码":"secret code"},

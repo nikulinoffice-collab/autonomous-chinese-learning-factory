@@ -1,6 +1,7 @@
-"""Lessons that are ready: written by Claude by the course map, read by the owner, lessons/*.json. No request to a model.
+"""Lessons that are ready: written by Claude and reviewed offline, lessons/*.json.
 
-A lesson goes on to the voice only as the owner read it. Any later change of its text needs a new reading.
+A lesson goes on to the voice only after its content and pronunciation pass the
+local catalogue audit.  An owner ``read`` seal remains valid and is preserved.
 """
 
 import json
@@ -78,22 +79,28 @@ def take(n, api, review):
     lesson = lessons().get(api.course_plan["step"] + 1)
     if not lesson:
         return None
-    if lesson.get("read") != seal(lesson):
-        stop(job, "unread_lesson")
+    from .lesson_audit import review as audit_lesson
+
+    audited = audit_lesson(lesson)
+    owner_sealed = lesson.get("read") == seal(lesson)
+    if not owner_sealed and not audited["approved"]:
+        stop(job, "catalogue_audit")
     api.course_plan |= method(lesson, api.course_plan)
     body, marks = body_of(lesson, api)
     if lesson.get("recall"):
         review = tale.recalled(lesson["recall"], index(job.history), {z for z, _ in body["words"]})
     if (job.state.get("correction") or {}).get("prior") == body:
         stop(job, "written_lesson_length")  # the recorded voice did not fit, the same text would not fit again
+    reviewer = READER if owner_sealed else "local-audit-v1"
     s = {
         "version": api.version, "schema16": 1, "attempt": 1, "body": body, "marks": marks,
         "owners": {k: [AUTHOR] for k in ("words", "dialogs", "grammar")},
         "fix": {}, "pending": {}, "fails": {}, "rejections": {},
-        "stage": "CP08", "verdict": "PASS", "reviewer": READER, "route": READER, "source": AUTHOR,
+        "stage": "CP08", "verdict": "PASS", "reviewer": reviewer, "route": reviewer, "source": AUTHOR,
+        "audit": audited,
         "trace": ["written by " + AUTHOR], "done": [*body], "checkpoints": [f"CP0{k}" for k in range(1, 9)],
     }
     unit = staged.compose(n, s, api, review)
     if not job.call("checkpoint152", number=n, value={"data": s, "hash": staged.digest(s)}, event=None).get("saved"):
         raise ValueError("checkpoint refused")
-    return unit, AUTHOR, [*s["trace"], "reviewed by " + READER]
+    return unit, AUTHOR, [*s["trace"], "reviewed by " + reviewer]

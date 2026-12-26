@@ -78,6 +78,39 @@ def made(z, known):
     return ends[-1]
 
 
+def covered(lessons):
+    """Return syllabus entries present in explicit vocabulary or a full phrase.
+
+    Matching is performed inside each Chinese phrase.  Concatenating adjacent
+    phrases creates false words across punctuation, which previously made the
+    course coverage check overstate its result.
+    """
+    out = set()
+    for lesson in lessons:
+        out.update(lesson.get("words", {}))
+        out.update(lesson.get("new", {}))
+        for key in ("talks", "examples", "recall", "questions"):
+            rows = [row for talk in lesson.get(key, ()) for row in talk] if key == "talks" else lesson.get(key, ())
+            for row in rows:
+                if isinstance(row, list) and row:
+                    text = "".join(ch for ch in row[0] if "一" <= ch <= "鿿")
+                    # HSK entries are short.  Enumerating bounded substrings
+                    # avoids joining adjacent phrases and stays linear in the
+                    # size of the catalogue.
+                    for start in range(len(text)):
+                        for end in range(start + 1, min(len(text), start + 5) + 1):
+                            token = text[start:end]
+                            if find(token) is not None:
+                                out.add(token)
+    return out
+
+
+def missing(lessons, maximum=6):
+    """Syllabus entries absent from the bounded phrase-aware coverage set."""
+    out = covered(lessons)
+    return sorted((word, level) for word, level in table().items() if 1 <= level <= maximum and word not in out)
+
+
 def ceiling(week, known):
     """The hardest level that is open in a week of this level."""
     new = [n for z, n in table().items() if n and not made(z, known)]

@@ -53,6 +53,17 @@ ALWAYS = [
         ("倒(?=车)", "dào"),
     )
 ]
+# These rules intentionally run after lexical settling.  A dictionary entry
+# such as 明教 or 还回来 can otherwise overwrite the contextual reading.
+CONTEXT = [
+    (re.compile(pattern), sound)
+    for pattern, sound in (
+        ("(?<=[一二三四五六七八九十几那这])行(?=[字小脚])", "háng"),
+        ("(?<![这那哪一二两几])种(?=(?:了|菜|树|地|花|粮|米|玉米|西红柿|蔬菜))", "zhòng"),
+        ("(?<!公)教(?=(?:他|她|汤姆|你|我|孩子|大家|人))", "jiāo"),
+        ("还(?=(?:回来|回去|钱|书|债|贷款|清))", "huán"),
+    )
+]
 # 一 keeps its first tone in ordinals, dates, long numbers and a few fixed words.
 # After 周 or 期 it is Monday, unless it starts a word of its own: once a week, together.
 MONDAY = re.compile("(?<=[周期])一(?!次|直|定|共|样|遍|些|起(?![床来])|下(?![午班课雨雪]))(?<![这下上每]周一(?=起来))")
@@ -247,6 +258,11 @@ def doubts(z):
                     # guān xi against jì: a light syllable, but another sound.
                     if w[k] not in "一不" and (apart(other, mine) or other.translate(PLAIN) != mine.translate(PLAIN)):
                         found.setdefault(start + k, set()).add(other)
+    # A contextual override is deterministic, so it must not be sent back to
+    # the writer as an unresolved pronunciation choice.
+    for pattern, _ in CONTEXT:
+        for match in pattern.finditer(z):
+            found.pop(match.start(), None)
     return tuple((i, tuple(sorted({*r, ours[i]}))) for i, r in sorted(found.items()))
 
 
@@ -512,6 +528,9 @@ def adjust(z, syllables):
                     out[m.end() - 1] = sound
     for i, sound in settle(z, cut(z)).items():
         out[i] = sound
+    for pattern, sound in CONTEXT:
+        for match in pattern.finditer(z):
+            out[match.start()] = sound
     for i, ch in enumerate(z):
         if ch == "一":
             out[i] = one(z, i, out[i + 1] if i + 1 < len(z) else "")
