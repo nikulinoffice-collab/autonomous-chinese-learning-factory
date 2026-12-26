@@ -279,6 +279,7 @@ class Handler(BaseHTTPRequestHandler):
             "/daily",
             "/distribution",
             "/check-voices",
+            "/check-course",
         ) or not hmac.compare_digest(
             self.headers.get("Authorization", "").encode(),
             ("Bearer " + secret).encode(),
@@ -296,6 +297,26 @@ class Handler(BaseHTTPRequestHandler):
             return
         if not lock.acquire(False):
             self.send_error(409)
+            return
+        if self.path == "/check-course":
+            try:
+                from . import course_preview
+
+                if os.getenv("PREVIEW_FREE_CONFIRMED") != "true":
+                    self.send_error(503)
+                    return
+                video = course_preview.once()
+            except (OSError, ValueError, subprocess.SubprocessError):
+                self.send_error(503)
+                return
+            finally:
+                lock.release()
+            self.send_response(200)
+            self.send_header("Content-Type", "video/mp4")
+            self.send_header("Cache-Control", "private, no-store")
+            self.send_header("Content-Length", str(len(video)))
+            self.end_headers()
+            self.wfile.write(video)
             return
         if self.path == "/check-voices":
             from . import aura
