@@ -39,6 +39,8 @@ class Line:
     pace: float = 0  # speed of the Chinese voice in a written lesson, 0 is the old speed
     card: object = None  # the word on the screen while the English voice explains it
     of: object = None  # the word or the sentence that a small step belongs to, see steps.py
+    repeat_pace: float = 0  # absolute speed during a level transition
+    extra_rest: int = 0  # tenths after a repetition
     hint: str = ""  # the beginning of the learner's own answer on the screen
 
 

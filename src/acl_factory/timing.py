@@ -99,6 +99,8 @@ def pause(section, j, ink, talk, last):
         else:
             gap = 35 + 6 * len(after.text) if after and after.phrase else 50
         gap = min(LONGEST, max(45, gap))
+        if line.phrase and not ink:
+            gap += getattr(line, "extra_rest", 0)
     elif line.phrase:
         # A talk goes on at the pace of a talk. Elsewhere there is more time to read.
         gap = (8 if talk else 15) + len(line.text)

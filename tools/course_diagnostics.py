@@ -5,7 +5,7 @@ from collections import Counter, defaultdict
 from statistics import mean
 from xml.etree import ElementTree
 
-from acl_factory import agents, art, course_map, directed, google_voice, hsk, lesson_audit
+from acl_factory import agents, art, course_map, google_voice, hsk, lesson_audit
 from acl_factory import order, punctuation, readings, tones
 from acl_factory.curriculum import Phrase
 
@@ -28,7 +28,8 @@ def inspect_line(raw, gloss, word=False, context=()):
         actual = sent[start:start + len(part)]
         base = [tones.tone(s) for s in said]
         for i, t in enumerate(base):
-            if t == 3 and base[i+1:i+2] == [3] and actual[i] != 2:
+            if (t == 3 and base[i+1:i+2] == [3] and actual[i] != 2
+                    and base[i+2:i+3] != [3] and (not i or base[i-1] != 3)):
                 issues.append("third_pair")
             if part[i] == "不" and said[i] == "bù" and base[i+1:i+2] == [4] and actual[i] != 2:
                 issues.append("bu")
@@ -55,6 +56,7 @@ def report():
     if not audit["approved"]:
         raise ValueError("Check catalogue lock before running diagnostics")
     taught, found, segmented = (defaultdict(set) for _ in range(3))
+    evidence = {}
     rows, flags, counts = [], [], Counter()
     for lesson in lesson_audit.catalogue():
         n = lesson["number"]
@@ -63,10 +65,10 @@ def report():
         lines = list(lesson_audit._pairs(lesson))
         context = [punctuation.bare(z) for _, z, _ in lines[:10]]
         lengths = [len(z) for z in context[:8]]
-        pace = order.PACE.get(lv, 1)
+        pace, slow, rest = order.training(lv, n)
         rows.append(dict(n=n, level=lv, length=mean(lengths), longest=max(lengths),
                          new=len(vocabulary), recall=len(lesson.get("recall", [])),
-                         story="questions" in lesson, pace=pace, slow=round(pace*directed.slower(pace), 4)))
+                         story="questions" in lesson, pace=pace, slow=slow, extra_rest=rest))
         for z, en in vocabulary.items():
             taught[z].add(n)
             lines.append(("word", z, en))
@@ -77,6 +79,9 @@ def report():
                 for part in re.findall("[一-鿿]+", raw):
                     for w in readings.cut(part):
                         segmented[w].add(n)
+                    for w in set(hsk.occurrences(part)):
+                        if w not in evidence:
+                            evidence[w] = (n, " / ".join(readings.cut(part)))
             py, sent, issues = inspect_line(raw, en, field == "word", context)
             counts["entries"] += 1
             counts["syllables"] += len(sent)
@@ -94,7 +99,9 @@ def report():
                 continue
             first = min(taught[w], default=None)
             later = [n for n in segmented[w] if first and n > first]
-            words.append(dict(level=lv, word=w, taught=first, seen=min(found[w], default=None),
+            variant = w[:-1] if w.endswith("儿") else ""
+            variant_at = min(taught[variant] | segmented[variant], default=None) if variant else None
+            words.append(dict(example=evidence.get(w), variant_at=variant_at, level=lv, word=w, taught=first, seen=min(found[w], default=None),
                               token=min(segmented[w], default=None), repeats=len(later),
                               last=max(later, default=None)))
     edges = [dict(level=lv, before=level_summary(rows[i-7:i]), after=level_summary(rows[i:i+7]))

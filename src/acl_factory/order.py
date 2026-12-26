@@ -178,12 +178,14 @@ def recall(new, talk, ask, limit):
     return [x for p in asked for x in ([] if p is not asked[0] else [Line(SAY)]) + [replace(x, style="context") if x.phrase and p in talk else x for x in (ask(p) if p in talk else within(p, talk, ask))]]
 
 
-def climb(u, scene, lines, say):
+def climb(u, scene, lines, say, *, bridge=False):
     """A short piece first, then the whole line: up to six steps for beginners, later one for the longest line of a talk and two in each half of a story."""
     row, said = lines(scene), set()
     if u.plan["level"] == 1:
         # The steps of the first talk are counted before those of the second.
         made = {p: steps.build(p, said) for talk in u.scenes for p in talk}
+    elif bridge:
+        made = {p: steps.half(p) for p in scene if len(p.hanzi) >= 10 or p in steps.longest(scene, 2)}
     else:
         made = {p: steps.half(p) for p in steps.longest(scene, 2 if tale.told(u.plan) and len(u.recall) <= 7 else 1)}
     return [x for k, p in enumerate(scene) for x in (row[2 * k], *(step(s, p, say) for s in made.get(p, ())), row[2 * k + 1])]
@@ -268,6 +270,18 @@ def warm_up(u, say, ask):
     return [Line("First, some old words. " + SAY), *(x for p in u.review for x in ask(p))], ()
 
 
+def training(level, n):
+    """Normal speed, repeat speed and extra rest in tenths of a second."""
+    pace = PACE.get(level, 1)
+    if level == 4 and 323 <= n <= 336:
+        fraction = (n-323)/13
+        return round(.92+.08*fraction, 5), round(.644+.176*fraction, 5), 0
+    if level == 5 and 624 <= n <= 644:
+        fraction = (n-624)/20
+        return round(.92+.08*fraction, 5), round(.74+.08*fraction, 5), round(10*(1-fraction))
+    return pace, round(pace*(.7 if pace < 1 else .82), 5), 0
+
+
 def script(n, u, say, ask_):
     def ask(p):
         gloss = ("to " if p.gloss.startswith("be ") else "") + p.gloss
@@ -292,8 +306,10 @@ def script(n, u, say, ask_):
     first, middle = build(n, u, say, ask, lines, aims)
     blocks = [opening + list(first), *middle, closing]
     woman = () if tale.told(u.plan) else hers(u.scenes[0]) + hers(u.scenes[1])
-    pace = PACE.get(u.plan["level"], 1)
-    return [[replace(x, pace=pace, woman=x.phrase in woman, speaker="luna" if x.phrase in woman else "orpheus") if x.phrase else x for x in b] for b in blocks]
+    pace, repeat, rest = training(u.plan["level"], n)
+    return [[replace(x, pace=pace, repeat_pace=repeat, extra_rest=rest if len(x.text) >= 8 else 0,
+                     woman=x.phrase in woman, speaker="luna" if x.phrase in woman else "orpheus")
+             if x.phrase else x for x in b] for b in blocks]
 
 
 def talks(n, u, say, ask, lines, aims):
@@ -342,8 +358,8 @@ def story(n, u, say, ask, lines, aims):
     return (), [
         [Line("Part one. The story.", "story"), lead("listen"), *whole],
         vocabulary(n, u, (one + two,), say, ask)[0],
-        [Line("The beginning. " + REPEAT), *climb(u, one, lines, say)],
-        [Line("The ending. " + REPEAT), *climb(u, two, lines, say)],
+        [Line("The beginning. " + REPEAT), *climb(u, one, lines, say, bridge=624 <= n <= 644)],
+        [Line("The ending. " + REPEAT), *climb(u, two, lines, say, bridge=624 <= n <= 644)],
         [Line("Part two. Questions.", "story"), lead("again"), *whole],
         [lead("answer"), *answers],
         rule(u, say, ask),

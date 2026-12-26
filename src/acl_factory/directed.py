@@ -30,6 +30,10 @@ def slower(pace):
     return 0.7 if pace < 1 else 0.82
 
 
+def repeat_speed(line):
+    return getattr(line, "repeat_pace", 0) or line.pace * slower(line.pace)
+
+
 def aloud(text):
     """Quotation marks are for the eye, the voice gets a colon."""
     return text.replace(" “", ": ").replace("”", "")
@@ -103,7 +107,7 @@ def prepare(root, n, blocks, *, cloud=True):
             normal = speak("z", recording(line), False, *([line.pace] if line.pace else []))
             data = normal
             if line.style in SLOW:
-                data = speak("z", recording(line), True, *([line.pace * slower(line.pace)] if line.pace else []))
+                data = speak("z", recording(line), True, *([repeat_speed(line)] if line.pace else []))
                 if contour_error(normal, data) > 1:
                     # Use the verified normal take if stretching shifts voiced pitch.
                     data = normal
@@ -151,7 +155,7 @@ def spoken(line):
         from .punctuation import clauses, shown
 
         speech = 0.3 + 0.165 * len(line.text) + 0.24 * len(clauses(shown(line.phrase)))
-        return speech / pace / (slower(pace) if line.style in SLOW else 1)
+        return speech / (repeat_speed(line) if line.style in SLOW else pace)
     return (0.47 + 0.153 * len(line.text)) / (0.82 if line.style == "slow" else 1)
 
 

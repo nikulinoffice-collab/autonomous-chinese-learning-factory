@@ -164,12 +164,24 @@ def beside(phrase):
     return [m for part, mark in clauses(text) for m in [""] * (len(part) - 1) + [mark]]
 
 
+# A pause can otherwise create a different word, e.g. 八行 across 八，行不行.
+# Keep contextual readings that rely on the translation, e.g. 还 "also" before 给.
+KEEP_CONTEXT = {"公司还给她房间", "血和眼睛", "一个上午都在那里", "一个也没有碎", "哪里哪里"}
+
+
 def voiced(text, pinyin):
     """不，谢谢: a pause stops 不 from rising before a falling tone."""
     syllables, at = pinyin.split(), 0
     parts = clauses(text)
     if len(syllables) == sum(len(part) for part, _ in parts):
+        from .readings import read
+
+        automatic = len(parts) > 1 and read("".join(z for z, _ in parts)) == syllables
         for part, _ in parts:
+            if automatic and part not in KEEP_CONTEXT:
+                syllables[at:at + len(part)] = read(part)
+                if part == "行不行":
+                    syllables[at + 1] = "bu"
             at += len(part)
             if part[-1] == "不" and syllables[at - 1] == "bú":
                 syllables[at - 1] = "bù"

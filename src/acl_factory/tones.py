@@ -18,7 +18,14 @@ def pronounced(py, z=""):
         now = today(z, py).split()
         syllables = [new if a == "一" and old == "yī" else old for a, old, new in zip(z, syllables, now, strict=True)]
     tones = [tone(s) or 5 for s in syllables]
+    base = tuple(tones)
     for i in range(len(tones) - 1):
+        # A standalone syllable before a tight two-syllable unit (我 | 可以).
+        # Leave ambiguous runs and 2+1 groups alone.
+        if (base[i:i+3] == (3, 3, 3) and (not i or base[i-1] != 3)
+                and base[i+3:i+4] != (3,) and z[i:i+3] in
+                {"我可以", "你可以", "也可以", "你几点", "很友好", "很委婉", "我很好", "也很好"}):
+            continue
         if tones[i] == tones[i + 1] == 3:
             tones[i] = 2
         if syllables[i] == "bù" and tones[i + 1] == 4 and z[i : i + 1] in ("", "不"):
