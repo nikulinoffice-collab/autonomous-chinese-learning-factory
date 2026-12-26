@@ -1,5 +1,6 @@
 """How hard a word is: its level in the official HSK syllabus of 2025, hsk.txt."""
 
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -78,13 +79,23 @@ def made(z, known):
     return ends[-1]
 
 
-def covered(lessons):
-    """Return syllabus entries present in explicit vocabulary or a full phrase.
+@lru_cache(1)
+def lengths():
+    return sorted({len(w) for w in table()})
 
-    Matching is performed inside each Chinese phrase.  Concatenating adjacent
-    phrases creates false words across punctuation, which previously made the
-    course coverage check overstate its result.
-    """
+
+def occurrences(text):
+    """Literal candidates only. Never join across punctuation or infer synonyms."""
+    for part in re.findall("[一-鿿]+", text):
+        for size in lengths():
+            for i in range(len(part) - size + 1):
+                word = part[i:i + size]
+                if word in table():
+                    yield word
+
+
+def covered(lessons):
+    """Explicit vocabulary plus literal matches, not proof of teaching."""
     out = set()
     for lesson in lessons:
         out.update(lesson.get("words", {}))
@@ -92,16 +103,8 @@ def covered(lessons):
         for key in ("talks", "examples", "recall", "questions"):
             rows = [row for talk in lesson.get(key, ()) for row in talk] if key == "talks" else lesson.get(key, ())
             for row in rows:
-                if isinstance(row, list) and row:
-                    text = "".join(ch for ch in row[0] if "一" <= ch <= "鿿")
-                    # HSK entries are short.  Enumerating bounded substrings
-                    # avoids joining adjacent phrases and stays linear in the
-                    # size of the catalogue.
-                    for start in range(len(text)):
-                        for end in range(start + 1, min(len(text), start + 5) + 1):
-                            token = text[start:end]
-                            if find(token) is not None:
-                                out.add(token)
+                if isinstance(row, (list, tuple)) and row and isinstance(row[0], str):
+                    out.update(occurrences(row[0]))
     return out
 
 

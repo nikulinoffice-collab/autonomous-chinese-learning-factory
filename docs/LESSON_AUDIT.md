@@ -37,3 +37,29 @@ PYTHONPATH=src python -m acl_factory.lesson_audit
 
 The command prints JSON and exits non-zero if structural or pronunciation
 checks fail.
+
+## Optional course diagnostics
+
+With the studio dependencies installed, run from the project root:
+
+```bash
+PYTHONPATH=src python tools/course_diagnostics.py > report.json
+```
+
+This offline report is not a publish gate. It checks the source catalogue and
+constructs the Google phoneme instructions without submitting them. It compares
+the tone numbers to the display colors. Both use the same tone rules, so an
+agreement does not establish correct pronunciation. No audio is measured.
+A clause_context flag means that splitting at punctuation changes a reading.
+A third_group flag identifies runs of three or more third tones for contextual
+review. Neither is by itself proof of a defect.
+
+For each entry of the local HSK 1–6 list, taught is the first explicit words/new
+lesson, seen is the first literal match within an uninterrupted string of Han
+characters, and token is the first separate match from readings.cut. The latter
+is an estimate. Repeats counts distinct later lessons with such a match, not
+exposures within a lesson. The curriculum test in test_method uses another
+segmentation based on words already taught. The report uses only talks,
+examples, recall and questions for phrase matches. No synonym expansion.
+Edges compare the last and first seven lessons around each level boundary.
+Lengths count characters in the eight core sentences, not audio duration.

@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from acl_factory import art, directed, memory, motion, order, script_qa, timing, written
+from acl_factory.written import protected
 from acl_factory.lesson_v2 import Line, lesson_script, meaning
 from test_written_lessons import Job, LESSONS
 
@@ -19,6 +20,7 @@ def unit_of(monkeypatch, n=1, history=()):
     monkeypatch.setattr(memory, "lesson_ledger", lambda: None)
     monkeypatch.setattr(art, "register", lambda unit: None)
     monkeypatch.setattr(written, "lessons", lambda: READY)  # conftest hides them from other tests
+    monkeypatch.setattr(written, "protected", protected)
     monkeypatch.setattr(written, "seal", lambda x: x.get("read"))  # also the lessons that the owner has not read
     return memory.approved(Job(list(history)))[0]
 

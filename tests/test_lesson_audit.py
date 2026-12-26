@@ -23,5 +23,7 @@ def test_contextual_readings_are_applied_after_lexical_segmentation():
 def test_hsk_coverage_does_not_join_adjacent_phrases():
     from acl_factory import hsk
 
-    lessons = [{"words": {}, "talks": [[("晚上，门外", "at night, outside")]], "examples": []}]
+    lessons = [{"words": {}, "talks": [[["晚上，门外", "at night, outside"]]], "examples": []}]
     assert "上门" not in hsk.covered(lessons)
+    assert "上门" in hsk.covered([{"talks": [[["上门", "visit"]]]}])
+    assert "上门" not in hsk.covered([{"examples": [["晚上", "evening"], ["门外", "outside"]]}])
