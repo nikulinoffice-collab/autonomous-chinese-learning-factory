@@ -12,10 +12,18 @@ The audit checks:
 - context-sensitive pronunciation overrides used by TTS;
 - HSK coverage using explicit words and bounded substrings of each phrase.
 
-`script_qa.preflight()` refuses to start media work if the catalogue audit is
-not approved. `written.take()` uses the same audit for lessons without an owner
-seal and records `local-audit-v1` in the review trace. An owner seal remains
-valid and is preserved for backward compatibility.
+Docker checks all 1,750 lessons before deployment. At runtime written.take
+checks the actual lesson including owner-sealed rows before use and recovery.
+Missing or changed text stops the job through the failed-stage notification
+path. No model fallback or startup probe is needed. Saved drafts must match
+the reconstructed lesson and their binding. The legacy local-audit-v1 trace
+indicates technical checks only. No owner or semantic approval is inferred.
+
+The reference is commit d008ba7. catalogue_lock.py stores SHA-256 per lesson
+ignoring JSON formatting but retaining key order. Never regenerate it automatically.
+Obtain owner permission, review any intentional correction independently in
+context, update only its entry via fingerprint(row) and rerun the audit.
+Investigate stale drafts separately without clearing them automatically.
 
 The HSK report is informational. Missing HSK words are returned by
 `hsk.missing()` for curriculum review; the audit does not invent vocabulary or

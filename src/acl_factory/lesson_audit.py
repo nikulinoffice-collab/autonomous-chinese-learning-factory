@@ -13,7 +13,9 @@ from pathlib import Path
 
 from . import hsk, readings
 
-AUDIT_VERSION = "lesson-audit-1"
+from .catalogue_lock import SHA256, fingerprint
+
+AUDIT_VERSION = "lesson-audit-2"
 _HAN = re.compile("[一-鿿]+")
 _QUESTION = re.compile(r"[?？](?:[\"”’']\s*)?$")
 _CONTEXT = (
@@ -62,16 +64,22 @@ def catalogue():
 
 @lru_cache(1)
 def catalogue_report():
-    rows = catalogue()
+    return _inspect(catalogue(), full=True)
+
+
+def _inspect(rows, full=False):
     numbers = [x.get("number") for x in rows]
     titles = [x.get("title") for x in rows]
     issues = []
-    if numbers != list(range(1, len(rows) + 1)):
+    if full and numbers != list(range(1, 1751)):
         issues.append({"kind": "catalogue", "message": "lesson numbers are not contiguous"})
     if len(set(titles)) != len(titles):
         issues.append({"kind": "catalogue", "message": "duplicate lesson title"})
     for lesson in rows:
         n = lesson.get("number")
+        if type(n) is not int or not 1 <= n <= 1750 or fingerprint(lesson) != SHA256[n-1]:
+            issues.append({"lesson": n, "kind": "integrity", "message": "lesson differs from locked edition"})
+            continue
         if not isinstance(n, int) or not lesson.get("title") or not lesson.get("grammar") or not lesson.get("homework"):
             issues.append({"lesson": n, "kind": "structure", "message": "missing title, grammar or homework"})
         if [len(x) for x in lesson.get("talks", ())] != [4, 4]:
@@ -83,7 +91,7 @@ def catalogue_report():
                 issues.append({"lesson": n, "field": field, "kind": "punctuation", "message": "question punctuation differs"})
             for error in _reading_errors(chinese):
                 issues.append({"lesson": n, "field": field, "kind": "reading", **error})
-    gaps = hsk.missing(rows)
+    gaps = hsk.missing(rows) if full and not issues else []
     return {
         "version": AUDIT_VERSION,
         "lessons": len(rows),
@@ -91,19 +99,19 @@ def catalogue_report():
         "issues": issues,
         "issue_counts": dict(Counter(x["kind"] for x in issues)),
         "hsk_gaps": [{"word": word, "level": level} for word, level in gaps],
-        "approved": not any(x["kind"] in {"catalogue", "structure", "punctuation", "reading"} for x in issues),
+        "approved": not issues,
     }
 
 
 def review(lesson):
     """Return the lesson-specific result used by the autonomous writer."""
-    report = catalogue_report()
+    report = _inspect([lesson])
     n = lesson.get("number")
     local = [x for x in report["issues"] if x.get("lesson") == n]
     return {
         "version": AUDIT_VERSION,
         "lesson": n,
-        "approved": not any(x["kind"] in {"structure", "punctuation", "reading"} for x in local),
+        "approved": report["approved"],
         "issues": local,
     }
 

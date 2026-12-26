@@ -1,4 +1,4 @@
-"""Lessons that are ready: written by Claude and reviewed offline, lessons/*.json.
+"""Lessons that are ready: locked for offline integrity checks, lessons/*.json.
 
 A lesson goes on to the voice only after its content and pronunciation pass the
 local catalogue audit.  An owner ``read`` seal remains valid and is preserved.
@@ -32,7 +32,14 @@ def seal(lesson):
 
 def stop(job, why):
     # A person must act: read the lesson or change its text. No model may write another one instead.
-    job.mark("script/" + why)
+    labels = {
+        "catalogue_missing": "Нет текста урока",
+        "catalogue_audit": "Текст изменён или повреждён",
+        "catalogue_number": "Номер урока не совпадает с планом",
+        "catalogue_draft": "Черновик отличается от курса",
+        "written_lesson_length": "Озвучка не помещается",
+    }
+    job.mark(labels.get(why, why))
     raise ValueError(why.replace("_", " "))
 
 
@@ -70,21 +77,37 @@ def body_of(lesson, api):
     }, state["marks"]
 
 
-def take(n, api, review):
+def protected(n):
+    return 1 <= n <= 1750
+
+
+def checked(job, n, number):
+    from .lesson_audit import review
+
+    if n != number:
+        stop(job, "catalogue_number")
+    try:
+        row = lessons().get(n)
+        if row is not None and row["number"] == n:
+            result = review(row)
+            if result["approved"]:
+                return row, result
+    except (ValueError, KeyError, TypeError, OSError, AttributeError, IndexError):
+        stop(job, "catalogue_audit")
+    stop(job, "catalogue_missing" if row is None else "catalogue_audit")
+
+
+def take(n, api, review, *, save=True):
     """The unit, its source and its trace, as staged.produce returns them. None when this lesson is not written yet."""
     from . import staged, tale
     from .memory import index
 
     job = api.job
-    lesson = lessons().get(api.course_plan["step"] + 1)
-    if not lesson:
+    number = api.course_plan["step"] + 1
+    if not protected(n) and not protected(number):
         return None
-    from .lesson_audit import review as audit_lesson
-
-    audited = audit_lesson(lesson)
+    lesson, audited = checked(job, n, number)
     owner_sealed = lesson.get("read") == seal(lesson)
-    if not owner_sealed and not audited["approved"]:
-        stop(job, "catalogue_audit")
     api.course_plan |= method(lesson, api.course_plan)
     body, marks = body_of(lesson, api)
     if lesson.get("recall"):
@@ -101,6 +124,6 @@ def take(n, api, review):
         "trace": ["written by " + AUTHOR], "done": [*body], "checkpoints": [f"CP0{k}" for k in range(1, 9)],
     }
     unit = staged.compose(n, s, api, review)
-    if not job.call("checkpoint152", number=n, value={"data": s, "hash": staged.digest(s)}, event=None).get("saved"):
+    if save and not job.call("checkpoint152", number=n, value={"data": s, "hash": staged.digest(s)}, event=None).get("saved"):
         raise ValueError("checkpoint refused")
     return unit, AUTHOR, [*s["trace"], "reviewed by " + reviewer]

@@ -224,8 +224,26 @@ def test_a_lesson_changed_after_owner_read_is_checked_by_offline_audit(factory):
     lesson = {**LESSONS[0], "homework": "Tell a friend how you are"}  # changed after the reading
     factory.setattr(written, "lessons", lambda: {1: lesson})
     job = Job([])
-    assert memory.approved(job)
-    assert not job.marks and job.saved
+    with pytest.raises(ValueError, match="catalogue audit"):
+        memory.approved(job)
+    assert job.marks and not job.saved
+
+
+def test_locked_recovery(factory):
+    factory.setattr(memory, "lesson_ledger", lambda: pytest.fail("model ledger"))
+    job = Job([])
+    unit = memory.approved(job)[0]
+    draft = json.loads(json.dumps(job.saved["approve"]))
+    assert memory.approved(Job([], draft=draft))[0] == unit
+    draft["body"]["dialogs"].pop()
+    with pytest.raises(ValueError, match="catalogue draft"):
+        memory.approved(Job([], draft=draft))
+    factory.setattr(written, "lessons", dict)
+    for saved in (None, draft):
+        again = Job([], draft=saved)
+        with pytest.raises(ValueError, match="catalogue missing"):
+            memory.approved(again)
+        assert again.marks and not again.saved
 
 
 def test_a_text_that_did_not_fit_is_not_voiced_again(factory):
@@ -241,3 +259,20 @@ def test_a_text_that_did_not_fit_is_not_voiced_again(factory):
 def test_a_lesson_nobody_wrote_is_left_to_the_models():
     api = SimpleNamespace(job=None, course_plan={"step": len(LESSONS)})
     assert written.take(len(LESSONS) + 1, api, ()) is None
+
+
+def test_owner_seal_cannot_override_lock(factory):
+    lesson = {**LESSONS[0], "grammar": ""}
+    factory.setattr(written, "seal", lambda x: x.get("read"))
+    factory.setattr(written, "lessons", lambda: {1: lesson})
+    with pytest.raises(ValueError, match="catalogue audit"):
+        memory.approved(Job([]))
+
+
+def test_corrupt_file_does_not_invoke_generation(factory):
+    def broken():
+        raise ValueError("invalid input")
+
+    factory.setattr(written, "lessons", broken)
+    with pytest.raises(ValueError, match="catalogue audit"):
+        memory.approved(Job([]))

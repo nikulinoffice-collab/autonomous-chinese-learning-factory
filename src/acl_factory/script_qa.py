@@ -9,7 +9,7 @@ from .pathway import lesson_at, CATALOG
 from .starter import WORDS
 
 
-def preflight():
+def preflight(*, catalogue=True):
     """Fail closed before any network call or media job when assets drift."""
     base = Path(__file__).parent
     for name, digest in json.loads((base / "standard.json").read_text()).items():
@@ -17,6 +17,8 @@ def preflight():
             raise ValueError("production standard mismatch: " + name)
     if len(CATALOG) != 30:
         raise ValueError("course slots")
+    if not catalogue:  # Docker checks the full edition. Runtime checks the actual row in written.take.
+        return len(CATALOG)
     from .lesson_audit import catalogue_report
 
     report = catalogue_report()

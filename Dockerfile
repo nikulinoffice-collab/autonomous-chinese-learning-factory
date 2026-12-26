@@ -12,5 +12,6 @@ ENV MALLOC_ARENA_MAX=2 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
 COPY tools/measure_yunxi.py /tmp/measure_yunxi.py
 RUN MALLOC_MMAP_THRESHOLD_=65536 MALLOC_TRIM_THRESHOLD_=65536 python /tmp/measure_yunxi.py
 USER factory
+RUN python -m acl_factory.lesson_audit
 ENV PYTHONUNBUFFERED=1
 CMD ["python","-m","acl_factory.autonomous"]

@@ -340,7 +340,7 @@ if __name__ == "__main__":
     if os.getenv("STUDIO_VOICE") == "directed":
         from .script_qa import preflight
 
-        print("STEP 14 configuration verified, slots", preflight(), flush=True)
+        print("STEP 14 configuration verified, slots", preflight(catalogue=False), flush=True)
         from .recovery import bootstrap
 
         def reconcile():
@@ -351,7 +351,4 @@ if __name__ == "__main__":
 
         if os.getenv("PAUSED") != "true":
             threading.Thread(target=reconcile, daemon=True).start()
-            from .free_routes import startup
-
-            threading.Thread(target=startup, daemon=True).start()
     ThreadingHTTPServer(("0.0.0.0", int(os.getenv("PORT", "8080"))), Handler).serve_forever()

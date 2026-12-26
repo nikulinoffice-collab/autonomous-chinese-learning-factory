@@ -188,7 +188,24 @@ def approved(job):
             )
         )
     ).hexdigest()
+    from . import written
+    from types import SimpleNamespace
+
+    fixed = written.protected(n) or written.protected(plan["step"] + 1)
     d = job.state["draft"]
+    if fixed:
+        # Construct only from the locked source. Even recovery needs no model credentials.
+        local = SimpleNamespace(job=job, version=version, history=known(mem, plan),
+                                course_plan=plan, verified=job.history, correction=None)
+        result = written.take(n, local, review, save=not d)
+        if not result:
+            written.stop(job, "catalogue_missing")
+        u, source, trace = result
+        if d and (d.get("source") != source or d.get("body") != payload(u)
+                  or d.get("plan") != json.loads(json.dumps(u.plan)) or d.get("marks", {}) != {
+                      p.hanzi: p.author for p in u.sentences + u.recall + u.questions if p.author}
+                  or d.get("review") != [[p.hanzi, p.pinyin, p.gloss] for p in u.review]):
+            written.stop(job, "catalogue_draft")
     if d:
         # The approval binds its own plan. A newer version may plan this lesson differently,
         # the approved one is still finished as it was reviewed.
@@ -206,28 +223,31 @@ def approved(job):
             or not d["trace"]
             or not d["trace"][-1].startswith("reviewed by ")
         ):
+            if fixed:
+                written.stop(job, "catalogue_draft")
             raise ValueError("stale approval")
+        if fixed:
+            return u, source, d["trace"]
         if not unproven(job, d):
             if "review" in d:
                 review = tuple(Phrase(*x) for x in d["review"])
             return parse(json.dumps(d["body"]), review, d["plan"], d.get("marks")), d["source"], d["trace"]
         withdraw(job)
-    api = Budget(ledger=lesson_ledger())
-    api.job = job
-    api.version = version
-    api.history = known(mem, plan)
-    api.course_plan = plan
-    api.verified = job.history
-    api.resources = job.state.get("resources")
-    from .timing import rewrites
+    if not fixed:
+        api = Budget(ledger=lesson_ledger())
+        api.job = job
+        api.version = version
+        api.history = known(mem, plan)
+        api.course_plan = plan
+        api.verified = job.history
+        api.resources = job.state.get("resources")
+        from .timing import rewrites
 
-    # A length no single edit can fix: write a new lesson instead of repeating the old one.
-    api.correction = job.state.get("correction")
-    if api.correction and rewrites(api.correction["issue"]):
-        api.correction = None
-    from . import written
-
-    u, source, trace = written.take(n, api, review) or generate(n, api, review)
+        # A length no single edit can fix: write a new lesson instead of repeating the old one.
+        api.correction = job.state.get("correction")
+        if api.correction and rewrites(api.correction["issue"]):
+            api.correction = None
+        u, source, trace = generate(n, api, review)
     plan = u.plan or plan  # with the words that the talks of a repetition brought back
     value = {
         "version": version,

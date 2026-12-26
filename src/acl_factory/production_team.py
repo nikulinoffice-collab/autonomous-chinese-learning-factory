@@ -7,7 +7,7 @@ from pathlib import Path
 from .agents import OFFSETS, ROUTES
 from .directed import render_directed
 from .pathway import lesson_at
-from . import order
+from . import order, written
 from .lesson_v2 import ENDS, TITLES
 from .roles import ORDER
 from .starter import WORDS
@@ -33,7 +33,7 @@ def produce(out: Path, n: int, day: str):
         "previous": [lesson_at(i).lesson_id for i in (n - d for d in OFFSETS if n > d)],
         "next": None if u.plan else lesson_at(n + 1).topic,
     }
-    state["resources"] = {
+    state["resources"] = {"allow": [], "max_calls": 0} if written.protected(n) else {
         "allow": [r for r in ROUTES if not r.startswith("cf/")],
         "max_calls": 4,
     }

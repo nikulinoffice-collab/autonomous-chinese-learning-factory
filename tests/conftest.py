@@ -74,3 +74,4 @@ def nobody_wrote(request, monkeypatch):
     """The way through the models is tested as if no lesson were ready. tests/test_written_lessons.py covers those that are."""
     if request.module.__name__ not in ("test_written_lessons", "test_whole_release"):
         monkeypatch.setattr("acl_factory.written.lessons", dict)
+        monkeypatch.setattr("acl_factory.written.protected", lambda n: False)
