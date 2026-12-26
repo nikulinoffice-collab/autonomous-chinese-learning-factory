@@ -142,6 +142,60 @@ def encode(root, samples, recordings):
     return output.read_bytes()
 
 
+class PrivateFirst:
+    """Keep written approval in memory, never claim a daily job."""
+    def __init__(self):
+        self.n, self.history, self.state = 1, [], {"draft": None}
+
+    def call(self, op, **kw):
+        if op not in ("checkpoint152", "approve"):
+            raise ValueError("unexpected private operation")
+        self.state[op] = kw["value"]
+        return {"saved": True}
+
+    def mark(self, stage):
+        raise ValueError("private script refused")
+
+
+def first_plan():
+    from . import memory, written, yunxi
+    if not written.protected(1):
+        raise ValueError("locked edition required")
+    approved = memory.approved(PrivateFirst())
+    blocks = directed.lesson_script(1, approved[0], paired=True)
+    zh = yunxi.script(blocks)
+    en = {(line.speaker, directed.aloud(line.text))
+          for block in blocks for line in block if not line.phrase}
+    units = sum(len(google_voice.ssml(py, key.split("/")[0], text))
+                for key, (py, text, woman) in zh.items())
+    if (len(zh), units, len(en), sum(len(t) for _, t in en)) != (45, 3471, 55, 1557):
+        raise ValueError("first lesson budget changed")
+    return approved
+
+
+def first_video(root):
+    from .autonomous import Store, verify_decode
+    from .recovery import current
+    if current.get() is not None or not all(os.getenv(k) == "true" for k in (
+            "ALLOW_DIAGNOSTICS", "PREVIEW_FREE_CONFIRMED", "PREVIEW_FULL_FIRST")):
+        raise Denied("private lesson disabled")
+    if not all(os.getenv(k) for k in ("STORAGE_HOST", "STORAGE_WORKER_TOKEN")):
+        raise Denied("remote ledger required")
+    google_voice.credentials()
+    aura.credentials()
+    assets = Path(os.getenv("MANDARIN_ASSETS", "/opt/mandarin"))
+    if not all((assets / f).is_file() for f in ("hear.onnx", "hear.txt")):
+        raise Denied("recognizer missing")
+    out = root / "lesson"
+    directed.render_directed(out, 1, *first_plan())
+    path = out / "lesson.mp4"
+    verify_decode(path)
+    if path.stat().st_size > 16_000_000:
+        raise ValueError("private video size")
+    Store().preview(root, 1, "test")
+    return path.read_bytes()
+
+
 def render():
     script_qa.preflight()
     if not all(shutil.which(x) for x in ("ffmpeg", "ffprobe")):
@@ -150,6 +204,8 @@ def render():
     art.font(24)
     with tempfile.TemporaryDirectory() as name:
         root = Path(name)
+        if os.getenv("PREVIEW_FULL_FIRST") == "true":
+            return first_video(root)
         return encode(root, samples, record(root, samples))
 
 
@@ -175,7 +231,8 @@ def isolated():
     with tempfile.TemporaryDirectory() as name:
         target = Path(name) / "preview.mp4"
         subprocess.run([sys.executable, "-m", "acl_factory.course_preview", "--render", str(target)],
-                       check=True, timeout=480, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                       check=True, timeout=1800 if os.getenv("PREVIEW_FULL_FIRST") == "true" else 480,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return target.read_bytes()
 
 
