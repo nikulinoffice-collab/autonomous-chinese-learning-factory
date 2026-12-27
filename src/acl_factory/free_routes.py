@@ -138,11 +138,6 @@ def probe(name):
     return result
 
 
-def startup():
-    for name in ("openrouter", "cloudflare", "groq"):
-        probe(name)
-
-
 def headroom(info):
     if info.get("status") != 200 or not all(
         type(info.get(k)) == int and info[k] >= 0

@@ -40,15 +40,17 @@ def simplify(value):
     return value
 
 
-def decode(raw):
-    def unique(items):
-        if len(dict(items)) != len(items):
-            raise ValueError("duplicate keys")
-        return dict(items)
+def unique_object(items):
+    obj = dict(items)
+    if len(obj) != len(items):
+        raise ValueError("duplicate keys")
+    return obj
 
+
+def decode(raw):
     obj = json.loads(
         raw.strip().removeprefix("```json").removesuffix("```"),
-        object_pairs_hook=unique,
+        object_pairs_hook=unique_object,
         parse_constant=lambda _: None,
     )
     if not isinstance(obj, dict):

@@ -81,3 +81,9 @@ class RoleTest(unittest.TestCase):
             execute("resources",state)
         with self.assertRaises(Denied):
             execute("invalid",state)
+
+
+def test_release_order_matches_pilot():
+    from acl_factory.production_team import ORDER as release_order
+
+    assert release_order == ORDER

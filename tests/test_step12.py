@@ -194,7 +194,7 @@ def test_an_approved_lesson_survives_a_new_plan(monkeypatch):
     draft = dict(version="old", plan=plan, body=body, trace=trace, source="w",
                  binding17=memory.binding(1, [], plan, body, trace, "w"))
     j.state = {"draft": draft}
-    monkeypatch.setattr(course_engine, "prepare", lambda *a: ({"kind": "learn", "new": True}, ()))
+    monkeypatch.setattr(course_engine, "prepare", lambda *a: ({"kind": "learn", "step": 0, "new": True}, ()))
     monkeypatch.setattr(memory, "parse", lambda raw, review, used, marks: (json.loads(raw), used))
     monkeypatch.setattr(memory, "generate", Mock(side_effect=AssertionError))
     assert memory.approved(j) == ((body, plan), "w", trace)

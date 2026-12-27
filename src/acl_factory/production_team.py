@@ -9,8 +9,14 @@ from .directed import render_directed
 from .pathway import lesson_at
 from . import order, written
 from .lesson_v2 import ENDS, TITLES
-from .roles import ORDER
 from .starter import WORDS
+
+# Keep the release contract independent of the optional Ruflo pilot.
+ORDER = (
+    "director", "manager", "resources", "recovery", "research", "strategy",
+    "teacher", "pedagogy", "writer", "reviewer", "facts", "voice", "visuals",
+    "subtitles", "editor", "thumbnail", "seo", "compliance", "qa", "publisher", "analytics",
+)
 
 
 def produce(out: Path, n: int, day: str):

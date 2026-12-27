@@ -199,14 +199,11 @@ def normalize_hanzi(value, lower, upper):
 
 
 def parse(raw, review, plan=None, marks=None):
-    def unique(items):
-        if len(dict(items)) != len(items):
-            raise ValueError("duplicate keys")
-        return dict(items)
+    from .repair import unique_object
 
     obj = json.loads(
         raw.strip().removeprefix("```json").removesuffix("```"),
-        object_pairs_hook=unique,
+        object_pairs_hook=unique_object,
     )
     if not isinstance(obj, dict) or set(obj) != {
         "words",

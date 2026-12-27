@@ -1,0 +1,12 @@
+# Render uses Supabase. The manual Ruflo workflow runs from a full checkout.
+.git
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+ruflo/
+src/acl_factory/cloud.py
+src/acl_factory/factory.py
+src/acl_factory/queue_db.py
+src/acl_factory/roles.py
+src/acl_factory/support.py
+src/acl_factory/team.py

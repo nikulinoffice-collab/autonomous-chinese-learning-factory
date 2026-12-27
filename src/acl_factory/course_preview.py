@@ -54,10 +54,7 @@ def budget(samples):
             "aura": sum(len(x[3][0].text) for x in samples), "requests_max": 2 * len(samples)}
 
 
-def record(root, samples):
-    from .recovery import current
-    if current.get() is not None or os.getenv("PREVIEW_FREE_CONFIRMED") != "true":
-        raise Denied("private preview disabled")
+def check_preview_services():
     if not all(os.getenv(k) for k in ("STORAGE_HOST", "STORAGE_WORKER_TOKEN")):
         raise Denied("remote ledger required")
     google_voice.credentials()
@@ -65,6 +62,13 @@ def record(root, samples):
     assets = Path(os.getenv("MANDARIN_ASSETS", "/opt/mandarin"))
     if not all((assets / f).is_file() for f in ("hear.onnx", "hear.txt")):
         raise Denied("recognizer missing")
+
+
+def record(root, samples):
+    from .recovery import current
+    if current.get() is not None or os.getenv("PREVIEW_FREE_CONFIRMED") != "true":
+        raise Denied("private preview disabled")
+    check_preview_services()
     cost = budget(samples)
     if cost["google"] > google_voice.BATCH or cost["aura"] > 500 or cost["requests_max"] > 12:
         raise Denied("preview limit")
@@ -179,13 +183,7 @@ def first_video(root):
     if current.get() is not None or not all(os.getenv(k) == "true" for k in (
             "ALLOW_DIAGNOSTICS", "PREVIEW_FREE_CONFIRMED", "PREVIEW_FULL_FIRST")):
         raise Denied("private lesson disabled")
-    if not all(os.getenv(k) for k in ("STORAGE_HOST", "STORAGE_WORKER_TOKEN")):
-        raise Denied("remote ledger required")
-    google_voice.credentials()
-    aura.credentials()
-    assets = Path(os.getenv("MANDARIN_ASSETS", "/opt/mandarin"))
-    if not all((assets / f).is_file() for f in ("hear.onnx", "hear.txt")):
-        raise Denied("recognizer missing")
+    check_preview_services()
     out = root / "lesson"
     directed.render_directed(out, 1, *first_plan())
     path = out / "lesson.mp4"
