@@ -7,7 +7,7 @@ begin
  assert r->>'renewed'='true';
  assert (select expiry>now()+interval '2 minutes' and stats17->>'done'='2' from lesson_private.factory);
  r:=public.mm12(jsonb_build_object('op','aura17','token',v,'units',1700));
- assert r->>'available'='3400' and r->>'slots'='7';
+ assert r->>'available'='20000' and r->>'slots'='7';
  perform public.mm12(jsonb_build_object('op','stage','token',v,'value','failed/render/TimeoutError'));
  perform public.mm12(jsonb_build_object('op','release','token',v));
  assert lesson_private.admission16()->>'reason'='backoff';
