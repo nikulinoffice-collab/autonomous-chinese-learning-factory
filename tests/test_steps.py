@@ -70,8 +70,13 @@ def test_words_are_asked_in_short_sentences(unit):
 
 
 def test_the_learner_sees_how_his_own_answer_begins(unit):
-    hints = [x.hint for b in lesson_script(1, unit) for x in b if x.hint]
-    assert hints == ["You: 我叫 ___", "You: 我很 ___"]
+    hints = [x.hint for b in lesson_script(1, unit) for x in b if x.phrase and x.hint]
+    assert hints[0] == "You: 我叫 ___ (your name)"
+    assert hints[1].startswith("You: 我很 ___")
+    assert "好" in hints[1] and "累" in hints[1]
+    question = unit.scenes[1][0]
+    assert steps.hint(question, unit.scenes[1], level=4, known=unit.approved) == ""
+    assert steps.hint(question, unit.scenes[1], level=6, known=unit.approved) == ""
 
 
 def test_the_english_of_the_first_lesson(unit):

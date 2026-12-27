@@ -143,7 +143,20 @@ def promised(n, unit, blocks, lines):
     # A single word is asked as "The word for …", never as a bare "To be called.".
     asked = [(a.text, b.phrase) for a, b in zip(lines, lines[1:]) if a.style == "question" and b.phrase in unit.words]
     assert all(text.startswith("The word ") or text[-1] in "?!" for text, _ in asked), (n, asked)
-    assert all(b.hint.startswith("You: 我") for a, b in zip(lines, lines[1:]) if a.text == "Now answer for yourself."), n
+    for a, b in zip(lines, lines[1:]):
+        if a.text != "Now answer for yourself.":
+            continue
+        if unit.plan["level"] <= 2:
+            assert b.hint.startswith("You: 我"), n
+        elif unit.plan["level"] == 3:
+            assert not b.hint or b.hint.startswith("Key word: "), n
+        else:
+            assert not b.hint, n
+    for x in lines:
+        if x.style == "step" and x.of in unit.new and steps.light(x.of):
+            assert x.phrase.gloss != x.of.gloss, (n, x.text)
+        if x.card and x.hint:
+            assert x.card in unit.approved and x.style == "coach", n
     assert "Chinese" in next(x.text for x in blocks[11] if x.text.startswith("Your homework")), n
     end = blocks[11]
     assert any(x.style == "question" and x.gap >= 4 for x in end), n

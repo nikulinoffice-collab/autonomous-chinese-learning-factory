@@ -684,7 +684,7 @@ def vocab(d, p, active, stroke, anim, note=None):
             limit=spacing - 8,
         )
     # A piece of a long line shows the translation of the whole line, in two rows when one would be too small to read.
-    if not note and p.gloss.startswith("from ") and width(p.gloss, 28) > 592:
+    if not note and (p.gloss.startswith("from ") or len(p.gloss) > 45) and width(p.gloss, 28) > 592:
         note = p.gloss
     if note:
         return note_rows(d, note)
@@ -810,7 +810,7 @@ def frame(
         label(d, (394, 465), "Listen closely", 52)
         label(d, (394, 541), "Answer the question." if LAYOUT is order.STORY else "Meaning first. No hints.", 29, TEAL)
     elif line.card:
-        vocab(d, line.card, -1, None, 1, line.text)
+        vocab(d, line.card, -1, None, 1, line.hint or line.text)
     elif line.style == "plan" and PLAN:
         plan_card(d, line.text)
     elif line.style == "recap" and KEYS:

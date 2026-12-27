@@ -53,17 +53,37 @@ def light(p):
     return len(p.hanzi) == 1 and not tone(p.pinyin)
 
 
+# These conventional expressions have a stable meaning, not the gloss of the particle.
+CONTEXT_GLOSS = {"你呢": "And you?", "你好吗": "How are you?", "休息吧": "Let's take a break"}
+
+
+def context_piece(s, z, sentences):
+    """Use a verified complete translation, or explicitly label the larger context.
+    Never pass off a particle's function as the meaning of the whole expression.
+    """
+    cut = piece(s, z, "")
+    if z == s.hanzi:
+        gloss = s.gloss
+    else:
+        exact = next((q for q in sentences if q.hanzi == z and q.pinyin == cut.pinyin), None)
+        gloss = exact.gloss if exact else CONTEXT_GLOSS.get(z)
+    if not gloss:
+        gloss = f'from "{s.gloss}"' if len(s.gloss) <= 90 else "Part of the next full sentence"
+    # Small steps keep the unpunctuated reading of the approved source.
+    return piece(s, z, gloss.rstrip(".!?"))
+
+
 def beside(p, sentences):
-    """你呢 for 呢, 休息吧 for 吧: a light word is hardly heard alone."""
+    """你呢 for 呢, 休息吧 for 吧: teach function and contextual meaning separately."""
     for s in sentences:
         for part in pieces(s):
             if p.hanzi in part and len(part) > 1:
                 if len(part) <= 4:
-                    return piece(s, part, p.gloss)
+                    return context_piece(s, part, sentences)
                 row = words(part)
                 if p.hanzi in row[1:]:
                     k = row.index(p.hanzi, 1)
-                    return piece(s, row[k - 1] + p.hanzi, p.gloss)
+                    return context_piece(s, row[k - 1] + p.hanzi, sentences)
     return None
 
 
@@ -98,15 +118,40 @@ def build(p, said):
     return [piece(p, z, f'from "{p.gloss}"') for z in out]
 
 
-def hint(question, talk):
-    """What the learner can lean on: 我叫 ___. It is cut from the answer in the talk."""
+def hint(question, talk, *, level=2, known=()):
+    """Fade support by HSK level. Examples are taken only from the approved lesson."""
+    if level >= 4:
+        return ""
     k = talk.index(question)
+    prefix = "我"
     for line in (question, *talk[k + 1 : k + 2]):
         for part in pieces(line):
             row = words(part)
-            if row[0] == "我" and len(row) == 3 and row[1] in OPEN:
-                return f"You: 我{row[1]} ___"
-    return "You: 我 ___"
+            if row and row[0] == "我" and len(row) == 3 and row[1] in OPEN:
+                prefix = "我" + row[1]
+                break
+        if prefix != "我":
+            break
+    if level == 3:
+        return "Key word: " + prefix[1:] if prefix != "我" else ""
+    prompt = f"You: {prefix} ___"
+    if level != 1:
+        return prompt
+    if prefix == "我叫":
+        return prompt + " (your name)"
+    # Only complete, short, already taught words in the same construction qualify.
+    vocabulary = {p.hanzi for p in known}
+    choices = []
+    for line in (*talk, *known):
+        for part in pieces(line):
+            if not part.startswith(prefix):
+                continue
+            word = part[len(prefix):]
+            if word and len(word) <= 4 and word in vocabulary and word not in choices:
+                choices.append(word)
+    if prefix != "我" and choices:
+        prompt += "  |  e.g. " + " / ".join(choices[:3])
+    return prompt
 
 
 def place(z, sentence, others=()):

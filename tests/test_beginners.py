@@ -67,7 +67,7 @@ def test_the_screen_shows_the_word_while_it_is_explained(unit, monkeypatch):
     for x in explained:
         art.frame(1, 2, x, 0.5, False, 1, 1, -1, 0, False, None, 1, True)
     art.base.cache_clear()
-    assert seen == [(x.card.hanzi, x.text) for x in explained]
+    assert seen == [(x.card.hanzi, x.hint or x.text) for x in explained]
 
 
 def test_the_screen_shows_the_tone_that_is_heard(unit):
@@ -83,7 +83,7 @@ def test_the_first_lesson_explains_tones_and_the_word_before_a_feeling(unit):
     assert words.index("你") < words.index("好") < words.index("叫")
     rule = [x.text for x in first[8]]
     assert rule[1] == "我很累你呢" and any("adjective" in x and "very" in x for x in rule)
-    assert not any("am or is" in x for x in rule)
+    assert any("no form of 'to be'" in x for x in rule)
     assert [p.hanzi for p in unit.examples] == ["我很好", "王芳很累"]
 
 
@@ -114,3 +114,26 @@ def test_the_talk_is_introduced_with_both_names_or_none(unit):
     assert order.names(unit) == "Wang Fang and Li Ming"
     alone = tuple(p for p in unit.scenes[0] if "李明" not in p.hanzi)
     assert order.names(replace(unit, scenes=(alone, unit.scenes[1][1:3]))) == ""
+
+
+def test_first_lesson_introduces_pinyin_before_tones_and_light_before_dialogue(unit):
+    blocks = lesson_script(1, unit)
+    first = blocks[0]
+    texts = [x.text for x in first]
+    pinyin = next(i for i, t in enumerate(texts) if "Pinyin" in t)
+    first_tone = next(i for i, x in enumerate(first) if x.phrase)
+    assert pinyin < first_tone
+    assert sum("neutral tone" in t for t in texts) == 1
+    assert any("memorizing everything" in t for t in texts)
+    assert not any("Pinyin" in x.text or "neutral tone" in x.text for b in lesson_script(2, unit) for x in b)
+
+
+def test_particle_function_is_not_the_context_translation(unit):
+    blocks = lesson_script(1, unit)
+    small = {x.of.hanzi: x.phrase.gloss for i in order.TALKS.words for x in blocks[i] if x.style == "step"}
+    assert small["吧"] == "Let's take a break"
+    assert small["吗"] == "How are you"
+    assert small["呢"] == "And you"
+    grammar = next(x for x in blocks[8] if x.card and x.hint)
+    assert grammar.card in unit.examples
+    assert "degree adverb" in grammar.hint and "no form of 'to be'" in grammar.text

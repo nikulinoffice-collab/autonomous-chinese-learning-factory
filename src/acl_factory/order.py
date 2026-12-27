@@ -267,7 +267,7 @@ def rule_text(u, point):
     if not any(word in text for text in examples):
         raise ValueError("rule missing from examples")
     if word == "很" and all(word in text for text in examples):
-        return "Before an adjective, this can mean “very”. Here we leave it untranslated."
+        return "With adjectives, Chinese needs no form of 'to be'. Here this adverb is often untranslated; with emphasis it can mean “very”."
     if word == "不" and "没有" in examples[1] and word not in examples[1]:
         return "Use this before a verb. To say you don't have something, listen for a different negative."
     if word == "在" and "有" in examples[1] and word not in examples[1]:
@@ -300,6 +300,26 @@ def tone_tip(scene):
                     return Line("With two third tones together, the first becomes a rising second tone.", "coach", card=p)
 
 
+def grammar_card(u, point):
+    """Show the actual construction on the existing card, never invent a Mandarin example."""
+    if not point:
+        return None, ""
+    word = point.hanzi
+    for p in u.examples:
+        if len(p.hanzi) > 9 or p.hanzi.count(word) != 1:
+            continue
+        before, after = p.hanzi.split(word, 1)
+        if word == "很" and before in ("我", "你", "他", "她", "王芳", "李明") and after in ("好", "累", "忙"):
+            subject = {"我": "I", "你": "you", "他": "he", "她": "she", "王芳": "Wang Fang", "李明": "Li Ming"}[before]
+            adjective = {"好": "well", "累": "tired", "忙": "busy"}[after]
+            return p, f"{before} ({subject}) + 很 (degree adverb) + {after} ({adjective})"
+        if before or after:
+            chunks = " + ".join(z for z in (before, "[" + word + "]", after) if z)
+            return p, "Pattern: " + chunks + "  |  Focus: " + word
+    # Long or ambiguous examples still get the approved explanation on the original card.
+    return point, ""
+
+
 def rule(u, say, ask):
     point = rule_phrase(u)
     out = []
@@ -309,7 +329,8 @@ def rule(u, say, ask):
         out = [Line("One rule from the talk." if not tale.told(u.plan) else "One rule from the story.")]
         out += [say(line)] if line else []
         out += [Line("Listen to this word."), replace(say(point), style="key")]
-    out.append(Line(rule_text(u, point), "coach", card=point))
+    card, note = grammar_card(u, point)
+    out.append(Line(rule_text(u, point), "coach", card=card, hint=note))
     return out + [x for p in u.examples for x in (Line(p.gloss, "story", speaker="luna"), say(p, 4, slow=True))] + [Line(SAY)] + ask(u.examples[1])
 
 
@@ -396,6 +417,13 @@ def script(n, u, say, ask_):
         Line(next_lesson(n), "coach"), Line("Well done!", "welcome"),
     ]
     first, middle = build(n, u, say, ask, lines, aims)
+    if n == 1:
+        opening += [
+            Line("Don't worry about memorizing everything. Just listen and repeat."),
+            Line("Chinese uses characters. Pinyin, the letters below them, shows pronunciation. The marks show tones; colors show the tones you hear."),
+        ]
+        # Explain the unmarked syllables before the first dialogue, after the four-tone demonstration.
+        first = [*first, Line("A syllable marked LIGHT has a neutral tone. Say it briefly and lightly.")]
     blocks = [opening + list(first), *middle, closing]
     if n > 1:
         tip = tone_tip(u.sentences)
@@ -432,7 +460,7 @@ def talks(n, u, say, ask, lines, aims):
         replay = [Line("Listen again."), *heard(scene)]
         if own:
             replay.extend([Line("Now answer for yourself.", "coach"),
-                           replace(say(own, 5), hint=steps.hint(own, scene))])
+                           replace(say(own, 5), hint=steps.hint(own, scene, level=u.plan["level"], known=u.approved))])
         elif scene == two:
             replay.append(Line("Which line would you use yourself?", "question", 5))
         return replay
