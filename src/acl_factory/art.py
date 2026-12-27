@@ -586,7 +586,7 @@ def brush(d, ch, x, y, size, progress, color):
         dot(d, u + 26, v - 33, 5, GOLD)
 
 
-def two_rows(d, p, syllables, marks, active, tones):
+def two_rows(d, p, syllables, marks, active, tones, note=None):
     """A long sentence breaks at its pause, or in the middle. Colors alone show the tones."""
     count = len(syllables)
     pauses = [j + 1 for j, m in enumerate(marks[:-1]) if m and j < 8 and count - j <= 9]
@@ -605,6 +605,8 @@ def two_rows(d, p, syllables, marks, active, tones):
             low = 0.2 if marks[j] in "，。" else 0.05
             label(d, (x + size * 0.47, y + size * low), marks[j], 40, INK, "lm")
         label(d, (x, y + 62), syl, 30, color, limit=spacing - 4)
+    if note:
+        return note_rows(d, note)
     if width(p.gloss, 28) > 592:
         # A long translation takes two rows, one row would be too small for a phone.
         words = p.gloss.split()
@@ -646,7 +648,7 @@ def vocab(d, p, active, stroke, anim, note=None):
     count = len(syllables)
     marks = beside(p)
     if count > 9:
-        return two_rows(d, p, syllables, marks, active, tones)
+        return two_rows(d, p, syllables, marks, active, tones, note if LAYOUT else None)
     spacing = min(207, 617 // count)
     for j, (ch, syl) in enumerate(zip(p.hanzi, syllables, strict=True)):
         x = 394 + (j - (count - 1) / 2) * spacing
@@ -684,7 +686,7 @@ def vocab(d, p, active, stroke, anim, note=None):
             limit=spacing - 8,
         )
     # A piece of a long line shows the translation of the whole line, in two rows when one would be too small to read.
-    if not note and (p.gloss.startswith("from ") or len(p.gloss) > 45) and width(p.gloss, 28) > 592:
+    if not note and (p.gloss.startswith("from ") or (LAYOUT and len(p.gloss) > 45)) and width(p.gloss, 28) > 592:
         note = p.gloss
     if note:
         return note_rows(d, note)

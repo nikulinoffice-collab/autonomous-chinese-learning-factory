@@ -143,6 +143,8 @@ def promised(n, unit, blocks, lines):
     # A single word is asked as "The word for …", never as a bare "To be called.".
     asked = [(a.text, b.phrase) for a, b in zip(lines, lines[1:]) if a.style == "question" and b.phrase in unit.words]
     assert all(text.startswith("The word ") or text[-1] in "?!" for text, _ in asked), (n, asked)
+    assert sum("Pinyin, the letters" in x.text for x in lines) == int(n == 1), n
+    assert sum("has a neutral tone" in x.text for x in lines) == int(n == 1), n
     for a, b in zip(lines, lines[1:]):
         if a.text != "Now answer for yourself.":
             continue

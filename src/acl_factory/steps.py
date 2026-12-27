@@ -133,7 +133,13 @@ def hint(question, talk, *, level=2, known=()):
         if prefix != "我":
             break
     if level == 3:
-        return "Key word: " + prefix[1:] if prefix != "我" else ""
+        if prefix != "我":
+            return "Key word: " + prefix[1:]
+        known_words = {p.hanzi for p in known}
+        for z in words(question.hanzi):
+            if z in OPEN and z in known_words:
+                return "Key word: " + z
+        return ""
     prompt = f"You: {prefix} ___"
     if level != 1:
         return prompt

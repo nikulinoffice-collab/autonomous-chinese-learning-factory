@@ -305,8 +305,8 @@ def grammar_card(u, point):
     if not point:
         return None, ""
     word = point.hanzi
-    for p in u.examples:
-        if len(p.hanzi) > 9 or p.hanzi.count(word) != 1:
+    for p in sorted(u.examples, key=lambda x: len(x.hanzi)):
+        if p.hanzi.count(word) != 1:
             continue
         before, after = p.hanzi.split(word, 1)
         if word == "很" and before in ("我", "你", "他", "她", "王芳", "李明") and after in ("好", "累", "忙"):
@@ -314,9 +314,11 @@ def grammar_card(u, point):
             adjective = {"好": "well", "累": "tired", "忙": "busy"}[after]
             return p, f"{before} ({subject}) + 很 (degree adverb) + {after} ({adjective})"
         if before or after:
+            # Keep the existing Chinese example, with the actual word order, rather than a guessed grammatical parse.
             chunks = " + ".join(z for z in (before, "[" + word + "]", after) if z)
-            return p, "Pattern: " + chunks + "  |  Focus: " + word
-    # Long or ambiguous examples still get the approved explanation on the original card.
+            if len(chunks) <= 35:
+                return p, "Pattern: " + chunks + "  |  Focus: " + word
+    # Ambiguous examples still get the approved explanation on the original card.
     return point, ""
 
 

@@ -125,7 +125,6 @@ def test_first_lesson_introduces_pinyin_before_tones_and_light_before_dialogue(u
     assert pinyin < first_tone
     assert sum("neutral tone" in t for t in texts) == 1
     assert any("memorizing everything" in t for t in texts)
-    assert not any("Pinyin" in x.text or "neutral tone" in x.text for b in lesson_script(2, unit) for x in b)
 
 
 def test_particle_function_is_not_the_context_translation(unit):
