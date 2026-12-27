@@ -105,6 +105,15 @@ class Distribution(unittest.TestCase):
         with self.assertRaisesRegex(d.Stop,"backup_checksum"):
             d.check_backup({"checksum":"bad"})
 
+    def test_public_title_format(self):
+        rows = [dict(section=str(i), start=i*50, spoken=str(i+100),
+                     speaker="zm_yunxi") for i in range(12)]
+        for n, topic in ((1, "How to Greet New People"), (1750, "Review")):
+            with self.subTest(n=n):
+                teaching = dict(introduced=[], topic=topic, turns=20)
+                snippet, _ = d.metadata(n, teaching, rows, None, [])
+                self.assertEqual(snippet["title"], f"{topic} | Mandarin Minutes #{n}")
+
     def test_bad_chapters(self):
         with self.assertRaisesRegex(d.Stop,"chapters"):
             d.metadata(2,{},[],None,[])

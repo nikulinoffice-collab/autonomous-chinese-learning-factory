@@ -51,7 +51,7 @@ def metadata(n, teaching, lines, previous, prior):
     stamps = [f"{s//60:02}:{s%60:02} {label}" for label, s in chapters.items()]
     targets = teaching.get("targets", teaching["introduced"])
     topic = teaching["topic"]
-    title = f"Learn Chinese: {topic} | Mandarin Minutes #{n}"
+    title = f"{topic} | Mandarin Minutes #{n}"
     phrases = [x["spoken"] for x in lines if x["speaker"]=="zm_yunxi"]
     fingerprints = sorted({digest(x.encode()) for x in phrases if len(x)>=3})
     if not fingerprints or any(len(set(old)&set(fingerprints)) / len(fingerprints) >= .6
