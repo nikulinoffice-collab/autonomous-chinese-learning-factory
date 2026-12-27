@@ -135,7 +135,7 @@ export function panel(p,cmd,s){
         'Публикаций · '+p.count+' · очередь '+p.queue,
         'Пауза не отменяет уже назначенные на YouTube публикации.'];
     if(cmd==='storage') return 'Supabase · '+(p.bytes/1e6).toFixed(1)+' МБ объектов. База · '+(s.database/1e6).toFixed(1)+' МБ. Автоудаление выключено.';
-    if(cmd==='health') state.push('Производство · '+s.stage,...diagnostics(s),'Aura (лимит фабрики) · '+s.aura_reserved_today+'/20000');
+    if(cmd==='health') state.push('Производство · '+s.stage,...diagnostics(s),'Aura (лимит фабрики) · '+s.aura_reserved_today+'/3400');
     if(['queue','published'].includes(cmd)) state.push(...(p.items||[]).filter(x=>(x.state==='published')===(cmd==='published')).map(x=>'№ '+x.n+' · '+x.state+' '+(x.slot||'')+(x.state==='published'?' https://youtu.be/'+x.video:'')),'До 20 последних выпусков');
     if(['analytics','monetization'].includes(cmd)){
         state.push('Подписчики · '+(st.subscriberCount??'—')+' · просмотры '+(st.viewCount??'—'));

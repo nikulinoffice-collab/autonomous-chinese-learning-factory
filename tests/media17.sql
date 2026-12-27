@@ -7,7 +7,18 @@ begin
  assert r->>'renewed'='true';
  assert (select expiry>now()+interval '2 minutes' and stats17->>'done'='2' from lesson_private.factory);
  r:=public.mm12(jsonb_build_object('op','aura17','token',v,'units',1700));
- assert r->>'available'='20000' and r->>'slots'='7';
+ assert r->>'available'='3400' and r->>'slots'='7';
+ -- Check the exact boundary without leaving any test reservations.
+ begin
+  insert into lesson_private.requests(provider,units,reserved_at) values ('aura',3400,now());
+  r:=public.mm12(jsonb_build_object('op','aura17','token',v,'units',1));
+  assert r->>'available'='0' and r->>'slots'='6';
+  begin
+   insert into lesson_private.requests(provider,units,reserved_at) values ('aura',1,now());
+   raise exception 'overflow accepted';
+  exception when others then if sqlerrm<>'daily voice budget' then raise;end if;end;
+  raise exception 'rollback quota test';
+ exception when others then if sqlerrm<>'rollback quota test' then raise;end if;end;
  perform public.mm12(jsonb_build_object('op','stage','token',v,'value','failed/render/TimeoutError'));
  perform public.mm12(jsonb_build_object('op','release','token',v));
  assert lesson_private.admission16()->>'reason'='backoff';
