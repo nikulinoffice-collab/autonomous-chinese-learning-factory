@@ -74,7 +74,7 @@ def test_released_lessons_keep_ten_minutes_and_their_words(markers):
 
 def test_no_scraps_of_translation_are_read_aloud(unit):
     lines = [x.text for b in lesson_script(1, unit) for x in b if not x.phrase]
-    assert "This word turns a sentence into a question." in lines and "This word means “I”." in lines and "This word means “tired”." in lines
+    assert "This word turns a sentence into a question." in lines and all(any(x.endswith(word) for x in lines) for word in ("“I”.", "“tired”."))
     for scrap in ("question ending", "suggestion ending", "and what about"):
         assert not any(scrap in x.lower() for x in lines), scrap
 

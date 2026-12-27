@@ -36,7 +36,7 @@ def test_beginners_hear_slower_chinese(unit):
 
 def test_every_line_to_repeat_is_heard_at_two_speeds(unit):
     for i in order.TALKS.repeat[:2]:
-        said = [x for x in lesson_script(1, unit)[i] if x.phrase and x.style != "step"]
+        said = [x for x in lesson_script(1, unit)[i] if x.phrase and x.echo]
         assert [x.style for x in said] == ["model", "slow"] * 4 and [x.text for x in said[::2]] == [x.text for x in said[1::2]]
         for one, two in zip(said[::2], said[1::2], strict=True):
             assert directed.spoken(two) > 1.4 * directed.spoken(one)
@@ -82,7 +82,8 @@ def test_the_first_lesson_explains_tones_and_the_word_before_a_feeling(unit):
     words = [x.text for x in first[2] if x.phrase]
     assert words.index("你") < words.index("好") < words.index("叫")
     rule = [x.text for x in first[8]]
-    assert rule[1] == "我很累你呢" and "Use this word before a feeling, where English says am or is." in rule
+    assert rule[1] == "我很累你呢" and any("adjective" in x and "very" in x for x in rule)
+    assert not any("am or is" in x for x in rule)
     assert [p.hanzi for p in unit.examples] == ["我很好", "王芳很累"]
 
 
@@ -93,12 +94,13 @@ def test_only_a_question_about_the_learner_is_put_to_him():
     assert not {"坐新地铁怎么去你家？", "你喜欢新买的椅子吗？", "明天你有时间吗？", "王芳，你好吗？"} & {*own}
 
 
-def test_every_word_is_explained_in_the_same_way(unit):
+def test_explanations_vary_and_keep_function_words_in_context(unit):
     """The owner after the last script, December 25: one bare word is not an explanation, and 很 is not "very" here."""
     blocks = lesson_script(1, unit)
     explained = [x.text for i in order.TALKS.words for x in blocks[i] if x.card and x.card in unit.new]
-    assert len(explained) == len(unit.new) and all(x.startswith("This word ") for x in explained)
-    assert "This word links a person and a feeling." in explained and not any(x.text == "Very." for b in blocks for x in b)
+    assert len(explained) == len(unit.new) and all(len(x.split()) >= 4 for x in explained)
+    assert len({x.split("“")[0] for x in explained if "“" in x}) >= 3
+    assert "Use this before an adjective to describe how you feel." in explained and not any(x.text == "Very." for b in blocks for x in b)
     assert [blocks[i][0].text for i in order.TALKS.words] == ["Words you will need. Listen and repeat each word."] * 2
 
 

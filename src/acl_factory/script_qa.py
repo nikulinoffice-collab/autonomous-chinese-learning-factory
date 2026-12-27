@@ -33,7 +33,17 @@ def ordered(blocks, u, layout, cues):
     from .steps import STYLES
     from .tale import told
 
-    said = lambda i: {x.phrase for x in blocks[i] if x.phrase and x.phrase not in cues and x.style not in STYLES}  # noqa: E731
+    def said(i):
+        # A word recalled after the last echo is not an extra dialogue line.
+        result = set()
+        for j, x in enumerate(blocks[i]):
+            if not x.phrase or x.phrase in cues or x.style in STYLES:
+                continue
+            if (i in layout.repeat[:2] and x.phrase in u.new and x.phrase not in u.sentences
+                    and j and blocks[i][j-1].style == "question" and not x.echo):
+                continue
+            result.add(x.phrase)
+        return result
     one, two = map(set, u.scenes)
     if [x.text.split(", ", 1)[1].lower() for x in blocks[0] if x.style == "plan"] != [g.lower() + "." for g in goals(u)]:
         raise ValueError("lesson without a plan")

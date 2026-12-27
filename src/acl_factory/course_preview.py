@@ -168,7 +168,7 @@ def first_plan():
           for block in blocks for line in block if not line.phrase}
     units = sum(len(google_voice.ssml(py, key.split("/")[0], text))
                 for key, (py, text, woman) in zh.items())
-    if (len(zh), units, len(en), sum(len(t) for _, t in en)) != (45, 3471, 55, 1557):
+    if (len(zh), units, len(en), sum(len(t) for _, t in en)) != (45, 3471, 60, 1870):
         raise ValueError("first lesson budget changed")
     return approved
 

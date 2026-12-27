@@ -145,6 +145,17 @@ def promised(n, unit, blocks, lines):
     assert all(text.startswith("The word ") or text[-1] in "?!" for text, _ in asked), (n, asked)
     assert all(b.hint.startswith("You: 我") for a, b in zip(lines, lines[1:]) if a.text == "Now answer for yourself."), n
     assert "Chinese" in next(x.text for x in blocks[11] if x.text.startswith("Your homework")), n
+    end = blocks[11]
+    assert any(x.style == "question" and x.gap >= 4 for x in end), n
+    assert any(unit.task in x.text for x in end), n
+    if n < len(LESSONS):
+        assert LESSONS[n]["title"] in end[-2].text, n
+    else:
+        assert "finished the course" in end[-2].text
+    for i in order.of(unit.plan).repeat[:2]:
+        last_echo = max(j for j, x in enumerate(blocks[i]) if x.echo)
+        assert not any(x.style == "question" for x in blocks[i][:last_echo + 1]), n
+
 
 
 def finished(n, unit, blocks):

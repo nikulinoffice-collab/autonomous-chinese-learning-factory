@@ -63,7 +63,9 @@ def test_a_beginner_climbs_to_the_sentence(unit):
 
 def test_words_are_asked_in_short_sentences(unit):
     blocks = lesson_script(1, unit)
-    asked = [[x.text for x in blocks[i] if x.style == "question"] for i in order.TALKS.words]
+    asked = [[x.text for x in blocks[i] if x.style == "question"] for i in order.TALKS.repeat[:2]]
+    for i in order.TALKS.repeat[:2]:
+        assert min(j for j,x in enumerate(blocks[i]) if x.style == "question") > max(j for j,x in enumerate(blocks[i]) if x.echo)
     assert asked == [["I'm Li Ming.", "Hello, Li Ming."], ["I'm tired too.", "Let's take a break, Li Ming."]]
 
 
@@ -74,7 +76,7 @@ def test_the_learner_sees_how_his_own_answer_begins(unit):
 
 def test_the_english_of_the_first_lesson(unit):
     lines = [x.text for b in lesson_script(1, unit) for x in b if not x.phrase]
-    assert "Here the first sound rises." in lines and "I'm tired. And you?" in lines and not any("third tones" in x for x in lines)
+    assert any("two third tones" in x and "second tone" in x for x in lines) and "I'm tired. And you?" in lines
     assert "Your homework, in Chinese. Tell a friend how you feel today." in lines
 
 
@@ -133,3 +135,33 @@ def test_the_translation_of_a_long_step_fits_the_screen():
 
     p = Phrase("两个人说了一个小时谁也不同意谁的观点", "liǎng gè rén shuō le yí gè xiǎo shí shéi yě bù tóng yì shéi de guān diǎn", "They talk for an hour, and neither agrees with the other's view.", "两个人说了一个小时，谁也不同意谁的观点")
     art.vocab(ImageDraw.Draw(Image.new("RGB", (1280, 720))), steps.half(p)[0], -1, None, 1)
+
+
+def test_tone_explanations_respect_the_recording_and_breaks():
+    assert "rising second tone" in order.tone_tip([order.hello()]).text
+    assert order.tone_tip([Phrase("你好", "nǐ hǎo", "You, good.", "你，好")]) is None
+    assert order.tone_tip([Phrase("我很好", "wǒ hěn hǎo", "")]) is None
+    assert "fourth tone" in order.tone_tip([Phrase("不是", "bù shì", "")]).text
+    assert order.tone_tip([Phrase("步行", "bù xíng", "")]) is None
+
+
+def test_private_first_lesson_still_has_an_exact_budget(unit):
+    from acl_factory import course_preview
+    assert course_preview.first_plan()[0].scene == unit.scene
+
+
+def test_teaser_uses_the_locked_next_lesson_even_across_levels(unit):
+    for n in (1, 105, 182, 322, 623, 1148, 1749):
+        assert LESSONS[n]["title"] in order.next_lesson(n)
+    assert "finished the course" in order.next_lesson(1750)
+
+
+def test_examples_are_not_all_presented_as_the_same_rule(unit):
+    from types import SimpleNamespace
+    for number, expected in ((19, "different negative"), (40, "known object")):
+        row = LESSONS[number - 1]
+        example = SimpleNamespace(rule=row["grammar"], examples=tale.phrases(row["examples"]))
+        point = SimpleNamespace(hanzi=row["grammar"][0])
+        assert expected in order.rule_text(example, point)
+    with pytest.raises(ValueError, match="missing from examples"):
+        order.rule_text(unit, SimpleNamespace(hanzi="地铁"))
