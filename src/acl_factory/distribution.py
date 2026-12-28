@@ -10,6 +10,7 @@ from http.client import HTTPException, HTTPSConnection
 from urllib.parse import urlencode, urlsplit
 from zoneinfo import ZoneInfo
 
+from . import course_map
 from .recovery import request, validate, digest, where
 from .youtube_link import google
 
@@ -17,6 +18,10 @@ NY = ZoneInfo("America/New_York")
 API = "https://www.googleapis.com/auth/"
 EDIT = API + "youtube.force-ssl"
 ANALYTICS = API + "yt-analytics.readonly"
+
+
+# The owner's book follows the lessons of HSK 1, so its link stands only under their videos.
+BOOK = "The book for these lessons, HSK 1 in 15 Weeks: https://payhip.com/b/GPVmp"
 
 
 class Stop(Exception):
@@ -42,6 +47,14 @@ def next_slot(now, last=None):
     return t
 
 
+def with_book(n, description):
+    """The link goes under the first line, where YouTube shows it before the text is opened."""
+    if n > course_map.sizes()[0]*course_map.DAYS or BOOK.split()[-1] in description:
+        return description
+    first, *rest = description.split("\n")
+    return "\n".join([first, BOOK, *rest])
+
+
 def metadata(n, teaching, lines, previous, prior):
     chapters = {}
     for line in lines:
@@ -62,7 +75,7 @@ def metadata(n, teaching, lines, previous, prior):
     if previous:
         desc.append("Previous lesson: https://youtu.be/" + previous)
     desc += ["", "Subscribe to Mandarin Minutes for daily practice.", "#LearnChinese #Mandarin"]
-    snippet = dict(title=title,description="\n".join(desc),categoryId="27",
+    snippet = dict(title=title,description=with_book(n,"\n".join(desc)),categoryId="27",
                    defaultLanguage="en",defaultAudioLanguage="en-US",
                    tags=["Mandarin Minutes","learn Chinese","Mandarin lessons",topic])
     if len(title)>100 or len(snippet["description"].encode())>5000 or any(
@@ -199,6 +212,21 @@ def attach(yt, video, cover, subtitles, guard):
             "multipart/related; boundary=mm14")
 
 
+def link_book(yt, n, video, live, guard):
+    """Videos uploaded before the book existed. Everything else in the live text stays, the owner's edits too."""
+    description=with_book(n,live["description"])
+    if description==live["description"]:
+        return
+    guard()
+    # YouTube erases the fields that an update of the snippet leaves out.
+    kept={k:live[k] for k in ("title","categoryId","tags","defaultLanguage","defaultAudioLanguage") if k in live}
+    try:
+        yt.call("PUT","/youtube/v3/videos?part=snippet",dict(id=video,snippet=dict(kept,description=description)))
+    except (Stop,OSError,ValueError,HTTPException) as e:
+        # A missing link never delays a release. The next step tries again.
+        yt.report["book_error"]=str(e) if isinstance(e,Stop) else type(e).__name__
+
+
 def process(yt, row, ctx, save, guard, store):
     n=row["n"]
     j=row["data"]
@@ -231,6 +259,7 @@ def process(yt, row, ctx, save, guard, store):
         if datetime.now(timezone.utc)-datetime.fromisoformat(row["changed"])>timedelta(hours=6):
             raise Stop("processing_timeout")
         return
+    link_book(yt,n,video,info["snippet"],guard)
     if status["privacyStatus"]=="public" and j.get("slot") and j.get("assets"):
         return save(state="published")
     if status["privacyStatus"]!="private":

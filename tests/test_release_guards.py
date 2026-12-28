@@ -24,7 +24,7 @@ def test_a_new_upload_is_private_and_marked_synthetic():
 
 def test_a_scheduled_video_stays_private_until_its_time():
     yt, job = Mock(report={"edit": True, "upload": True}), dict(video="abcdefghijk", assets=True, state="ready")
-    yt.inspect.return_value = {"status": {"privacyStatus": "private", "uploadStatus": "processed"}}
+    yt.inspect.return_value = {"snippet": {"description": d.BOOK}, "status": {"privacyStatus": "private", "uploadStatus": "processed"}}
     d.process(yt, dict(n=2, data=job), dict(mode="scheduled", last=None), job.update, Mock(), Mock())
     (method, path, body), = [c.args for c in yt.call.call_args_list]
     assert (method, path) == ("PUT", "/youtube/v3/videos?part=status")
@@ -34,7 +34,7 @@ def test_a_scheduled_video_stays_private_until_its_time():
 
 def tick(monkeypatch, *, rights="true", audit=None):
     calls, yt = [], Mock(report={"upload": True, "edit": True})
-    yt.inspect.return_value = {"status": {"uploadStatus": "processed", "privacyStatus": "public"}}
+    yt.inspect.return_value = {"snippet": {"description": d.BOOK}, "status": {"uploadStatus": "processed", "privacyStatus": "public"}}
 
     def rpc(store, op, **kw):
         calls.append((op, kw))
@@ -149,7 +149,7 @@ def test_the_owner_can_stop_a_release_at_any_moment(monkeypatch):
     monkeypatch.setenv("YOUTUBE_CHANNEL_ID", "test")
     monkeypatch.setenv("MM_RIGHTS_CLEARED", "true")
     yt, calls = Mock(report={"upload": True, "edit": True}), {}
-    yt.inspect.return_value = {"status": {"uploadStatus": "processed", "privacyStatus": "private"}}
+    yt.inspect.return_value = {"snippet": {"description": d.BOOK}, "status": {"uploadStatus": "processed", "privacyStatus": "private"}}
     for allowed in (False, True):
         def rpc(store, op, allowed=allowed, **kw):
             calls[op] = kw
