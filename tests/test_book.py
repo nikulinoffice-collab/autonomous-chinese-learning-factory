@@ -1,0 +1,45 @@
+"""The book "HSK 1 in 15 Weeks", its videos and the map teach the same. The owner asked for it on December 29, 2026."""
+
+import importlib.util
+import json
+import re
+
+from test_course_map import ROOT, weeks
+
+from acl_factory import course_map, starter, written
+
+spec = importlib.util.spec_from_file_location("book_snapshot", ROOT / "tools/book_snapshot.py")
+book = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(book)
+BOOK = json.loads(book.SNAPSHOT.read_text("utf8"))
+LESSONS = [x for n, x in written.lessons().items() if n <= 105]
+
+
+def test_the_videos_say_what_the_printed_book_says():
+    """A lesson of the book changes only together with the book: new text and sound there, then tools/book_snapshot.py --printed."""
+    assert len(BOOK["lessons"]) == 105
+    assert not book.differs(), "these lessons differ from the printed book"
+
+
+def test_a_changed_line_is_noticed():
+    talks = [[list(row) for row in talk] for talk in LESSONS[3]["talks"]]
+    talks[0][1][0] = "工作很忙，怎么了？"  # the line before December 29
+    assert book.differs([x | {"talks": talks} if x["number"] == 4 else x for x in LESSONS]) == [4]
+
+
+def test_day_six_of_the_map_starts_with_the_exam_part_of_the_book():
+    course = [w for w in weeks() if w["level"] == 1]
+    assert {str(n): w["exam"][0][0] for n, w in enumerate(course, 1) if w["skills"]} == BOOK["day6"]
+    # Listening and reading are both trained every week.
+    assert all({code[0] for code, _ in w["exam"]} == {"L", "R"} for w in course)
+
+
+def test_the_lines_of_the_book_are_short_and_use_only_known_words():
+    """Some are longer than a model may write (starter.extend), so they are checked here."""
+    known, inside = set(), {29: "电话", 57: "李"}  # the learner has met them in 打电话 and in 李明
+    for x in LESSONS:
+        known |= {*x.get("words", ())} | {z for z in course_map.pieces(course_map.lesson(x["number"] - 1)["rule"])}
+        for line, _ in [*x["talks"][0], *x["talks"][1], *x["examples"]]:
+            z = "".join(re.findall("[一-鿿]", line))
+            assert starter.length(z) <= 10, (x["number"], line)
+            assert starter.unknown(z, known) in ("", inside.get(x["number"])), (x["number"], line)

@@ -158,8 +158,11 @@ def test_teaser_uses_the_locked_next_lesson_even_across_levels(unit):
 
 def test_examples_are_not_all_presented_as_the_same_rule(unit):
     from types import SimpleNamespace
-    for number, expected in ((19, "different negative"), (40, "known object")):
-        row = LESSONS[number - 1]
+    # Lessons 19 and 40 had such a second example until December 29.
+    for row, expected in (
+        ({"grammar": "不 goes right before the word it denies.", "examples": [["我不认识他。", "I don't know him."], ["我没有中文书。", "I don't have a Chinese book."]]}, "different negative"),
+        ({"grammar": "在 says at which place a known thing is.", "examples": [["我的手机在桌子下。", "My phone is under the table."], ["学校前边有很多车。", "There are many cars in front of the school."]]}, "known object"),
+    ):
         example = SimpleNamespace(rule=row["grammar"], examples=tale.phrases(row["examples"]))
         point = SimpleNamespace(hanzi=row["grammar"][0])
         assert expected in order.rule_text(example, point)

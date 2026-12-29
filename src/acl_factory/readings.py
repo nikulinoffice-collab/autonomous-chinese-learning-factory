@@ -62,6 +62,7 @@ CONTEXT = [
         ("(?<![这那哪一二两几])种(?=(?:了|菜|树|地|花|粮|米|玉米|西红柿|蔬菜))", "zhòng"),
         ("(?<!公)教(?=(?:他|她|汤姆|你|我|孩子|大家|人))", "jiāo"),
         ("还(?=(?:回来|回去|钱|书|债|贷款|清))", "huán"),
+        ("(?<=^不)了(?![解了])", "le"),  # 不了，我还很忙 refuses politely, 来不了 is another word
     )
 ]
 # 一 keeps its first tone in ordinals, dates, long numbers and a few fixed words.

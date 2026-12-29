@@ -26,6 +26,8 @@ RIGHT = [
     ("节目跟得上潮流", "得", "de"),
     ("没有人想得起来", "得", "de"),
     ("我得上班", "得", "děi"),
+    ("不了我还很忙", "了", "le"),  # No, thanks. Lesson 7, found on December 29 against the printed book.
+    ("我来不了", "了", "liǎo"),
 ]
 
 

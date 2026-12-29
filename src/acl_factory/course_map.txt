@@ -6,7 +6,7 @@
 ; умение | цель первого разговора | цель второго разговора
 ; + мелкие формы для грамматической части этих уроков (older forms again: новых нет, повторение)
 ; = урок грамматики: название | образец | правило по-английски | как узнать правило в предложении (знаки объяснены в course_map.py), если одних слов из названия мало
-; ~ день 6, практика: раздел экзамена и материал. День 7: проверка недели, её фабрика строит сама.
+; ~ день 6, практика: раздел экзамена и материал. В HSK 1 первым стоит раздел из книги «HSK 1 in 15 Weeks» (tests/hsk1_book.json). День 7: проверка недели, её фабрика строит сама.
 ; > неделя без новых слов: какие разделы экзамена тренирует каждый из семи уроков, старые слова выбирает фабрика.
 ; Неделя «Повторение слов» (решение владельца 25 декабря 2026): семь уроков, где возвращаются редкие слова последних недель.
 ; Ниже разделы экзамена по официальным образцам: L слушание, R чтение, W письмо, S говорение.
@@ -75,13 +75,13 @@
 Познакомиться | learn each other's names | ask how the other is
 Поблагодарить и попрощаться | thank the other and answer the thanks | say goodbye
 Сказать, кто ты | ask whether the other is a teacher | find out that both are students
-Спросить, занят ли человек | ask whether the other is busy | find out that the other is resting
-+ 我, 你, 您, 他, 她 with 们; 什么; 你呢; 小 before a family name
+Спросить, занят ли человек | find out whether the other is busy | find out that the other is resting
++ 我, 你, 您, 他, 她 with 们; 什么; 你呢
 = Кто есть кто: 是 | A 是 B | 是 links two nouns, as in 我是学生, and is not used before an adjective alone | 是
 ~ L1 greetings and names | R1 name cards
 
 # HSK 1 | Откуда ты и что любишь
-Сказать, откуда ты | ask where the other is from | find out whether a third person is American too
+Сказать, откуда ты | find out where the other is from | find out whether a third person is American too
 Предложить чай или воду | offer something to drink | find out that the other wants tea, not milk
 Сказать, что тебе нравится | ask whether the other likes Chinese tea | find out that both like it
 Предложить поесть | ask what the other wants to eat | find out that there are noodles at home
@@ -96,11 +96,11 @@
 Сказать, чего у тебя нет | ask whether the other has water | say that you have none and offer tea
 + 这个 and 那些; 谁; 大家; 没有
 = Отрицание: 不 и 没 | 不 + verb or adjective, 没 + 有 | 不 goes right before the word it denies, but 有 takes 没 | 不 / 没 / 没有
-~ L3 things on a table | R3 labels on things at home
+~ R2 questions about things and their owners | L3 things on a table
 
 # HSK 1 | Семья и возраст
 Рассказать о родителях | ask what the other's mom does | ask where the other's dad works
-Рассказать о детях | ask whether the other has children | ask how old the son is
+Рассказать о детях | ask about children in the family | ask how old the son is
 Сказать, есть ли братья и сёстры | ask whether the other has an older brother | find out that the other has two younger sisters
 Сказать, сколько человек в семье | ask how many people are in the family | compare the two families
 + numbers up to 10; 几, 多少 and 多大; 岁; 口, 个, 家 and 只; 和; 二 and 两
@@ -114,7 +114,7 @@
 Договориться о встрече | ask whether the other has time tomorrow | agree on the hour
 + numbers up to 1000; 年, 月, 号, 星期; 点, 分, 半; 第
 = Место времени в предложении | person + time + verb | the time word stands before the verb, right after or before the person, never at the end | T … V|A
-~ L1 phone numbers and hours | R1 a cinema board with days and times
+~ R1 plans for the day with their hours | L1 phone numbers and hours
 
 # HSK 1 | Куда идём и на чём
 Спросить, куда человек идёт | ask where the other is going | find out that both go there
@@ -123,7 +123,7 @@
 Сказать, где ты сейчас | ask on the phone where the other is | say when you come home
 + 哪儿, 这儿, 那儿; 上, 下, 里, 外, 前, 后 with 边; 怎么 + verb; 坐车去 and 去买; 喂
 = Где что: 在 и 有 | thing + 在 + place, place + 有 + thing | 在 says where a known thing is, 有 says what there is at a place | 在 [^V]+ / 有 / 没有
-~ L2 places and ways to get there | R2 train and plane numbers with times
+~ L3 places and ways to get there | R2 questions about the way
 
 # HSK 1 | Покупки и еда
 Спросить цену | ask how much the apples are | pay for the milk
@@ -132,16 +132,16 @@
 Поесть в китайском кафе | ask what there is to eat | order dumplings and tea
 + 块 and 元; 太…了; 一些 and 一点儿; 给 + person + thing
 = Счётные слова: 个, 本, 杯, 件 | number + counting word + noun | a counting word stands between a number and a noun, and two of something is 两, not 二 | N C
-~ L3 prices and fruit | R3 price tags
+~ R3 things to buy and their counting words | L3 prices and fruit
 
 # HSK 1 | Места вокруг
 Рассказать о комнате | ask whether the room is big | ask what is in the room
-Рассказать, где живёшь | ask where the other lives | ask whom the other lives with
+Рассказать, где живёшь | ask where the other lives | ask who lives with whom
 Рассказать о магазине | ask whether the supermarket is good | ask what one can buy there
 Спросить, открыто ли | ask whether the bookshop is open now | ask when it opens tomorrow
 + 是不是 and 有没有 as a question; 非常 and 真
 = Да или нет: A不A | verb or adjective + 不 + the same word | the yes and the no stand side by side and 吗 is not added, as in 大不大 | ~(.{1,2})[不没]\1|(.)[不没]\2
-~ L4 rooms and what is in them | R4 signs at a shop, a cinema and a hospital
+~ R4 a few lines about a home and a shop | L4 rooms and what is in them
 
 # HSK 1 | Повторение HSK 1: недели 1–8
 > L1+L2 L3 L4 R1 R2 R3 R4
@@ -149,20 +149,20 @@
 # HSK 1 | Погода и самочувствие
 Спросить о погоде | ask how the weather is today | ask whether it will rain tomorrow
 Сказать, что тебе холодно или жарко | ask whether the other is cold | offer hot water
-Сказать, что заболел | ask what is wrong | say that you are going to the doctor
+Сказать, что заболел | find out whether the other is sick | say that you are going to the doctor
 Навестить больного | ask how the patient feels | bring fruit
 + 怎么样; 有点儿; 不要; 看病 and 生病
 = Описание без «есть»: 很 | person or thing + 很 + adjective | an adjective needs no 是, a plain statement takes 很, which is often weak in meaning
-~ L1 the weather and how people feel | R1 a weather note for three days
+~ L3 the weather and how people feel | R1 a weather note for three days
 
 # HSK 1 | Учёба и язык
-Сказать, на каком языке говоришь | ask whether the other speaks Chinese | say that you speak only a little
+Сказать, на каком языке говоришь | ask whether somebody speaks Chinese | say that somebody speaks only a little Chinese
 Спросить, как это по-китайски | ask how to say a word in Chinese | ask how to write it
 Рассказать о своих уроках | ask what the other studies | ask how many classes there are today
 Рассказать о школе | find out that the son is in primary school and the daughter in middle school | ask whether the school is big
 + verb + 一下; 对; 说话, 上课, 下课
 = Могу: 会, 能 и 可以 | 会, 能 or 可以 + verb | 会 is a learned skill, 能 is being able now, 可以 is being allowed
-~ L2 classes and languages | R2 a timetable
+~ R3 sentences about classes and characters | L2 classes and languages
 
 # HSK 1 | После уроков и дома
 Рассказать о вечере | ask what the other does in the evening | ask when the other goes to bed
@@ -171,10 +171,10 @@
 Сказать, что делаешь сейчас | ask on the phone what the other is doing | find out that the other is reading a book
 + 有的; 睡觉 and 起床
 = Прямо сейчас: 在 и 正在 | 在 or 正在 + verb + 呢 | the action is going on at this moment, and 呢 may also stand alone at the end | 正?在 V / V … 呢
-~ L3 what people are doing now | R3 messages that invite to go out
+~ L1 what people are doing now | R3 messages that invite to go out
 
 # HSK 1 | Работа
-Сказать, кем работаешь | ask what the other does | ask how many people work there
+Сказать, кем работаешь | ask about somebody's job | ask how many people work there
 Сказать, когда работаешь | ask when the other goes to work | ask whether the other works on Sunday
 Сказать, нравится ли работа | ask whether the other likes the job | say that you are very busy at work
 Рассказать о работе родных | ask where the older sister works | find out that she is a doctor
@@ -189,7 +189,7 @@
 Выпить чаю с хозяином | ask which tea the other likes | say that the tea is very good
 + 再; 还
 = Перемена: 了 в конце | sentence + 了 | 了 at the end says that things are different now, as in 我不想吃了 | 了 $ / 了 [吗吧呢呀啊] $
-~ L1 an order in a cafe | R1 a menu
+~ R4 a few lines about food and drinks | L1 an order in a cafe
 
 # HSK 1 | Пробный экзамен HSK 1
 > L1+L2 L3 L4 R1 R2 R3 R4
@@ -790,7 +790,7 @@
 Поговорить на первом свидании | ask what the other likes to do | find something in common
 Сделать комплимент | say what you noticed about the other | answer a compliment modestly
 Договориться о следующей встрече | say that you had a good time | ask to meet again
-+ 说走就走
++ 说走就走; 小 before a family name
 = Давно и вот-вот: 早已 и 即将 | 早已 or 即将 + verb | 早已 says that it was so long ago, 即将 that it will be very soon, both are written
 ~ R1 a text about first meetings | S2 two people in a cafe
 
