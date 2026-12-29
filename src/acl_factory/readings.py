@@ -63,6 +63,15 @@ CONTEXT = [
         ("(?<!公)教(?=(?:他|她|汤姆|你|我|孩子|大家|人))", "jiāo"),
         ("还(?=(?:回来|回去|钱|书|债|贷款|清))", "huán"),
         ("(?<=^不)了(?![解了])", "le"),  # 不了，我还很忙 refuses politely, 来不了 is another word
+        # As the HSK syllabus and the printed book write them, one way in every lesson.
+        ("(?<=学)生(?!词|字)", "shēng"),
+        ("(?<=那)里", "lǐ"),
+        ("(?<=那)边", "biān"),
+        ("(?<=小朋)友", "yǒu"),
+        ("(?<=回)来", "lái"),
+        ("(?<=几)个", "gè"),
+        ("(?<=[这那哪])个", "ge"),
+        ("是(?=什么)", "shì"),
     )
 ]
 # 一 keeps its first tone in ordinals, dates, long numbers and a few fixed words.
@@ -539,6 +548,8 @@ def adjust(z, syllables):
             out[i] = "shéi"  # Textbooks teach shéi, the dictionary lists shuí first.
     # The screen shows the spoken tone of 不 as it does for 一: bú shì, bù hǎo.
     for i, ch in enumerate(z[:-1]):
-        if ch == "不" and out[i] == "bù" and set(out[i + 1]) & FALLING:
+        if ch == "不" and i and z[i - 1] == z[i + 1] != "得":
+            out[i] = "bu"  # 大不大, 是不是: light between the two halves of the question.
+        elif ch == "不" and out[i] in ("bù", "bu") and z[i + 1] == "是" or ch == "不" and out[i] == "bù" and set(out[i + 1]) & FALLING:
             out[i] = "bú"
     return out

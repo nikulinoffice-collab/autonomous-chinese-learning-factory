@@ -11,7 +11,7 @@ from .starter import NAMES
 # How a line of this kind is said: a character and a short piece once, a name and a step with time to repeat.
 STYLES = ("part", "step", "name")
 # The lesson where a name is heard for the first time.
-MEET = {1: ("王芳", "李明"), 5: ("安娜", "汤姆")}
+MEET = {1: ("王芳", "李明"), 2: ("安娜",), 3: ("汤姆",)}
 # Verbs that anybody can finish in his own way.
 OPEN = {"叫", "很", "是", "爱", "喜欢", "想", "会", "去", "有"}
 MOST = 6  # steps of a lesson for beginners: more of them would make it longer than a quarter of an hour

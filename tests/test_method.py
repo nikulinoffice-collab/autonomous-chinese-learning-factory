@@ -2,6 +2,7 @@
 
 from types import SimpleNamespace
 
+import re
 import pytest
 
 from acl_factory import agents, course_engine, course_map, draft, grammar_lab, hsk, readings, starter, story, tale, written
@@ -145,7 +146,7 @@ def test_not_every_story_ends_with_a_joke():
 
 
 def test_the_owner_has_read_only_what_did_not_change():
-    assert [n for n, x in LESSONS.items() if "read" in x and x["read"] == written.seal(x)] == [5, 7, 8, 9]  # in the others the text changed on December 25, in lesson 10 one line on December 29
+    assert [n for n, x in LESSONS.items() if "read" in x and x["read"] == written.seal(x)] == []  # the text changed after he read it: on December 25, and in the lighter first weeks on December 29
     assert not any("read" in x for n, x in LESSONS.items() if n > 10)
 
 
@@ -156,3 +157,26 @@ def test_the_wrong_sentence_breaks_one_of_the_examples():
             rows, wrong = [plain(z) for z, _ in x["examples"]], plain(x["broken"])
             assert wrong not in rows and any(grammar_lab.variant(wrong, z) for z in rows), n
             assert agents.rule_word(x["grammar"]) == x["point"], n
+
+
+def test_the_first_week_is_light():
+    """The owner, December 29: the first week and the first lesson were too hard. Forty-two new words in a week, twelve in the first lesson."""
+    new = {n: len(LESSONS[n].get("words", {})) for n in range(1, 106)}
+    assert new[1] <= 9 and max(new[n] for n in range(2, 8)) <= 8 and sum(new[n] for n in range(1, 8)) <= 30
+    assert max(sum(new[n] for n in range(w, w + 7)) for w in range(1, 100, 7)) <= 36
+    assert all(len(re.sub("[^一-鿿]", "", z)) <= 8 for n in range(1, 8) for talk in LESSONS[n]["talks"] for z, _ in talk)
+
+
+def test_every_word_of_the_syllabus_is_still_taught_in_hsk_1():
+    from acl_factory import hsk
+
+    known = {w for n in range(1, 106) for w in LESSONS[n].get("words", {})}
+    # The book lists these five as forms of words the learner knows.
+    assert not [w for w, level in hsk.table().items() if level == 1 and not hsk.made(w, known) and w not in {"外", "日", "只", "边", "好玩儿"}]
+
+
+def test_rare_words_of_hsk_1_come_back_later():
+    """Eight words of HSK 1 were hardly ever heard again in the 1645 lessons after it."""
+    later = [z for n, x in LESSONS.items() if n > 105 for key in ("talks", "examples", "recall") for z, _ in (sum(x[key], []) if key == "talks" else x.get(key, []))]
+    for w in ("中学生", "小学生", "星期日", "女士", "小朋友", "男朋友", "电影院", "这边"):
+        assert sum(w in z for z in later) >= 3, w

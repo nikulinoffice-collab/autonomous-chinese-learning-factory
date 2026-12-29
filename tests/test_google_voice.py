@@ -75,7 +75,7 @@ def test_a_written_lesson_speaks_with_two_google_voices(unit, google, tmp_path):
     speak = google_voice.prepare_audio(tmp_path, blocks)
     rows = yunxi.script(blocks)
     voices = {re.sub("<.*?>|[，。？！]", "", b["input"]["ssml"]): b["voice"]["name"] for _, b in google}
-    assert len(google) == len(rows) and voices["王芳你好吗"] == "cmn-CN-Wavenet-C" and voices["我很累你呢"] == "cmn-CN-Wavenet-A"
+    assert len(google) == len(rows) and voices["你好王芳"] == "cmn-CN-Wavenet-C" and voices["你好李明你好吗"] == "cmn-CN-Wavenet-A"
     # The key is a header, never a part of the address.
     assert all(r.get_header("X-goog-api-key") == "test-key" and "test-key" not in r.full_url for r, _ in google)
     plain, slow = speak("z", "你好", False), speak("z", "你好", True, 0.56)
@@ -92,17 +92,17 @@ def test_a_phrase_that_sounds_wrong_gets_another_voice_and_then_stops_the_lesson
 
     def once(root, clips, lines):
         seen.append(tuple(clips))
-        return {"王芳你好吗": "heard 王峰你好吗"} if len(google) <= count and "王芳你好吗" in clips else {}
+        return {"你好王芳": "heard 你好王峰"} if len(google) <= count and "你好王芳" in clips else {}
 
     monkeypatch.setattr(google_voice, "check", once)
     google_voice.prepare_audio(tmp_path, blocks, kept.append)
-    assert seen[-1] == ("王芳你好吗",) and google[-1][1]["voice"]["name"] == "cmn-CN-Wavenet-B" and len(kept) == count
+    assert seen[-1] == ("你好王芳",) and google[-1][1]["voice"]["name"] == "cmn-CN-Wavenet-B" and len(kept) == count
     other = tmp_path / "other"
     other.mkdir()
-    monkeypatch.setattr(google_voice, "check", lambda root, clips, lines: {z: "heard 王峰你好吗" for z in clips if z == "王芳你好吗"})
+    monkeypatch.setattr(google_voice, "check", lambda root, clips, lines: {z: "heard 你好王峰" for z in clips if z == "你好王芳"})
     with pytest.raises(google_voice.Mispronounced, match="王峰"):
         google_voice.prepare_audio(other, blocks)
-    assert not yunxi.path_for(other, "王芳你好吗").exists()
+    assert not yunxi.path_for(other, "你好王芳").exists()
 
 
 def test_the_free_allowance_stops_the_voice_before_a_request(unit, google, tmp_path, monkeypatch):

@@ -68,13 +68,13 @@ def test_review_schedule():
     from acl_factory import course_map
     mod=run_path(str(Path(__file__).parents[1]/"tools"/"vocabulary_review.py"))
     cards=mod["schedule"]()
-    assert len({c[1] for c in cards})==len(cards)==596
-    assert Counter(c[2] for c in cards)==dict(context=235,substring=250,absent=111)
+    assert len({c[1] for c in cards})==len(cards)==597
+    assert Counter(c[2] for c in cards)==dict(context=235,substring=250,absent=112)
     assert sum(bool(c[-1]) for c in cards)==12
-    assert len({c[3][0] for c in cards})==596
+    assert len({c[3][0] for c in cards})==597
     for level,w,_,days,context,_ in cards:
         assert days==[days[0]+x for x in (0,1,7,14)]
         assert all(course_map.weeks()[(n-1)//7]["level"]==level for n in days)
         if context:
             assert w in context[1]
-    assert mod["workbook"](cards).count("<section ")==596
+    assert mod["workbook"](cards).count("<section ")==597

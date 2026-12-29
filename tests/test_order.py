@@ -25,7 +25,7 @@ def test_the_first_lesson_goes_step_by_step(unit):
     # Each part ends with the whole talk once more and a question to the learner himself.
     assert heard[4] == [*one, *one, one[0]] and heard[9] == [*two, *two, two[1]]
     # The words of a talk come right after it, none of the other talk before its turn.
-    assert {"叫", "什么", "我", "呢"} <= {*heard[2]} and not {"累", "也", "休息"} & {*heard[2]} and {"累", "也", "休息"} <= {*heard[6]}
+    assert {"叫", "什么", "我", "呢"} <= {*heard[2]} and not {"很", "也"} & {*heard[2]} and {"很", "也"} <= {*heard[6]}
     assert heard[0] == ["妈", "麻", "马", "骂", "你好", "你好"]  # the four tones and the first word of the course
     said = [x.text for x in blocks[0] if not x.phrase]
     assert "First, learn each other's names." in said and "Second, ask how someone is." in said
@@ -89,7 +89,7 @@ def test_two_people_have_two_voices(unit):
     said = {x.text: x.woman for b in lesson_script(1, unit) for x in b if x.phrase}
     assert [said[p.hanzi] for talk in unit.scenes for p in talk] == [False, True, False, True, False, True, False, True]
     rows = yunxi.script(lesson_script(1, unit))
-    assert rows["我叫王芳你呢"][2:] == [True] and rows["我叫李明"][2:] == rows["累"][2:] == [False]
+    assert rows["我叫王芳你呢"][2:] == [True] and rows["我叫李明"][2:] == rows["也"][2:] == [False]
     from types import SimpleNamespace
 
     talk = [SimpleNamespace(hanzi=re.sub("[，？。！]", "", z), author=z, gloss="Yes.") for z in ("您好，请问您姓什么？", "这是我的姓名，李明。", "我叫王芳，是经理。", "很高兴认识您！")]

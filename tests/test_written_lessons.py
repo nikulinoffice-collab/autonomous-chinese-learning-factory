@@ -18,8 +18,8 @@ from acl_factory.lesson_v2 import TIPS, lesson_script
 from acl_factory.timing import natural
 
 LESSONS = [*written.lessons().values()]
-# Lines of the printed book (test_book.py) that a model may not write: longer than its limit, a last line with a question, 李 without 明, 电话 without 打.
-BOOKED = {4, 29, 39, 45, 57, 73, 76, 78, 79, 85, 88, 96}
+# Lines of the printed book (test_book.py) that a model may not write: longer than its limit, a last line with a question, 李 without 明, 电话 without 打, a rule about 块 beside the new word 怎么.
+BOOKED = {4, 29, 38, 39, 45, 57, 73, 76, 78, 79, 85, 88, 96}
 TALKS = [x for x in LESSONS if "questions" not in x]  # HSK 1-4: dialogues. HSK 5 and 6 are told as stories, see test_method.py
 
 

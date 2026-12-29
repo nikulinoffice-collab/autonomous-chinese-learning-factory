@@ -12,7 +12,7 @@ from acl_factory.tones import pronounced
 
 @pytest.mark.parametrize("z,want", [
     ("谢谢", "xiè xie"), ("朋友", "péng you"), ("爸爸", "bà ba"), ("名字", "míng zi"), ("多少", "duō shao"),
-    ("你朋友是学生吗", "nǐ péng you shì xué sheng ma"), ("我喜欢喝茶", "wǒ xǐ huan hē chá"),
+    ("你朋友是学生吗", "nǐ péng you shì xué shēng ma"), ("我喜欢喝茶", "wǒ xǐ huan hē chá"),
     ("老师", "lǎo shī"), ("今天", "jīn tiān"), ("你好", "nǐ hǎo"), ("我说漂亮", "wǒ shuō piào liang"),
 ])
 def test_light_syllables(z, want):
@@ -51,11 +51,11 @@ def test_number_one(z, want):
 
 
 @pytest.mark.parametrize("z,want", [
-    ("他是好学生", "tā shì hǎo xué sheng"), ("他们都会说中文", "tā men dōu huì shuō zhōng wén"), ("我家什么都有", "wǒ jiā shén me dōu yǒu"),
+    ("他是好学生", "tā shì hǎo xué shēng"), ("他们都会说中文", "tā men dōu huì shuō zhōng wén"), ("我家什么都有", "wǒ jiā shén me dōu yǒu"),
     ("米饭和面", "mǐ fàn hé miàn"), ("我看中文书", "wǒ kàn zhōng wén shū"), ("看中国电影", "kàn zhōng guó diàn yǐng"), ("给水果", "gěi shuǐ guǒ"),
     ("星期一下雨", "xīng qī yī xià yǔ"), ("周一下课", "zhōu yī xià kè"), ("周一起来", "zhōu yī qǐ lái"), ("这周一起来", "zhè zhōu yì qǐ lái"),
     ("去过马路", "qù guò mǎ lù"), ("好好地学习", "hǎo hǎo de xué xí"), ("很认真地学", "hěn rèn zhēn de xué"), ("贵得多", "guì de duō"),
-    ("老师教学生", "lǎo shī jiāo xué sheng"), ("哪只猫", "nǎ zhī māo"), ("爱好", "ài hào"), ("少年", "shào nián"),
+    ("老师教学生", "lǎo shī jiāo xué shēng"), ("哪只猫", "nǎ zhī māo"), ("爱好", "ài hào"), ("少年", "shào nián"),
 ])
 def test_course_words_come_before_the_big_dictionary(z, want):
     assert agents.reading(z) == want

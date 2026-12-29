@@ -1789,7 +1789,7 @@
 {"number":815,"title":"Reading Test Results",
 "talks":[[["爷爷最近很累，医生说要做三个检查。","Grandpa has been tired, and the doctor says he should have three tests."],["医生说，要检查心，血和眼睛。","The doctor says, we'll check your heart, blood and eyes."],["三天以后，爷爷去听医生的诊断。","Three days later Grandpa goes to hear the diagnosis."],["他很紧张，让李明先进去问。","He's nervous and sends Li Ming in first to ask."]],
 [["李明问，结果怎么说，需要药物治疗吗？","Li Ming asks, what do the results say, does he need medicine?"],["医生说，结果表明，您爷爷很健康。","The doctor says, the results show that your grandpa is healthy."],["他就是睡得太少，每天看足球看到两点。","He just sleeps too little, he watches soccer until two every night."],["爷爷说，那这个病，等比赛结束就好了。","Grandpa says, then I'll be well as soon as the games are over."]]],
-"words":{"诊断":"diagnosis","表明":"show, make clear","治疗":"treat","药物":"medicine"},"point":"表明",
+"words":{"诊断":"diagnosis","表明":"show, make clear","治疗":"treat","药物":"medicine","足球":"soccer"},"point":"表明",
 "grammar":"表明 goes between a fact and what it tells you.",
 "examples":[["结果表明他很健康。","The result shows that he's healthy."],["这表明他很努力。","This shows that he works hard."]],
 "homework":"Say what you do before a checkup",

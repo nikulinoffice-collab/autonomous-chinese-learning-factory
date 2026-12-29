@@ -74,7 +74,7 @@ def test_released_lessons_keep_ten_minutes_and_their_words(markers):
 
 def test_no_scraps_of_translation_are_read_aloud(unit):
     lines = [x.text for b in lesson_script(1, unit) for x in b if not x.phrase]
-    assert "This word turns a sentence into a question." in lines and all(any(x.endswith(word) for x in lines) for word in ("“I”.", "“tired”."))
+    assert "This word turns a sentence into a question." in lines and all(any(x.endswith(word) for x in lines) for word in ("“I”.", "“also”."))
     for scrap in ("question ending", "suggestion ending", "and what about"):
         assert not any(scrap in x.lower() for x in lines), scrap
 
@@ -111,7 +111,7 @@ def stage(unit, monkeypatch):
 def test_a_word_is_shown_whole_then_drawn_slowly_then_rests(stage, tmp_path, lean):
     events, seen = stage(tmp_path, lean)
     pairs = [(a, b) for a, b in zip(events, events[1:]) if a[3] in order.TALKS.words and a[4].echo == 1]
-    assert len(pairs) == 9  # the three light words are drawn in a short piece
+    assert len(pairs) == 7  # the two light words are drawn in a short piece
     for first, second in pairs:
         whole = [f for f in seen if f[2] is first[4]]
         assert whole and all(f[10] is None for f in whole)  # no drawing at the first hearing

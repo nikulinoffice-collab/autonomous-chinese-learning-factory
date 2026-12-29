@@ -71,9 +71,9 @@ def test_the_screen_shows_the_word_while_it_is_explained(unit, monkeypatch):
 
 
 def test_the_screen_shows_the_tone_that_is_heard(unit):
-    hello, tired = order.hello(), next(p for p in unit.scenes[1] if p.hanzi == "我也很累")
+    hello, tired = order.hello(), next(p for p in unit.scenes[1] if p.hanzi == "我也很好")
     assert art.heard(hello, hello.pinyin.split()) == [2, 3]
-    assert art.heard(tired, tired.pinyin.split())[-1] == 4
+    assert art.heard(tired, tired.pinyin.split())[-1] == 3
 
 
 def test_the_first_lesson_explains_tones_and_the_word_before_a_feeling(unit):
@@ -82,15 +82,15 @@ def test_the_first_lesson_explains_tones_and_the_word_before_a_feeling(unit):
     words = [x.text for x in first[2] if x.phrase]
     assert words.index("你") < words.index("好") < words.index("叫")
     rule = [x.text for x in first[8]]
-    assert rule[1] == "我很累你呢" and any("adjective" in x and "very" in x for x in rule)
+    assert rule[1] == "我很好你呢" and any("adjective" in x and "very" in x for x in rule)
     assert not any("am or is" in x for x in rule)
-    assert [p.hanzi for p in unit.examples] == ["我很好", "王芳很累"]
+    assert [p.hanzi for p in unit.examples] == ["李明很好", "你很好"]
 
 
 def test_only_a_question_about_the_learner_is_put_to_him():
     asked = [z for x in LESSONS if "talks" in x for talk in x["talks"] for z, _ in talk if z.endswith("？")]
     own = [z for z in asked if order.OWN.search(re.sub("[，。？！、]", "", z)) and not order.OTHERS.search(z)]
-    assert {"你好，你叫什么？", "我很累，你呢？", "你喜欢跑步吗？"} <= {*own}
+    assert {"你好，你叫什么？", "我很好，你呢？", "你喜欢跑步吗？"} <= {*own}
     assert not {"坐新地铁怎么去你家？", "你喜欢新买的椅子吗？", "明天你有时间吗？", "王芳，你好吗？"} & {*own}
 
 
@@ -99,7 +99,7 @@ def test_explanations_vary_and_keep_function_words_in_context(unit):
     blocks = lesson_script(1, unit)
     explained = [x.text for i in order.TALKS.words for x in blocks[i] if x.card and x.card in unit.new]
     assert len(explained) == len(unit.new) and all(len(x.split()) >= 4 for x in explained)
-    assert len({x.split("“")[0] for x in explained if "“" in x}) >= 3
+    assert len({x.split("“")[0] for x in explained if "“" in x}) >= 2
     assert "Use this before an adjective to describe how you feel." in explained and not any(x.text == "Very." for b in blocks for x in b)
     assert [blocks[i][0].text for i in order.TALKS.words] == ["Words you will need. Listen and repeat each word."] * 2
 
@@ -113,4 +113,4 @@ def test_the_learner_repeats_each_of_the_four_tones(unit):
 def test_the_talk_is_introduced_with_both_names_or_none(unit):
     assert order.names(unit) == "Wang Fang and Li Ming"
     alone = tuple(p for p in unit.scenes[0] if "李明" not in p.hanzi)
-    assert order.names(replace(unit, scenes=(alone, unit.scenes[1][1:3]))) == ""
+    assert order.names(replace(unit, scenes=(alone, unit.scenes[1][2:]))) == ""
