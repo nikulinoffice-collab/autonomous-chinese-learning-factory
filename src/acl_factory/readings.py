@@ -72,6 +72,8 @@ CONTEXT = [
         ("(?<=几)个", "gè"),
         ("(?<=[这那哪])个", "ge"),
         ("是(?=什么)", "shì"),
+        ("(?<=那)是(?!$)", "shì"),  # 那是谁的杯子. Alone 那是 means "of course" and stays light.
+        ("(?<=[这那])不(?!$)", "bù"),  # 这不公平
     )
 ]
 # 一 keeps its first tone in ordinals, dates, long numbers and a few fixed words.

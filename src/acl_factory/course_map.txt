@@ -103,7 +103,7 @@
 Рассказать о детях | ask about children in the family | ask how old the son is
 Сказать, есть ли братья и сёстры | ask whether the other has an older brother | find out that the other has two younger sisters
 Сказать, сколько человек в семье | ask how many people are in the family | compare the two families
-+ numbers up to 10; 几, 多少 and 多大; 岁; 口, 个, 家 and 只; 和; 二 and 两
++ numbers up to 10; 几, 多少 and 多大; 岁; 口, 个, 家 and 只; 和; 二 and 两; 小 before a family name
 = Чей: частица 的 | owner + 的 + thing | 的 stands between the owner and the thing, and is often dropped before family members, as in 我妈妈
 ~ L4 who is who in a family | R4 a few lines about a family
 
@@ -790,7 +790,7 @@
 Поговорить на первом свидании | ask what the other likes to do | find something in common
 Сделать комплимент | say what you noticed about the other | answer a compliment modestly
 Договориться о следующей встрече | say that you had a good time | ask to meet again
-+ 说走就走; 小 before a family name
++ 说走就走
 = Давно и вот-вот: 早已 и 即将 | 早已 or 即将 + verb | 早已 says that it was so long ago, 即将 that it will be very soon, both are written
 ~ R1 a text about first meetings | S2 two people in a cafe
 

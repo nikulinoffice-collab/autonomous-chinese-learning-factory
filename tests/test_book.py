@@ -43,3 +43,8 @@ def test_the_lines_of_the_book_are_short_and_use_only_known_words():
             z = "".join(re.findall("[一-鿿]", line))
             assert starter.length(z) <= 10, (x["number"], line)
             assert starter.unknown(z, known) in ("", inside.get(x["number"])), (x["number"], line)
+
+
+def test_the_map_teaches_xiao_before_a_family_name_where_the_book_does():
+    """小王 is a form of HSK 1. On December 29 the map had it in HSK 5 by mistake, the book has it in week 4."""
+    assert [(w["level"], n) for n, w in enumerate(weeks(), 1) if "小 before a family name" in w.get("small", "")] == [(1, 4)]
