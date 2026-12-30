@@ -184,6 +184,7 @@ def approved(job):
                 "memory.py",
                 "written.py",
                 "lesson_audit.py",
+                "catalogue_lock.py",
                 "tale.py", "order.py", "steps.py",
             )
         )

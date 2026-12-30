@@ -45,7 +45,7 @@ def begin(client, extended=False):
                 del sessions[key]
         if len(sessions)>=256:
             raise ValueError("busy")
-        sessions[state] = (now+600,cookie,verifier)
+        sessions[state] = (now+600,cookie,verifier,scopes)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).decode().rstrip("=")
     return cookie, "https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(dict(
         client_id=client,redirect_uri=URI,response_type="code",scope=" ".join(sorted(scopes)),
@@ -58,13 +58,13 @@ def finish(query, cookie, client, secret, channel, store):
     state,=params["state"]
     code,=params["code"]
     with lock:
-        expiry,expected,verifier=sessions[state]
+        expiry,expected,verifier,requested=sessions[state]
         if expiry<=time.monotonic() or not secrets.compare_digest(expected,cookie):
             raise ValueError("session")
         del sessions[state]
     tokens=google("oauth2.googleapis.com","/token",dict(code=code,client_id=client,
         client_secret=secret,redirect_uri=URI,grant_type="authorization_code",code_verifier=verifier))
-    if not SCOPES.issubset(tokens["scope"].split()) or not tokens.get("refresh_token"):
+    if not requested.issubset(tokens["scope"].split()) or not tokens.get("refresh_token"):
         raise ValueError("permissions")
     result=google("www.googleapis.com","/youtube/v3/channels?part=id&mine=true",bearer=tokens["access_token"])
     if [item["id"] for item in result["items"]] != [channel] or result.get("nextPageToken"):

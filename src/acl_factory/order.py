@@ -125,8 +125,8 @@ def names(u):
 
 
 def explanation(p, index):
-    if p.hanzi == "很" and p.gloss == "linking word":
-        return "Use this before an adjective to describe how you feel."
+    if p.hanzi == "很" and p.gloss in ("linking word", "degree adverb"):
+        return "This is a degree adverb. Use it before an adjective; it often does not mean very."
     if p.hanzi == "叫" and p.gloss == "be called":
         return "Use this word to introduce yourself by name."
     text = meaning(p, True)
@@ -267,7 +267,7 @@ def rule_text(u, point):
     if not any(word in text for text in examples):
         raise ValueError("rule missing from examples")
     if word == "很" and all(word in text for text in examples):
-        return "Before an adjective, this can mean “very”. Here we leave it untranslated."
+        return "Chinese adjectives need no word for am or is. This can mean very, but here we leave it untranslated."
     if word == "不" and "没有" in examples[1] and word not in examples[1]:
         return "Use this before a verb. To say you don't have something, listen for a different negative."
     if word == "在" and "有" in examples[1] and word not in examples[1]:
@@ -442,7 +442,7 @@ def talks(n, u, say, ask, lines, aims):
         v1,
         [Line(REPEAT), *climb(u, one, lines, say), *q1],
         [Line("Now you answer. " + SAY, "coach"), *role(one, 1), *again(one)],
-        [Line(f"Part two. {aims[1]}.", "story"), Line("Both speakers are tired. Listen for their suggestion." if n == 1 else "Listen for the reply."), *heard(two)],
+        [Line(f"Part two. {aims[1]}.", "story"), Line("They meet again. Listen to how they ask and answer." if n == 1 else "Listen for the reply."), *heard(two)],
         v2,
         [Line(REPEAT), *climb(u, two, lines, say), *q2],
         rule(u, say, ask),

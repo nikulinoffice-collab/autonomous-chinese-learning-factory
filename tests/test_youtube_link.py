@@ -45,3 +45,13 @@ class Consent(unittest.TestCase):
         with self.assertRaises(ValueError):
             yt.finish(*self.args)
         api.assert_not_called()
+
+    @patch.object(yt, "google")
+    def test_extended_partial_does_not_replace_token(self, api):
+        cookie, url = yt.begin("client", extended=True)
+        state = parse_qs(urlsplit(url).query)["state"][0]
+        self.args[:2] = ["code=test&state=" + state, cookie]
+        api.return_value = self.token
+        with self.assertRaises(ValueError):
+            yt.finish(*self.args)
+        self.store.request.assert_not_called()

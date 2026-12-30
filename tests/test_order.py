@@ -21,9 +21,18 @@ def test_the_first_lesson_goes_step_by_step(unit):
     blocks = lesson_script(1, unit)
     one, two = ([p.hanzi for p in talk] for talk in unit.scenes)
     heard = [[x.text for x in b if x.phrase and x.echo != 1 and (i in order.TALKS.words or x.style != "step")] for i, b in enumerate(blocks)]
-    assert heard[1] == heard[3] == one and heard[5] == heard[7] == two
-    # Each part ends with the whole talk once more and a question to the learner himself.
-    assert heard[4] == [*one, *one, one[0]] and heard[9] == [*two, *two, two[1]]
+    assert heard[1] == one and heard[5] == two
+    # Repetition contains the full ordered dialogue, then up to two contextual recall answers.
+    for i, talk in ((3, one), (7, two)):
+        assert heard[i][:len(talk)] == talk
+        assert len(heard[i]) <= len(talk) + 2 and set(heard[i][len(talk):]) <= set(talk)
+    # Role practice repeats all four lines and then replays the complete dialogue.
+    for i, scene in ((4, unit.scenes[0]), (9, unit.scenes[1])):
+        from acl_factory.punctuation import shown
+
+        talk = [p.hanzi for p in scene]
+        own = next((p.hanzi for p in scene if order.OWN.search(p.hanzi) and shown(p).endswith("？") and not order.OTHERS.search(p.hanzi)), None)
+        assert heard[i] == [*talk, *talk, *([own] if own else [])]
     # The words of a talk come right after it, none of the other talk before its turn.
     assert {"叫", "什么", "我", "呢"} <= {*heard[2]} and not {"很", "也"} & {*heard[2]} and {"很", "也"} <= {*heard[6]}
     assert heard[0] == ["妈", "麻", "马", "骂", "你好", "你好"]  # the four tones and the first word of the course
@@ -34,7 +43,10 @@ def test_the_first_lesson_goes_step_by_step(unit):
 
 
 def test_a_lesson_uses_only_three_commands(unit):
-    for block in lesson_script(1, unit):
+    blocks = lesson_script(1, unit)
+    # The closing challenge is open-ended, not a translation prompt.
+    assert any(x.style == "question" for x in blocks[-1])
+    for block in blocks[:-1]:
         said = [x for x in block if not x.phrase]
         # The command comes once, before the first question of a step, then only what to say.
         commands, asked = [k for k, x in enumerate(said) if order.SAY in x.text], [k for k, x in enumerate(said) if x.style == "question"]

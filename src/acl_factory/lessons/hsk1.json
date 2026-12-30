@@ -2,7 +2,7 @@
 {"number":1,"title":"How to Greet New People",
 "talks":[[["你好，你叫什么？","Hi, what's your name?"],["我叫王芳，你呢？","I'm Wang Fang. And you?"],["我叫李明。","I'm Li Ming."],["你好，李明。","Hello, Li Ming."]],
 [["你好，王芳！","Hello, Wang Fang!"],["你好，李明！你好吗？","Hello, Li Ming! How are you?"],["我很好，你呢？","I'm fine. And you?"],["我也很好！","I'm fine too!"]]],
-"words":{"好":"good","吗":"question ending","你":"you","叫":"be called","什么":"what","我":"I","呢":"and what about","很":"linking word","也":"also"},"point":"很","broken":"李明好很",
+"words":{"好":"good","吗":"question ending","你":"you","叫":"be called","什么":"what","我":"I","呢":"and what about","很":"degree adverb","也":"also"},"point":"很","broken":"李明好很",
 "grammar":"很 goes before an adjective, and Chinese needs no word for am.",
 "examples":[["李明很好。","Li Ming is fine."],["你很好。","You are nice."]],
 "homework":"Tell a friend how you feel today"},

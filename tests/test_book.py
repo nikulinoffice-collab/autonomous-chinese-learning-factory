@@ -48,3 +48,19 @@ def test_the_lines_of_the_book_are_short_and_use_only_known_words():
 def test_the_map_teaches_xiao_before_a_family_name_where_the_book_does():
     """小王 is a form of HSK 1. On December 29 the map had it in HSK 5 by mistake, the book has it in week 4."""
     assert [(w["level"], n) for n, w in enumerate(weeks(), 1) if "小 before a family name" in w.get("small", "")] == [(1, 4)]
+
+
+def test_final_book_dialogues():
+    """Independent extraction of 840 Chinese turns from the actual 308-page final PDF."""
+    from pathlib import Path
+
+    evidence = json.loads(Path(__file__).with_name("hsk1_final_dialogues.json").read_text("utf8"))
+    actual = []
+    for lesson in LESSONS:
+        turns = ["".join(re.findall("[一-鿿]", row[0])) for talk in lesson["talks"] for row in talk]
+        assert len(turns) == 8
+        h = 2166136261
+        for char in "|".join(turns):
+            h = ((h ^ ord(char)) * 16777619) & 0xffffffff
+        actual.append(f"{h:08x}")
+    assert actual == evidence["lessons"]
