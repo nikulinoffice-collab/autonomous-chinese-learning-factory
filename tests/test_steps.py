@@ -145,9 +145,19 @@ def test_tone_explanations_respect_the_recording_and_breaks():
     assert order.tone_tip([Phrase("步行", "bù xíng", "")]) is None
 
 
-def test_private_first_lesson_still_has_an_exact_budget(unit):
-    from acl_factory import course_preview
+def test_private_first_lesson_still_has_a_bounded_budget(unit, monkeypatch):
+    from acl_factory import advert, aura, course_preview, directed, google_voice
+
     assert course_preview.first_plan()[0].scene == unit.scene
+    full = course_preview.first_budget(unit)
+    monkeypatch.setattr(advert, "belongs", lambda *args: False)
+    without_ad = course_preview.first_budget(unit)
+    ad_cost = sum(len(directed.aloud(line.text)) for line in advert.LINES)
+    assert 0 < full["aura"] <= 2500 and full["aura"] - without_ad["aura"] == ad_cost
+    assert full["google"] == without_ad["google"] <= google_voice.BATCH
+    monkeypatch.setattr(aura, "LIMIT", 1)
+    with pytest.raises(ValueError, match="first lesson budget exceeded"):
+        course_preview.first_plan()
 
 
 def test_teaser_uses_the_locked_next_lesson_even_across_levels(unit):

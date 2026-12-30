@@ -56,7 +56,9 @@ def with_book(n, description):
     lines = [x for x in description.split("\n") if OLD_SHOP not in x and url not in x]
     if n > course_map.sizes()[0]*course_map.DAYS:
         return "\n".join(lines)
-    first, *rest = lines or [""]
+    if not any(x.strip() for x in lines):
+        return BOOK
+    first, *rest = lines
     return "\n".join([first, BOOK, *rest])
 
 

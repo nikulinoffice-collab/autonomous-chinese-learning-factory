@@ -161,19 +161,35 @@ class PrivateFirst:
         raise ValueError("private script refused")
 
 
-def first_plan():
-    from . import memory, written, yunxi
-    if not written.protected(1):
-        raise ValueError("locked edition required")
-    approved = memory.approved(PrivateFirst())
-    blocks = directed.lesson_script(1, approved[0], paired=True)
+def first_budget(unit):
+    """Calculate the complete unique speech request budget, including the advert."""
+    from . import advert, yunxi
+
+    blocks = directed.lesson_script(1, unit, paired=True)
+    if advert.belongs(1, unit.plan):
+        blocks = [*blocks, advert.LINES]
     zh = yunxi.script(blocks)
     en = {(line.speaker, directed.aloud(line.text))
           for block in blocks for line in block if not line.phrase}
     units = sum(len(google_voice.ssml(py, key.split("/")[0], text))
                 for key, (py, text, woman) in zh.items())
-    if (len(zh), units, len(en), sum(len(t) for _, t in en)) != (39, 3121, 57, 1775):
-        raise ValueError("first lesson budget changed")
+    return {"google": units, "aura": sum(len(t) for _, t in en),
+            "google_requests": len(zh), "aura_requests": len(en)}
+
+
+def first_plan():
+    from . import memory, written
+    if not written.protected(1):
+        raise ValueError("locked edition required")
+    approved = memory.approved(PrivateFirst())
+    cost = first_budget(approved[0])
+    # Fixed conservative ceilings, not a stale exact count tied to previous narration.
+    # The actual provider ledger still reserves every request, including retries.
+    if not (0 < cost["google"] <= google_voice.BATCH
+            and 0 < cost["aura"] <= min(2500, aura.LIMIT)
+            and 0 < cost["google_requests"] <= 45
+            and 0 < cost["aura_requests"] <= 75):
+        raise ValueError("first lesson budget exceeded")
     return approved
 
 

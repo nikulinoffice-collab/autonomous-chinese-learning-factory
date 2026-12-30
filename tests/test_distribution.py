@@ -408,4 +408,7 @@ def test_book_link_normalization_is_idempotent_for_restored_descriptions():
     assert result == "Practice Chinese.\n" + d.BOOK + "\nChapter 1"
     assert d.with_book(1, result) == result
     assert d.with_book(106, old) == "Practice Chinese.\nChapter 1"
-    assert d.with_book(1, "https://" + d.OLD_SHOP).count(d.BOOK) == 1
+    assert d.with_book(1, "https://" + d.OLD_SHOP) == d.BOOK
+    assert d.with_book(1, d.BOOK) == d.BOOK
+    assert d.with_book(1, "") == d.BOOK
+    assert d.with_book(1, "\n" + d.BOOK) == d.BOOK

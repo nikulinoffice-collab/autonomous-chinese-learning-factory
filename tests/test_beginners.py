@@ -83,7 +83,7 @@ def test_the_first_lesson_explains_tones_and_the_word_before_a_feeling(unit):
     assert words.index("你") < words.index("好") < words.index("叫")
     rule = [x.text for x in first[8]]
     assert rule[1] == "我很好你呢" and any("adjective" in x and "very" in x for x in rule)
-    assert not any("am or is" in x for x in rule)
+    assert any("need no word for am or is" in x for x in rule)
     assert [p.hanzi for p in unit.examples] == ["李明很好", "你很好"]
 
 
@@ -100,7 +100,8 @@ def test_explanations_vary_and_keep_function_words_in_context(unit):
     explained = [x.text for i in order.TALKS.words for x in blocks[i] if x.card and x.card in unit.new]
     assert len(explained) == len(unit.new) and all(len(x.split()) >= 4 for x in explained)
     assert len({x.split("“")[0] for x in explained if "“" in x}) >= 2
-    assert "Use this before an adjective to describe how you feel." in explained and not any(x.text == "Very." for b in blocks for x in b)
+    assert any("degree adverb" in x and "before an adjective" in x and "very" in x for x in explained)
+    assert not any(x.text == "Very." for b in blocks for x in b)
     assert [blocks[i][0].text for i in order.TALKS.words] == ["Words you will need. Listen and repeat each word."] * 2
 
 

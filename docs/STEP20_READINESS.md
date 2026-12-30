@@ -17,3 +17,9 @@ Read-only audit and targeted fixes. Both production and publication must stay pa
 - Four deployed Edge Functions checked: lesson-store recognizes step20, Telegram archive path recognizes step20, preview and quota match repository after replacing only deployment digests. Retire-archive intentionally remains disabled.
 - Book description normalization is idempotent, removes old Payhip links and duplicate Eduteca lines even on restored descriptions; no book link outside HSK 1. External store and old YouTube video availability could not be confirmed. No upload or publication attempted.
 - Live state: step20, paused production and publisher, no active new release, old snapshot preserved; owner OAuth edit scope still false. Last complete general CI had failures; new runs remain queued. Do not declare full PASS or start production until latest CI and owner-side gates are verified. No paid service enabled.
+
+## Acceptance follow-up
+
+- Run 52862886827 general checks: 1841 passed, 5 failed, 2 skipped, 1 xfailed. Full log disproves the misleading multi-line step label (apt update); failures are stale grammar assertions, a real book-only description idempotency defect, and an outdated exact private-preview cost fingerprint. Fixed those cases without relaxing the real daily quota. The preview cost now includes the advert and enforces bounded Google/Aura units and request counts; no production/preview was generated.
+- Owner confirms the former video #1 was deleted before its public release. New-edition outbox remains empty; STEP 19 snapshot is retained. Eduteca homepage publicly lists the correct product at EUR 9.99; product detail page could not be fetched independently, so purchase/delivery not verified.
+- Both pauses remain in effect. The owner renewed YouTube consent; read-only distribution health verification requested against the empty queue. Do not treat the new grant as validated until a fresh report confirms edit/upload.
