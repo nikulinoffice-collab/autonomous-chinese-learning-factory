@@ -51,11 +51,12 @@ def next_slot(now, last=None):
 
 def with_book(n, description):
     """The link goes under the first line, where YouTube shows it before the text is opened."""
+    # Normalize old book lines and remove duplicates, even in restored descriptions.
+    url = BOOK.split()[-1]
+    lines = [x for x in description.split("\n") if OLD_SHOP not in x and url not in x]
     if n > course_map.sizes()[0]*course_map.DAYS:
-        return description
-    first, *rest = [x for x in description.split("\n") if OLD_SHOP not in x]
-    if BOOK.split()[-1] in description:
-        return "\n".join([first, *rest])
+        return "\n".join(lines)
+    first, *rest = lines or [""]
     return "\n".join([first, BOOK, *rest])
 
 

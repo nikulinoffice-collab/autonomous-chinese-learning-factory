@@ -398,3 +398,14 @@ class Insights(unittest.TestCase):
             with patch.object(yt,"call",side_effect=fault):
                 yt.insights()
             self.assertEqual(yt.report["analysis_error"],str(fault) or type(fault).__name__)
+
+
+def test_book_link_normalization_is_idempotent_for_restored_descriptions():
+    from acl_factory import distribution as d
+
+    old = "Practice Chinese.\n" + d.BOOK + "\nhttps://" + d.OLD_SHOP + "\n" + d.BOOK + "\nChapter 1"
+    result = d.with_book(1, old)
+    assert result == "Practice Chinese.\n" + d.BOOK + "\nChapter 1"
+    assert d.with_book(1, result) == result
+    assert d.with_book(106, old) == "Practice Chinese.\nChapter 1"
+    assert d.with_book(1, "https://" + d.OLD_SHOP).count(d.BOOK) == 1

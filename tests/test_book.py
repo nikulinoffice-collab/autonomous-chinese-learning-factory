@@ -64,3 +64,26 @@ def test_final_book_dialogues():
             h = ((h ^ ord(char)) * 16777619) & 0xffffffff
         actual.append(f"{h:08x}")
     assert actual == evidence["lessons"]
+
+
+def test_final_book_all_shared_chinese_content_and_speaking_tasks():
+    """The SHA-256 was computed independently from the actual 308-page PDF."""
+    import hashlib
+    from pathlib import Path
+
+    evidence = json.loads(Path(__file__).with_name("hsk1_final_dialogues.json").read_text("utf8"))
+
+    def han(s):
+        return "".join(re.findall("[一-鿿]", s))
+
+    def digest(value):
+        return hashlib.sha256(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()).hexdigest()
+
+    rows = [[x["number"], [han(z[0]) for t in x["talks"] for z in t],
+             [han(z[0]) for z in x["examples"]], sorted(x.get("words", {})),
+             x["title"].replace("’", "'"), x["homework"].replace("’", "'").rstrip(".")]
+            for x in LESSONS]
+    assert [row[0] for row in rows] == list(range(1, 106))
+    assert all(len(row[1]) == 8 and len(row[2]) == 2 for row in rows)
+    assert [digest(row) for row in rows] == evidence["content_lesson_sha256"]
+    assert digest(rows) == evidence["content_sha256"]
