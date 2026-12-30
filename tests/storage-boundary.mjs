@@ -54,7 +54,7 @@ for (const n of [31,100,1000]) {
   assert.equal((await handler(request)).status,200);
   assert.equal(authorized,n);
 }
-for (const [edition,status,path] of [["pilot",200,"/mandarin-private/01.zip"],["step19",200,"/mandarin-private/step19/01.zip"],["step20",503,null]]) {
+for (const [edition,status,path] of [["pilot",200,"/mandarin-private/01.zip"],["step19",200,"/mandarin-private/step19/01.zip"],["step20",200,"/mandarin-private/step20/01.zip"],["step21",503,null]]) {
   let read=null;
   globalThis.fetch = async (url) => {
     if(url.endsWith("/mm18_edition"))return Response.json(edition);

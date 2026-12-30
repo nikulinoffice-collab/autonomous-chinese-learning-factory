@@ -59,4 +59,8 @@ check tests/weak_review.sql
 check tests/edition_before.sql scripts/activate_public_edition.sql tests/edition_after.sql tests/retention_after.sql
 check tests/edition_before.sql scripts/activate_public_edition.sql tests/edition_after.sql \
   tests/restart_before.sql scripts/restart_course.sql tests/restart_after.sql
-echo "all migrations and $((ran + 4)) SQL checks passed"
+twice=(tests/edition_before.sql scripts/activate_public_edition.sql tests/edition_after.sql
+  tests/restart_before.sql scripts/restart_course.sql tests/restart_after.sql tests/restart20_before.sql scripts/restart_course_20.sql)
+check "${twice[@]}" tests/restart20_after.sql
+check "${twice[@]}" scripts/restart_course_20_undo.sql tests/restart20_undone.sql
+echo "all migrations and $((ran + 6)) SQL checks passed"

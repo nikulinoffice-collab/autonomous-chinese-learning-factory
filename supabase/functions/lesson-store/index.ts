@@ -46,7 +46,7 @@ Deno.serve(async (req: Request) => {
     redirect:"error", body:"{}"
   });
   const active = edition.ok ? await edition.json() : null;
-  if (active !== "pilot" && active !== "step18" && active !== "step19") return new Response(null,{status:503});
+  if (!["pilot","step18","step19","step20"].includes(active)) return new Response(null,{status:503});
   const prefix = active === "pilot" ? "" : active + "/";
   const storagePath = list ? path : path.replace(bucket + "/", bucket + "/" + prefix);
   let offset = 0;
