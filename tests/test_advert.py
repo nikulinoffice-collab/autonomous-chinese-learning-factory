@@ -47,7 +47,7 @@ def test_chapters_under_the_video_start_where_the_parts_start(ready, monkeypatch
     snippet, _ = distribution.metadata(1, teaching, rows, None, [])
     second = int(next(x["start"] for x in rows if x["section"] == "Part 2: Listen"))
     assert f"{second // 60:02}:{second % 60:02} Part 2: Listen" in snippet["description"]
-    assert "Our book" not in snippet["description"] and "https://payhip.com/b/GPVmp" in snippet["description"]
+    assert "Our book" not in snippet["description"] and distribution.BOOK in snippet["description"]
 
 
 def test_old_and_new_releases_come_back_from_the_backup(ready, monkeypatch):  # noqa: F811

@@ -21,7 +21,9 @@ ANALYTICS = API + "yt-analytics.readonly"
 
 
 # The owner's book follows the lessons of HSK 1, so its link stands only under their videos.
-BOOK = "The book for these lessons, HSK 1 in 15 Weeks: https://payhip.com/b/GPVmp"
+BOOK = "The book for these lessons, HSK 1 in 15 Weeks: https://www.eduteca.it/downloads/hsk-1-in-15-weeks-chinese-course-for-beginners-with-audio-workbook-and-5-practice-exams/"
+# The shop before December 30. The owner does not sell there any more.
+OLD_SHOP = "payhip.com/b/GPVmp"
 
 
 class Stop(Exception):
@@ -49,9 +51,11 @@ def next_slot(now, last=None):
 
 def with_book(n, description):
     """The link goes under the first line, where YouTube shows it before the text is opened."""
-    if n > course_map.sizes()[0]*course_map.DAYS or BOOK.split()[-1] in description:
+    if n > course_map.sizes()[0]*course_map.DAYS:
         return description
-    first, *rest = description.split("\n")
+    first, *rest = [x for x in description.split("\n") if OLD_SHOP not in x]
+    if BOOK.split()[-1] in description:
+        return "\n".join([first, *rest])
     return "\n".join([first, BOOK, *rest])
 
 

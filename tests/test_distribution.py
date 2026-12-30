@@ -119,10 +119,11 @@ class Distribution(unittest.TestCase):
         rows = [dict(section=str(i), start=i*50, spoken=str(i+100),
                      speaker="zm_yunxi") for i in range(12)]
         teaching = dict(introduced=[], topic="QA", turns=20)
-        link = "https://payhip.com/b/GPVmp"
+        link = "https://www.eduteca.it/downloads/hsk-1-in-15-weeks-chinese-course-for-beginners-with-audio-workbook-and-5-practice-exams/"
         for n in range(1, 1752):
             text = d.metadata(n, teaching, rows, None, [])[0]["description"]
             self.assertEqual(text.count(link), int(n <= 105), n)
+            self.assertNotIn("payhip", text)
 
     def uploaded(self, n, state, privacy, description):
         """A video that went to YouTube earlier, and what one tick does with it."""
@@ -153,6 +154,12 @@ class Distribution(unittest.TestCase):
                 j["state"]=state
                 run()
                 self.assertEqual(yt.call.call_count,1)
+
+    def test_the_old_shop_leaves_an_uploaded_description(self):
+        old="The book for these lessons, HSK 1 in 15 Weeks: https://payhip.com/b/GPVmp"
+        for text in ("First line\n"+old+"\nSecond line", "First line\n"+d.BOOK+"\n"+old+"\nSecond line"):
+            self.assertEqual(d.with_book(1,text),"First line\n"+d.BOOK+"\nSecond line")
+        self.assertEqual(d.with_book(106,"First line\nSecond line"),"First line\nSecond line")
 
     def test_other_levels_keep_their_description(self):
         yt,_,run=self.uploaded(106,"scheduled","private","First line")
