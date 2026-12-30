@@ -77,6 +77,33 @@ def decode(data):
     return output
 
 
+def reusable_advert(job, key):
+    # The database advertises only five exact model/voice/text keys for STEP 20.
+    return bool(job and key in job.state.get("advert20", ()))
+
+
+def load_advert(job, key):
+    from .recovery import digest
+
+    raw = job.call("advert20_get", key=key)["data"]
+    if raw is None:
+        return None
+    data = base64.b64decode(raw[64:], validate=True)
+    if digest(data) != raw[:64]:
+        raise ValueError("advert cache checksum")
+    inspect_clip(data)
+    return data
+
+
+def save_advert(job, key, data):
+    from .recovery import digest
+
+    inspect_clip(data)
+    result = job.call("advert20_put", key=key, data=digest(data) + base64.b64encode(data).decode())
+    if result.get("ok") is not True:
+        raise ValueError("advert cache receipt")
+
+
 def synthesize(lines):
     from .recovery import current, digest
 
@@ -93,7 +120,13 @@ def synthesize(lines):
     clips = {}
     if job:
         for v, t in unique:
-            saved = job.load(cache(v, t))
+            key = cache(v, t)
+            shared = reusable_advert(job, key)
+            saved = load_advert(job, key) if shared else None
+            if saved is None:
+                saved = job.load(key)
+                if saved is not None and shared:
+                    save_advert(job, key, saved)
             if saved is not None:
                 inspect_clip(saved)
                 clips[v, t] = saved
@@ -175,7 +208,10 @@ def send_batch(unique, clips, account, token, job, cache, deadline, total):
                 raise Denied("oversize")
             clips[voice, text] = decode(data)
             if job:
-                job.save(cache(voice, text), clips[voice, text])
+                key = cache(voice, text)
+                job.save(key, clips[voice, text])
+                if reusable_advert(job, key):
+                    save_advert(job, key, clips[voice, text])
                 job.progress(len(clips), total)
         status = 200
     finally:

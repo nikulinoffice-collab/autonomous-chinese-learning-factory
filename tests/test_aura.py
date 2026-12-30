@@ -50,3 +50,44 @@ def test_request(monkeypatch):
     with pytest.raises(aura.Denied):
         aura.synthesize([("random", "Hello")])
     assert ledger.reserve.call_count == 2
+
+
+def test_shared_advert_cache_does_not_reserve_again(monkeypatch):
+    import base64
+    from acl_factory import recovery
+
+    data = b"test pcm"
+    line = ("orpheus", "Want to practice more?")
+    cache_key = "pcm-" + recovery.digest(("aura2/" + "/".join(line)).encode())
+    job = Mock()
+    job.state = {"advert20": [cache_key]}
+    job.call.return_value = {"data": recovery.digest(data) + base64.b64encode(data).decode()}
+    monkeypatch.setattr(aura, "inspect_clip", lambda raw: None)
+    reserve = Mock(side_effect=AssertionError("cached audio must not reserve quota"))
+    monkeypatch.setattr(aura, "credentials", reserve)
+    token = recovery.current.set(job)
+    try:
+        assert aura.synthesize([line]) == {line: data}
+    finally:
+        recovery.current.reset(token)
+    job.call.assert_called_once_with("advert20_get", key=cache_key)
+    job.load.assert_not_called()
+    reserve.assert_not_called()
+
+
+def test_shared_advert_checksum_and_allowlist(monkeypatch):
+    import base64
+    from acl_factory import recovery
+
+    job = Mock()
+    key = "pcm-test"
+    job.state = {"advert20": [key]}
+    assert aura.reusable_advert(job, key)
+    assert not aura.reusable_advert(job, "pcm-other")
+    monkeypatch.setattr(aura, "inspect_clip", lambda raw: None)
+    job.call.return_value = {"data": "0" * 64 + base64.b64encode(b"wrong").decode()}
+    with pytest.raises(ValueError, match="advert cache checksum"):
+        aura.load_advert(job, key)
+    job.call.return_value = {"ok": True}
+    aura.save_advert(job, key, b"pcm")
+    job.call.assert_called_with("advert20_put", key=key, data=recovery.digest(b"pcm") + base64.b64encode(b"pcm").decode())

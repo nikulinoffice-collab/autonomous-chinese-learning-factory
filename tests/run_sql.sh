@@ -63,4 +63,5 @@ twice=(tests/edition_before.sql scripts/activate_public_edition.sql tests/editio
   tests/restart_before.sql scripts/restart_course.sql tests/restart_after.sql tests/restart20_before.sql scripts/restart_course_20.sql)
 check "${twice[@]}" tests/restart20_after.sql
 check "${twice[@]}" scripts/restart_course_20_undo.sql tests/restart20_undone.sql
-echo "all migrations and $((ran + 6)) SQL checks passed"
+check "${twice[@]}" scripts/advert_cache_20.sql tests/advert_cache_20.sql
+echo "all migrations and $((ran + 7)) SQL checks passed"
