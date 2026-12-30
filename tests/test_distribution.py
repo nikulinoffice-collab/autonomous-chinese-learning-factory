@@ -83,7 +83,8 @@ class Distribution(unittest.TestCase):
         j=dict(video="abcdefghijk",assets=True,state="ready")
         row=dict(n=2,data=j)
         ctx=dict(mode="scheduled",last=None)
-        yt.inspect.return_value=dict(status=dict(privacyStatus="private",uploadStatus="failed"))
+        yt.inspect.return_value=dict(status=dict(privacyStatus="private",uploadStatus="failed"),
+                                          snippet=dict(description=d.BOOK))
         with self.assertRaises(d.Stop):
             d.process(yt,row,ctx,save,Mock(),Mock())
         yt.call.assert_not_called()
@@ -114,6 +115,63 @@ class Distribution(unittest.TestCase):
                 snippet, _ = d.metadata(n, teaching, rows, None, [])
                 self.assertEqual(snippet["title"], f"{topic} | Mandarin Minutes #{n}")
 
+    def test_book_link_is_under_every_hsk_1_video_and_no_other(self):
+        rows = [dict(section=str(i), start=i*50, spoken=str(i+100),
+                     speaker="zm_yunxi") for i in range(12)]
+        teaching = dict(introduced=[], topic="QA", turns=20)
+        link = "https://payhip.com/b/GPVmp"
+        for n in range(1, 1752):
+            text = d.metadata(n, teaching, rows, None, [])[0]["description"]
+            self.assertEqual(text.count(link), int(n <= 105), n)
+
+    def uploaded(self, n, state, privacy, description):
+        """A video that went to YouTube earlier, and what one tick does with it."""
+        yt=Mock()
+        yt.report={"edit":True,"upload":True}
+        at=datetime.now(timezone.utc)+timedelta(hours=3 if privacy=="private" else -1)
+        snippet=dict(channelId="c",title="Mine",description=description,categoryId="27",tags=["a"],
+                     defaultLanguage="en",defaultAudioLanguage="en-US",publishedAt="x",thumbnails={},localized={})
+        status=dict(privacyStatus=privacy,uploadStatus="processed")
+        if privacy=="private":
+            status["publishAt"]=at.isoformat()
+        yt.inspect.return_value=dict(status=status,snippet=snippet)
+        j=dict(video="abcdefghijk",assets=True,state=state,slot=str(at.date()),at=at.isoformat())
+        return yt, j, lambda guard=None: d.process(yt,dict(n=n,data=j),dict(mode="scheduled",last=None),j.update,guard or Mock(),Mock())
+
+    def test_uploaded_hsk_1_video_gets_the_book_link_once(self):
+        for state, privacy, after in (("scheduled","private","scheduled"),("scheduled","public","published")):
+            with self.subTest(privacy=privacy):
+                yt,j,run=self.uploaded(1,state,privacy,"First line\nSecond line")
+                run()
+                method,path,body=yt.call.call_args.args
+                self.assertEqual((method,path),("PUT","/youtube/v3/videos?part=snippet"))
+                self.assertEqual(body,dict(id="abcdefghijk",snippet=dict(
+                    title="Mine",description="First line\n"+d.BOOK+"\nSecond line",categoryId="27",tags=["a"],
+                    defaultLanguage="en",defaultAudioLanguage="en-US")))
+                self.assertEqual(j["state"],after)
+                yt.inspect.return_value["snippet"]["description"]=body["snippet"]["description"]
+                j["state"]=state
+                run()
+                self.assertEqual(yt.call.call_count,1)
+
+    def test_other_levels_keep_their_description(self):
+        yt,_,run=self.uploaded(106,"scheduled","private","First line")
+        run()
+        yt.call.assert_not_called()
+
+    def test_refused_link_does_not_stop_the_release(self):
+        yt,j,run=self.uploaded(1,"scheduled","public","First line")
+        yt.call.side_effect=d.Stop("google_403")
+        run()
+        self.assertEqual(j["state"],"published")
+        self.assertEqual(yt.report["book_error"],"google_403")
+
+    def test_pause_also_stops_the_link(self):
+        yt,_,run=self.uploaded(1,"scheduled","private","First line")
+        with self.assertRaisesRegex(d.Stop,"paused"):
+            run(Mock(side_effect=d.Stop("paused")))
+        yt.call.assert_not_called()
+
     def test_bad_chapters(self):
         with self.assertRaisesRegex(d.Stop,"chapters"):
             d.metadata(2,{},[],None,[])
@@ -142,7 +200,7 @@ class Distribution(unittest.TestCase):
     def test_visibility(self):
         yt=Mock()
         yt.report={"upload":True,"edit":True}
-        yt.inspect.return_value={"status":{"uploadStatus":"processed","privacyStatus":"unlisted"}}
+        yt.inspect.return_value={"snippet": {"description": d.BOOK}, "status":{"uploadStatus":"processed","privacyStatus":"unlisted"}}
         with self.assertRaisesRegex(d.Stop,"visibility"):
             d.process(yt,dict(n=2,data=dict(video="x",assets=True)),dict(mode="scheduled"),Mock(),Mock(),Mock())
 
@@ -168,7 +226,7 @@ class Queue(unittest.TestCase):
     def setUp(self):
         self.calls=[]
         self.yt=Mock(report={"upload":True,"edit":True})
-        self.yt.inspect.return_value={"status":{"uploadStatus":"processed","privacyStatus":"private"}}
+        self.yt.inspect.return_value={"snippet": {"description": d.BOOK}, "status":{"uploadStatus":"processed","privacyStatus":"private"}}
         self.row=dict(n=7,sha="x",changed=datetime.now(timezone.utc).isoformat(),
                       data=dict(video="abcdefghijk",assets=True,state="ready"))
         self.audit=None

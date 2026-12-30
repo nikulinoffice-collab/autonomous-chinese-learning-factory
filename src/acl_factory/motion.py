@@ -12,7 +12,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw
 
-from . import art
+from . import advert, art
 from .punctuation import beside
 from .studio import RATE
 
@@ -135,7 +135,7 @@ def transition(previous, current, idx, steps, kind):
 def shots(root, n, events, key, cloud, lean):
     last_tick = events[-1][2] * FPS // 10 - 1
     spans={}
-    for s,_,end,i,_ in events:
+    for s,_,end,i,_ in (e for e in events if e[4].style != advert.STYLE):
         spans.setdefault(i,[s,0])[1]=end
     previous = None
     chapter = -1
@@ -150,6 +150,17 @@ def shots(root, n, events, key, cloud, lean):
     yield 14, cover
     previous = cover
     for num, (s, t, end, i, line) in enumerate(events):
+        if line.style == advert.STYLE:
+            if events[num - 1][4].style != advert.STYLE:
+                rows = [e for e in events if e[4].style == advert.STYLE]
+                clips = [(root / key(e[4])).read_bytes() for e in rows]
+                for k, im in advert.shots(rows, clips, FPS, 2 if lean else 1):
+                    if k < rows[0][0] * FPS // 10 + 8:
+                        im = transition(previous, im, k - rows[0][0] * FPS // 10 + 1, 9, 1)
+                    else:
+                        previous = im
+                    yield k, im
+            continue
         start, stop, finish = (round(j * FPS / 10) for j in (s, t, end))
         if finish <= intro:
             continue

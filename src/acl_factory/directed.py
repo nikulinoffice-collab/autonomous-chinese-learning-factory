@@ -5,7 +5,7 @@ import tempfile
 import wave
 from pathlib import Path
 
-from . import aura
+from . import advert, aura
 from .audio_qc import contour_error, inspect_clip, mastering, verify
 from .lesson_v2 import CHANNEL, TITLES, lesson_script
 from .pathway import lesson_at
@@ -35,8 +35,8 @@ def repeat_speed(line):
 
 
 def aloud(text):
-    """Quotation marks are for the eye, the voice gets a colon."""
-    return text.replace(" “", ": ").replace("”", "")
+    """Quotation marks are for the eye, the voice gets a colon. And 3.0 is three point zero."""
+    return text.replace("3.0", "three point zero").replace(" “", ": ").replace("”", "")
 
 
 def breathe(data, line, rest=0.4):
@@ -225,6 +225,7 @@ def encode(root, out, n, events, cloud=True, layout=None):
     from .punctuation import shown
 
     titles = layout.titles if layout else TITLES
+    last = [end for *_, end, _, line in events if line.style == advert.STYLE][-1:]
     music = (0, 1, 5, 11) if layout else (0, 1, 7, 10, 11)
     subs = []
     details = []
@@ -241,8 +242,8 @@ def encode(root, out, n, events, cloud=True, layout=None):
             inspect_clip(data)
             if not any(data) or len(data) > (t - s) * UNIT * 2:
                 raise ValueError("invalid speech")
-            wav.writeframes(motion.score(data, s, t, end, i, i != prior, reveal, end == events[-1][2], music))
-            prior = i
+            wav.writeframes(motion.score(data, s, t, end, i, (advert.STYLE if line.style == advert.STYLE else i) != prior, reveal, end in (*last, events[-1][2]), music))
+            prior = advert.STYLE if line.style == advert.STYLE else i
             reveal = end - t >= 40
             practice = end - t >= 40
             caption = (
@@ -257,7 +258,7 @@ def encode(root, out, n, events, cloud=True, layout=None):
                 subtitle(t, end, "Your turn")
             details.append(
                 {
-                    "section": titles[i],
+                    "section": advert.SECTION if line.style == advert.STYLE else titles[i],
                     "start": s / 10,
                     "speech_end": t / 10,
                     "pause": (end - t) / 10,
@@ -313,7 +314,7 @@ def encode(root, out, n, events, cloud=True, layout=None):
         raise ValueError("invalid media")
 
 
-def render_directed(out, n, copy, source, trace, *, paired=True):
+def render_directed(out, n, copy, source, trace, *, paired=True, book=True):
     from . import order
     from .timing import TOTAL
 
@@ -334,7 +335,8 @@ def render_directed(out, n, copy, source, trace, *, paired=True):
                 revise(job, exc.issue, fixed(blocks[exc.section], copy))
             raise
         register(copy)
-        cloud = prepare(root, n, blocks)
+        ad = [advert.LINES] if book and advert.belongs(n, copy.plan) else []
+        cloud = prepare(root, n, [*blocks, *ad])
         if not cloud:
             raise ValueError("unapproved voices")
         if current.get():
@@ -357,6 +359,9 @@ def render_directed(out, n, copy, source, trace, *, paired=True):
             if current.get().state.get("timing18"):
                 current.get().call("timing18", value=report["timing"])
             current.get().mark("render")
+        if ad:  # after every report about the lesson itself
+            sizes = [((root / key(x)).stat().st_size // 2 + UNIT - 1) // UNIT for x in advert.LINES]
+            events = advert.place(events, sizes)
         out.mkdir()
         (out / "teaching.json").write_text(
             json.dumps(report, ensure_ascii=False, indent=2)

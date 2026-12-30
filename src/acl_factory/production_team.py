@@ -7,7 +7,7 @@ from pathlib import Path
 from .agents import OFFSETS, ROUTES
 from .directed import render_directed
 from .pathway import lesson_at
-from . import order, written
+from . import advert, order, written
 from .lesson_v2 import ENDS, TITLES
 from .starter import WORDS
 
@@ -113,6 +113,9 @@ def produce(out: Path, n: int, day: str):
 
     timing = json.loads((out / "teaching.json").read_text())["timing"]
     starts = [tick / 10 for tick in accumulate(timing["lengths"][:-1], initial=0)]
+    # The advert of the book stands between two chapters and is not a part of any.
+    begins, more = advert.length(script)
+    starts = [round(x + more, 1) if more and x >= begins else x for x in starts]
     state["qa"] = {
         "voices": info["speakers"] == ["orpheus", "luna", "zm_yunxi"],
         "review": bool(trace and trace[-1].startswith("reviewed by ")),
@@ -122,7 +125,7 @@ def produce(out: Path, n: int, day: str):
         ),
         "opening": True,
         "turns": state["subtitles"]["turns"] >= state["pedagogy"]["min_turns"],
-        "timeline": state["editor"] == {"end": sum(timing["lengths"]) / 10, "starts": starts},
+        "timeline": state["editor"] == {"end": round(sum(timing["lengths"]) / 10 + more, 1), "starts": starts},
         "listening": all(
             x["hidden"]
             for x in script

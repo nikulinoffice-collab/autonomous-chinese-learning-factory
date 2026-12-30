@@ -10,6 +10,7 @@ from http.client import HTTPException, HTTPSConnection
 from urllib.parse import urlencode, urlsplit
 from zoneinfo import ZoneInfo
 
+from . import advert, course_map
 from .recovery import request, validate, digest, where
 from .youtube_link import google
 
@@ -17,6 +18,10 @@ NY = ZoneInfo("America/New_York")
 API = "https://www.googleapis.com/auth/"
 EDIT = API + "youtube.force-ssl"
 ANALYTICS = API + "yt-analytics.readonly"
+
+
+# The owner's book follows the lessons of HSK 1, so its link stands only under their videos.
+BOOK = "The book for these lessons, HSK 1 in 15 Weeks: https://payhip.com/b/GPVmp"
 
 
 class Stop(Exception):
@@ -42,9 +47,19 @@ def next_slot(now, last=None):
     return t
 
 
+def with_book(n, description):
+    """The link goes under the first line, where YouTube shows it before the text is opened."""
+    if n > course_map.sizes()[0]*course_map.DAYS or BOOK.split()[-1] in description:
+        return description
+    first, *rest = description.split("\n")
+    return "\n".join([first, BOOK, *rest])
+
+
 def metadata(n, teaching, lines, previous, prior):
     chapters = {}
     for line in lines:
+        if line.get("direction")==advert.STYLE:
+            continue
         chapters.setdefault(line["section"], int(line["start"]))
     if len(chapters) != 12 or list(chapters.values())[0] != 0:
         raise Stop("chapters")
@@ -62,7 +77,7 @@ def metadata(n, teaching, lines, previous, prior):
     if previous:
         desc.append("Previous lesson: https://youtu.be/" + previous)
     desc += ["", "Subscribe to Mandarin Minutes for daily practice.", "#LearnChinese #Mandarin"]
-    snippet = dict(title=title,description="\n".join(desc),categoryId="27",
+    snippet = dict(title=title,description=with_book(n,"\n".join(desc)),categoryId="27",
                    defaultLanguage="en",defaultAudioLanguage="en-US",
                    tags=["Mandarin Minutes","learn Chinese","Mandarin lessons",topic])
     if len(title)>100 or len(snippet["description"].encode())>5000 or any(
@@ -199,6 +214,21 @@ def attach(yt, video, cover, subtitles, guard):
             "multipart/related; boundary=mm14")
 
 
+def link_book(yt, n, video, live, guard):
+    """Videos uploaded before the book existed. Everything else in the live text stays, the owner's edits too."""
+    description=with_book(n,live["description"])
+    if description==live["description"]:
+        return
+    guard()
+    # YouTube erases the fields that an update of the snippet leaves out.
+    kept={k:live[k] for k in ("title","categoryId","tags","defaultLanguage","defaultAudioLanguage") if k in live}
+    try:
+        yt.call("PUT","/youtube/v3/videos?part=snippet",dict(id=video,snippet=dict(kept,description=description)))
+    except (Stop,OSError,ValueError,HTTPException) as e:
+        # A missing link never delays a release. The next step tries again.
+        yt.report["book_error"]=str(e) if isinstance(e,Stop) else type(e).__name__
+
+
 def process(yt, row, ctx, save, guard, store):
     n=row["n"]
     j=row["data"]
@@ -231,6 +261,7 @@ def process(yt, row, ctx, save, guard, store):
         if datetime.now(timezone.utc)-datetime.fromisoformat(row["changed"])>timedelta(hours=6):
             raise Stop("processing_timeout")
         return
+    link_book(yt,n,video,info["snippet"],guard)
     if status["privacyStatus"]=="public" and j.get("slot") and j.get("assets"):
         return save(state="published")
     if status["privacyStatus"]!="private":
@@ -365,19 +396,21 @@ def rebuild(store,n,backup):
     preflight()
     paired=bool(json.loads(backup["teaching.json"]).get("echo_pairs"))
     if (Path(__file__).with_name("standard.json").read_text()!=backup["standard"]
-        and digest(backup["standard"].encode()) not in {"e3e63734b0152fb41e5e00851f95db05cd0d786ec0e906ea2851714b4eec519c","e4b15f2f226a57910f0414984c5eb0d739be555357fba94ee6bf1fb09214d4e6","3392cc66b3ff9df25b22496a155d75ee0500485f8672d990f051af2cc588cf0c","7e3c23ee2a3b6f5f3a2fea59ef5e3b351fc0d3a94b0e4fc9c1b792ed4229d301","ecac9b077aad39a00b0c23c9b014288832f1b232d69100507f0239a12b9eec09","3ff71b771dd24f36b0445df95988b9234a364aa4598237369cd4006574cda8ab","432bfa1eef9af54c67b1c274ef7cd622446fb1de8256a73f561a724495cbef78"}):
+        and digest(backup["standard"].encode()) not in {"e3e63734b0152fb41e5e00851f95db05cd0d786ec0e906ea2851714b4eec519c","e4b15f2f226a57910f0414984c5eb0d739be555357fba94ee6bf1fb09214d4e6","3392cc66b3ff9df25b22496a155d75ee0500485f8672d990f051af2cc588cf0c","7e3c23ee2a3b6f5f3a2fea59ef5e3b351fc0d3a94b0e4fc9c1b792ed4229d301","ecac9b077aad39a00b0c23c9b014288832f1b232d69100507f0239a12b9eec09","3ff71b771dd24f36b0445df95988b9234a364aa4598237369cd4006574cda8ab","432bfa1eef9af54c67b1c274ef7cd622446fb1de8256a73f561a724495cbef78","8eff13697fa6353a435b36e02df489ba8179e96632ff6f3cc74223cc30668839"}):
         raise Stop("standard_changed")
     draft=backup["draft"]
     review=tuple(Phrase(*x) for x in backup["selected"])
     u=parse(json.dumps(draft["body"]),review,draft.get("plan"),draft.get("marks"))
     lines=json.loads(backup["script.json"])
+    # Lessons released before the advert come back without it.
+    book=any(x.get("direction")==advert.STYLE for x in lines)
     iterator=iter(same(x.text) for b in lesson_script(n,u,paired=paired) for x in b)
-    if any(same(x["spoken"]) not in iterator for x in lines):
+    if any(same(x["spoken"]) not in iterator for x in lines if x.get("direction")!=advert.STYLE):
         raise Stop("script_changed")
     with tempfile.TemporaryDirectory() as path:
         root=Path(path)
         out=root/"lesson"
-        render_directed(out,n,u,draft["source"],draft["trace"],paired=paired)
+        render_directed(out,n,u,draft["source"],draft["trace"],paired=paired,book=book)
         identity=lambda rows:[(x["speaker"],x["section"],same(x["spoken"])) for x in rows]
         if identity(lines)!=identity(json.loads((out/"script.json").read_text())):
             raise Stop("restore_mismatch")
