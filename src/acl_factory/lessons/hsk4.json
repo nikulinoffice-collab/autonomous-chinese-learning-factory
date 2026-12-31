@@ -968,7 +968,7 @@
 {"number":438,"title":"Trying the Exam Again",
 "talks":[[["考试的结果怎么样？","How did the exam turn out?"],["差两分，要重新考。","Two points short. I must take it again."],["真可惜，你打算怎么办？","What a pity. What will you do?"],["先吃冰激凌，再决定！","First ice cream, then I'll decide!"]],
 [["你想什么时候再考？","When do you want to take it again?"],["下个月，我已经有经验了。","Next month. I have experience now."],["你知道问题在哪里吗？","Do you know what went wrong?"],["听力太差，我会继续练习。","My listening is weak. I'll keep practicing."]]],
-"words":{"听力":"listening skill","考":"take an exam","经验":"experience","结果":"result","继续":"continue"},"point":"继续","broken":"我们学习继续",
+"words":{"听力":"listening skill","经验":"experience","结果":"result","继续":"continue"},"point":"继续","broken":"我们学习继续",
 "grammar":"继续 goes before what you do not stop doing.",
 "examples":[["我们继续学习。","Let's go on studying."],["请继续说。","Please go on."]],
 "homework":"Say what you will try again",
