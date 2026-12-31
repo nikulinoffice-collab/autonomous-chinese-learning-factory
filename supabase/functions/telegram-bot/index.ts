@@ -1,4 +1,4 @@
-import { archive } from './media.js';
+import { archive, videoMetadata, deliveryKey } from './media.js';
 import { publicCommands as commands } from './menu.js';
 import { handle, flush } from './bot.js';
 import { rpc, probe, tg } from './base.js';
@@ -32,7 +32,7 @@ Deno.serve(async (req) => {
             if (action === 'verify' && auth.owner) {
                 const s = await rpc("mm_console", { p: { uid: auth.owner, op: "status" } });
                 const z = s.verified ? await archive(s.history.at(-1), s.verified) : null;
-                return Response.json({ linked: true, verified: s.verified, readable: z?.parts.has("lesson.srt"), mp4: z?.parts.get("lesson.mp4")?.length, commands: (await tg('getMyCommands')).length, webhook: (await tg('getWebhookInfo')).url.endsWith('/telegram-bot') });
+                return Response.json({ linked: true, verified: s.verified, readable: z?.parts.has("lesson.srt"), mp4: z?.parts.get("lesson.mp4")?.length, video_metadata: z ? videoMetadata(z.parts.get("lesson.mp4")) : null, corrected_cache: !!(z && s.files?.[deliveryKey(s.history.at(-1), "lesson.mp4")]), commands: (await tg('getMyCommands')).length, webhook: (await tg('getWebhookInfo')).url.endsWith('/telegram-bot') });
             }
             if (action === 'probe')
                 return Response.json(await probe());

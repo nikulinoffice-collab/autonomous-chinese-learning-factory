@@ -41,11 +41,56 @@ export function teaching(pack) {
     const body = [1, 5, rule < 0 ? 7 : rule, 11].map(i => turns[i] + '\n' + lines.filter(x => x.section === turns[i]).map(x => x.spoken).join('\n')).join('\n\n');
     return [t.topic, glossary, body, 'Решения моделей', ...(roles?.reviewer?.decisions || [])].join('\n\n');
 }
+// Read ISO BMFF headers from the already hash-verified MP4, without decoding or modifying it.
+function boxes(view, start, end) {
+    const result = [];
+    for (let p = start; p + 8 <= end;) {
+        let size = view.getUint32(p), header = 8;
+        const type = String.fromCharCode(...new Uint8Array(view.buffer, view.byteOffset + p + 4, 4));
+        if (size === 1) {
+            if (p + 16 > end) throw Error('MP4 header');
+            size = Number(view.getBigUint64(p + 8));
+            header = 16;
+        } else if (size === 0) size = end - p;
+        if (!Number.isSafeInteger(size) || size < header || size > end - p) throw Error('MP4 box size');
+        result.push({ type, start: p + header, end: p + size });
+        p += size;
+    }
+    return result;
+}
+export function videoMetadata(bytes) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const find = (box, type) => boxes(view, box.start, box.end).find(x => x.type === type);
+    const movie = find({ start: 0, end: bytes.length }, 'moov');
+    if (!movie) throw Error('MP4 movie');
+    const header = find(movie, 'mvhd');
+    if (!header || header.end - header.start < 20) throw Error('MP4 duration');
+    const version = view.getUint8(header.start);
+    if (version > 1 || (version === 1 && header.end - header.start < 32)) throw Error('MP4 duration version');
+    const scale = view.getUint32(header.start + (version === 1 ? 20 : 12));
+    const ticks = version === 1 ? Number(view.getBigUint64(header.start + 24)) : view.getUint32(header.start + 16);
+    const duration = Math.ceil(ticks / scale);
+    for (const track of boxes(view, movie.start, movie.end).filter(x => x.type === 'trak')) {
+        const media = find(track, 'mdia'), handler = media && find(media, 'hdlr');
+        if (!handler || handler.end - handler.start < 12 || view.getUint32(handler.start + 8) !== 0x76696465) continue;
+        const tkhd = find(track, 'tkhd');
+        if (!tkhd || tkhd.end - tkhd.start < 84) throw Error('MP4 video header');
+        const width = view.getUint32(tkhd.end - 8) / 65536, height = view.getUint32(tkhd.end - 4) / 65536;
+        if (![width, height, duration].every(x => Number.isSafeInteger(x) && x > 0) || width > 8192 || height > 8192)
+            throw Error('MP4 video geometry');
+        return { width, height, duration };
+    }
+    throw Error('MP4 video track');
+}
+// Old Telegram file_ids may retain incorrect geometry. Only reuse the new verified cache namespace.
+export function deliveryKey(entry, name) {
+    return entry.sha + ':' + name + (name === 'lesson.mp4' ? ':geometry-v2' : '');
+}
 export async function deliver(uid, s, n, name, db, caption) {
     const entry = s.history[n - 1];
     if (!entry)
         throw Error('Missing lesson');
-    const tag = entry.sha + ':' + name;
+    const tag = deliveryKey(entry, name);
     const field = name === 'lesson.mp4' ? 'video' : name === 'cover.png' ? 'photo' : 'document';
     const method = { video: 'sendVideo', document: 'sendDocument', photo: 'sendPhoto' }[field];
     const args = { chat_id: uid, caption, protect_content: false };
@@ -63,6 +108,7 @@ export async function deliver(uid, s, n, name, db, caption) {
     const pack = await archive(entry, n), bytes = pack.parts.get(name);
     if (!bytes)
         return tg('sendMessage', { chat_id: uid, text: 'В раннем архиве нет этого файла. Доступны видео и субтитры.' });
+    if (field === 'video') Object.assign(args, videoMetadata(bytes));
     const form = new FormData();
     for (const [k, v] of Object.entries(args))
         form.append(k, String(v));
@@ -70,7 +116,9 @@ export async function deliver(uid, s, n, name, db, caption) {
     const msg = await tg(method, form);
     const file = (field === 'photo' ? msg.photo.at(-1) : msg[field]).file_id;
     try {
-        await db('file', { key: tag, file });
+        // Do not preserve a Telegram file_id with wrong geometry. A fresh upload can recover.
+        if (field !== 'video' || (msg.video.width === args.width && msg.video.height === args.height))
+            await db('file', { key: tag, file });
     }
     catch { /* Cache is optional after acknowledged delivery. */ }
     return msg;

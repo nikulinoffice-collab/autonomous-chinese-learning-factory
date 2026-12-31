@@ -4,9 +4,9 @@ const root='../supabase/functions/telegram-bot/';
 globalThis.Deno={env:{get:k=>({SUPABASE_URL:'https://mock.invalid',SUPABASE_SERVICE_ROLE_KEY:'test',TELEGRAM_BOT_TOKEN:'dummy'})[k]}};
 const {identify}=await import(root+'auth.js');
 const {view,week,commands}=await import(root+'menu.js');
-const {deliver,unpack}=await import(root+'media.js');
+const {deliver,unpack,videoMetadata,deliveryKey}=await import(root+'media.js');
 const {flush,handle}=await import(root+'bot.js');
-const state={verified:1,preview_queue:[],aura_reserved_today:0,stage:'verified',hours:[10,14,18],updated:new Date().toISOString(),history:[{day:'2026-12-18',record:{introduced:[],review:[],active:[]},sha:'hash'}],recent_calls:[],quota:[],events:[],manual:0,files:{'hash:lesson.mp4':'cached'}};
+const state={verified:1,preview_queue:[],aura_reserved_today:0,stage:'verified',hours:[10,14,18],updated:new Date().toISOString(),history:[{day:'2026-12-18',record:{introduced:[],review:[],active:[]},sha:'hash'}],recent_calls:[],quota:[],events:[],manual:0,files:{'hash:lesson.mp4:geometry-v2':'cached'}};
 const u={update_id:99,message:{from:{id:5},chat:{id:5,type:'private'},text:'/start'}};
 test('Private numeric owner only',async()=>{
  assert.equal(await identify({owner:5},u),5);
@@ -169,4 +169,51 @@ test('Timing, total and chapter changes in tenths of a second',()=>{
  assert.match(view({...state,timing18:longer},'status').text,/Урок № 1 · 10:24(?! ·)/);
  assert.match(view({...state,timing18:longer},'production').text,/Раздел 4 · 151.5 с(?! \()/);
  assert.match(view({...state,timing18:{lesson:1,section:3,delta:65}},'recovery').text,/не хватает 6.5 с/);
+});
+
+function box(type,...payload){
+ const body=Buffer.concat(payload), head=Buffer.alloc(8);
+ head.writeUInt32BE(body.length+8);head.write(type,4,'ascii');return Buffer.concat([head,body]);
+}
+function mp4(width,height,version=0){
+ const mvhd=Buffer.alloc(version===1?112:100);mvhd[0]=version;
+ if(version===1){mvhd.writeUInt32BE(1000,20);mvhd.writeBigUInt64BE(781500n,24);}
+ else{mvhd.writeUInt32BE(1000,12);mvhd.writeUInt32BE(781500,16);}
+ const track=type=>{
+   const tkhd=Buffer.alloc(84),hdlr=Buffer.alloc(24);
+   hdlr.write(type,8,'ascii');if(type==='vide'){tkhd.writeUInt32BE(width*65536,76);tkhd.writeUInt32BE(height*65536,80);}
+   return box('trak',box('tkhd',tkhd),box('mdia',box('hdlr',hdlr)));
+ };
+ return Buffer.concat([box('ftyp',Buffer.alloc(8)),box('moov',box('mvhd',mvhd),track('soun'),track('vide')),box('mdat',Buffer.alloc(16))]);
+}
+function storedZip(bytes){
+ const name=Buffer.from('lesson.mp4'),head=Buffer.alloc(30),end=Buffer.alloc(4);
+ head.writeUInt32LE(0x04034b50);head.writeUInt32LE(bytes.length,18);head.writeUInt16LE(name.length,26);
+ end.writeUInt32LE(0x02014b50);return Buffer.concat([head,name,bytes,end]);
+}
+test('MP4 geometry comes from video track not audio or thumbnail; duration v0 and v1',()=>{
+ assert.deepEqual(videoMetadata(mp4(1280,720)),{width:1280,height:720,duration:782});
+ assert.deepEqual(videoMetadata(mp4(1920,1080,1)),{width:1920,height:1080,duration:782});
+ assert.throws(()=>videoMetadata(new Uint8Array(8)));
+ assert.throws(()=>videoMetadata(mp4(0,720)));
+ assert.equal(deliveryKey({sha:'x'},'cover.png'),'x:cover.png');
+});
+test('Legacy square file_id is bypassed; upload carries geometry; only good response is cached',async()=>{
+ const {createHash}=await import('node:crypto');
+ const raw=storedZip(mp4(1280,720)),sha=createHash('sha256').update(raw).digest('hex');
+ const s={history:[{sha,edition:'step20'}],files:{[sha+':lesson.mp4']:'old-square'}};
+ for(const width of [720,1280]){
+  const saved=[];let uploads=0;
+  globalThis.fetch=async(url,o)=>{
+   if(url.includes('/storage/v1/'))return new Response(raw);
+   assert.ok(url.endsWith('/sendVideo'));uploads++;
+   assert.ok(o.body instanceof FormData);assert.equal(o.body.get('width'),'1280');assert.equal(o.body.get('height'),'720');
+   assert.equal(o.body.get('duration'),'782');assert.equal(o.body.get('supports_streaming'),'true');
+   assert.equal(o.body.get('video').size,mp4(1280,720).length);
+   return Response.json({ok:true,result:{video:{file_id:'new',width,height:720}}});
+  };
+  await deliver(5,s,1,'lesson.mp4',async(...args)=>saved.push(args),'test');
+  assert.equal(uploads,1);
+  assert.deepEqual(saved,width===1280?[['file',{key:sha+':lesson.mp4:geometry-v2',file:'new'}]]:[]);
+ }
 });
