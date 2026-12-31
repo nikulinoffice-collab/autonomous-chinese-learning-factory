@@ -12,7 +12,7 @@ import pytest
 from test_one_talk import FREE
 from test_starter import BLIND, FINE, OK, reply, tool  # noqa: F401
 
-from acl_factory import order, agents, course_engine, course_map, draft, memory, readings, script_qa, staged, starter, steps, written
+from acl_factory import order, agents, course_engine, course_map, draft, memory, readings, repair, script_qa, staged, starter, steps, written
 from acl_factory.directed import estimate, spoken
 from acl_factory.lesson_v2 import TIPS, lesson_script
 from acl_factory.timing import natural
@@ -63,7 +63,8 @@ def test_every_written_lesson_is_accepted_unchanged(tool, monkeypatch):  # noqa:
     history, lines = [], {}
     for lesson in TALKS:
         n = lesson["number"]
-        if "new" in lesson or n in BOOKED:
+        if "new" in lesson or n in BOOKED or any(repair.CURL.search(z) for z in [*lesson.get("words", ()), *(z for talk in lesson["talks"] for z, _ in talk)]):
+            # A model's 女孩儿 becomes 女孩: its lessons keep the voice that cannot say 儿.
             # The models are never asked for new words in a repetition, so this one goes in the way the factory takes it.
             with monkeypatch.context() as m:
                 m.setattr(written, "seal", lambda lesson: lesson.get("read"))
@@ -138,7 +139,8 @@ def promised(n, unit, blocks, lines):
     """What the owner asked for on December 25 for every video of the course, not only for the first one."""
     assert any(x.style == "step" and x.of not in unit.new for x in lines), n
     parts = {(x.of, x.text) for x in lines if x.style == "part"}
-    assert all((p, c) in parts for p in unit.new if len(p.hanzi) > 1 for c in p.hanzi), n
+    assert all((p, c.hanzi) in parts for p in unit.new for c in steps.characters(p)), n
+    assert all("".join(c.hanzi for c in steps.characters(p)) == p.hanzi for p in unit.new if len({*p.hanzi}) == len(p.hanzi) > 1), n
     # A light word is repeated in a short piece, unless it is a whole clause of its own, like 呀.
     apart = {z for p in unit.sentences for z in steps.pieces(p)}
     assert all(any(x.style == "step" and x.of == p for x in lines) for p in unit.new if steps.light(p) and p.hanzi not in apart), n

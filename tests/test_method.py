@@ -183,9 +183,8 @@ def test_rare_words_of_hsk_1_come_back_later():
 
 
 def test_every_word_of_hsk_2_is_heard_by_the_end_of_hsk_2():
-    """The owner, December 31: fifteen words of the syllabus were missing in lessons 1 to 182.
-    Four of them are taught without 儿, because the voice reads it as a syllable of its own (repair.straight)."""
+    """The owner, December 31: fifteen words of the syllabus were missing in lessons 1 to 182."""
     taught = {w for n in range(1, 183) for w in LESSONS[n].get("words", {})}
     said = "\n".join(plain(z) for n in range(1, 183) for talk in LESSONS[n]["talks"] for z, _ in talk)
-    asked = "万 下来 回来 奶茶 眼睛 考 考试 足球 送 那样 门票".split()
-    assert [w for w in (*asked, "一会", "女孩", "男孩", "小孩") if w not in taught or w not in said] == []
+    asked = "一会儿 女孩儿 男孩儿 小孩儿 万 下来 回来 奶茶 眼睛 考 考试 足球 送 那样 门票".split()
+    assert [w for w in asked if w not in taught or w not in said] == []

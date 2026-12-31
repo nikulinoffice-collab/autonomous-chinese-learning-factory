@@ -18,6 +18,9 @@ from collections import Counter, defaultdict
 from functools import lru_cache
 from pathlib import Path
 
+from .repair import CURL
+from .tones import CURLED
+
 FALLING = set("àèìòùǜ")
 PLAIN = str.maketrans("āēīōūǖáéíóúǘǎěǐǒǔǚàèìòùǜ", "aeiouü" * 4)
 VERBS = "说走跑做写学唱吃睡长来过玩画讲读开打起穿听看考住卖游骑飞洗笑哭贵快慢好大小高多少早晚热冷忙累远近难"
@@ -508,7 +511,7 @@ def unclear(z, known=(), new=()):
         elif w in course() or w in known:
             sure |= shown
         at += len(w)
-    return "".join(z[i] for i, _ in doubts(z) if i not in sure)
+    return "".join(z[i] for i, _ in doubts(z) if i not in sure and ours[i] != CURLED)
 
 
 def one(z, i, following):
@@ -554,4 +557,6 @@ def adjust(z, syllables):
             out[i] = "bu"  # 大不大, 是不是: light between the two halves of the question.
         elif ch == "不" and out[i] in ("bù", "bu") and z[i + 1] == "是" or ch == "不" and out[i] == "bù" and set(out[i + 1]) & FALLING:
             out[i] = "bú"
+    for m in CURL.finditer(z):
+        out[m.start()] = CURLED  # 女孩儿 is nǚ háir, two syllables. In 女儿 and 儿子 it stays ér.
     return out

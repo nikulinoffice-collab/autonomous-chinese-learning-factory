@@ -1,6 +1,9 @@
 MARKS = ("āēīōūǖ", "áéíóúǘ", "ǎěǐǒǔǚ", "àèìòùǜ")
 
 
+CURLED = "r"  # how 儿 is written when it only bends the syllable before it: nǚ hái r
+
+
 def tone(s):
     return next((i for i, m in enumerate(MARKS, 1) if set(s) & set(m)), 0)
 
@@ -11,6 +14,12 @@ def pronounced(py, z=""):
     Pass the characters: bù is also 步 and 部, and only 不 rises before a falling tone.
     """
     syllables = py.split()
+    if CURLED in syllables:
+        # 差点儿走: the curl is no syllable, so the tones on both sides of it meet.
+        kept = [i for i, s in enumerate(syllables) if s != CURLED]
+        z = "".join(z[i] for i in kept) if len(z) == len(syllables) else ""
+        tones = iter(pronounced(" ".join(syllables[i] for i in kept), z))
+        return [5 if s == CURLED else next(tones) for s in syllables]
     if len(z) == len(syllables) and any(a == "一" and b == "yī" for a, b in zip(z, syllables)):
         # Early lessons stored yī qǐ and left the change to this function. Dates and ordinals keep yī.
         from .agents import today

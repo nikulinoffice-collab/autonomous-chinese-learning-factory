@@ -7,6 +7,7 @@ import re
 from .curriculum import Phrase
 from .punctuation import clauses, shown
 from .starter import NAMES
+from .tones import CURLED
 
 # How a line of this kind is said: a character and a short piece once, a name and a step with time to repeat.
 STYLES = ("part", "step", "name")
@@ -30,8 +31,14 @@ def characters(p):
     """Each character of a word with its own sound: 什, 么. A doubled one is heard once."""
     if len(p.hanzi) < 2:
         return ()
-    sounds = {}
+    sounds, row = {}, []
     for c, s in zip(p.hanzi, p.pinyin.split(), strict=True):
+        if s == CURLED and row:
+            # 儿 has no sound of its own in 女孩儿, so 孩儿 is heard as one syllable.
+            row[-1] = (row[-1][0] + c, f"{row[-1][1]} {s}")
+        else:
+            row.append((c, s))
+    for c, s in row:
         sounds.setdefault(c, ALONE.get(c, s))
     return tuple(Phrase(c, s, f"{p.hanzi} · {p.gloss.rstrip('.!?')}") for c, s in sounds.items())
 

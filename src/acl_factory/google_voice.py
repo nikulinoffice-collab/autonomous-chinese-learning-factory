@@ -38,7 +38,7 @@ def ssml(py, z, text):
     from pypinyin.contrib.tone_convert import to_normal
 
     from .punctuation import clauses
-    from .tones import pronounced
+    from .tones import CURLED, pronounced
 
     syllables, parts, out, at = py.split(), clauses(text), "", 0
     if len(syllables) != len(z):
@@ -48,9 +48,12 @@ def ssml(py, z, text):
     for part, mark in parts:
         said = syllables[at : at + len(part)]
         at += len(part)
-        reading = " ".join(
-            to_normal(s).replace("ü", "v") + str(t % 5) for s, t in zip(said, pronounced(" ".join(said), part), strict=True)
-        )
+        sounds = [[to_normal(s).replace("ü", "v"), str(t % 5)] for s, t in zip(said, pronounced(" ".join(said), part), strict=True)]
+        for k in range(len(said) - 1, 0, -1):
+            if said[k] == CURLED:
+                # hái and r are one syllable for the voice: hair2.
+                sounds[k - 1][0] += sounds.pop(k)[0]
+        reading = " ".join("".join(x) for x in sounds)
         out += f'<phoneme alphabet="pinyin" ph="{reading}">{part}</phoneme>{mark}'
     return f"<speak>{out}</speak>"
 

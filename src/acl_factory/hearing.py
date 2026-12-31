@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 from .studio import RATE
+from .tones import CURLED
 
 LIGHT = 5
 LONGEST = 0.8  # seconds of a single syllable
@@ -37,8 +38,20 @@ def same(py, text):
     from pypinyin.contrib.tone_convert import to_normal
 
     said = [to_normal(s) for s in py.split()]
+    if CURLED in said:
+        # The recogniser writes 女孩儿 or only 女孩.
+        ways = [[*w, *([CURLED] if c == "儿" else [])] for c, w in ((c, pinyin(c, style=Style.NORMAL, heteronym=True)[0]) for c in text)]
+        states = {0}
+        for way in ways:
+            states = {j + 1 for i in states for j in (i, i + 1) if j < len(said) and said[j] in way and (j == i or said[i] == CURLED)}
+        return any(i == len(said) or said[i:] == [CURLED] for i in states)
     ways = [pinyin(c, style=Style.NORMAL, heteronym=True)[0] for c in text]
     return len(said) == len(ways) and all(s in w for s, w in zip(said, ways))
+
+
+def single(py):
+    """One syllable, also hái r."""
+    return len([s for s in py.split() if s != CURLED]) == 1
 
 
 def shape(data, tone):
@@ -72,7 +85,7 @@ def problem(py, text, data):
     syllables = py.split()
     if len(text) > len(syllables):
         return f"extra syllable, heard {text}"
-    if len(syllables) == 1:
+    if single(py):
         # Without a sentence the recogniser guesses the character, so the melody decides.
         return shape(data, pronounced(py)[0])
     return None if same(py, text) else f"heard {text or 'nothing'}"
@@ -85,7 +98,7 @@ def verdict(model, py, data):
     from .google_voice import stretch
 
     why = problem(py, heard(model, data), data)
-    if len(py.split()) > 1:
+    if not single(py):
         return why
     if len(data) > LONGEST * RATE * 2:
         return "extra syllable, too long"
