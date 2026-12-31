@@ -21,7 +21,17 @@ ANALYTICS = API + "yt-analytics.readonly"
 
 
 # The owner's book follows the lessons of HSK 1, so its link stands only under their videos.
-BOOK = "The book for these lessons, HSK 1 in 15 Weeks: https://www.eduteca.it/downloads/hsk-1-in-15-weeks-chinese-course-for-beginners-with-audio-workbook-and-5-practice-exams/"
+BOOK_URL = "https://www.eduteca.it/downloads/hsk-1-in-15-weeks-chinese-course-for-beginners-with-audio-workbook-and-5-practice-exams/"
+BOOK = "\n".join((
+    "Get the complete HSK 1 (3.0) study pack: " + BOOK_URL,
+    "Paid study materials — HSK 1 in 15 Weeks (digital download):",
+    "- 308-page PDF textbook: 105 daily lessons, 300 core words, 5 practice exams, and 2 additional weeks of exam preparation.",
+    "- 82-page PDF workbook for extra practice.",
+    "- 26-page PDF vocabulary cards for printable revision.",
+    "- Anki flashcard deck: 300 notes and 600 cards for spaced repetition.",
+    "- 150 MP3 recordings: 105 lesson recordings, 25 listening and exam tracks, 13 weekly vocabulary recordings, and 7 starter tracks.",
+    "Study at your own pace with the same HSK 1 dialogues as the Mandarin Minutes video course. Independent learning materials, not an official HSK publication.",
+))
 # The shop before December 30. The owner does not sell there any more.
 OLD_SHOP = "payhip.com/b/GPVmp"
 
@@ -52,9 +62,10 @@ def next_slot(now, last=None):
 def with_book(n, description):
     """The link goes under the first line, where YouTube shows it before the text is opened."""
     # Normalize old book lines and remove duplicates, even in restored descriptions.
-    url = BOOK.split()[-1]
-    lines = [x for x in description.split("\n") if OLD_SHOP not in x and url not in x]
-    if n > course_map.sizes()[0]*course_map.DAYS:
+    details = set(BOOK.splitlines()[1:])
+    lines = [x for x in description.split("\n")
+             if OLD_SHOP not in x and BOOK_URL not in x and x not in details]
+    if not 1 <= n <= course_map.sizes()[0]*course_map.DAYS:
         return "\n".join(lines)
     if not any(x.strip() for x in lines):
         return BOOK
@@ -80,14 +91,31 @@ def metadata(n, teaching, lines, previous, prior):
     if not fingerprints or any(len(set(old)&set(fingerprints)) / len(fingerprints) >= .6
                                for old in prior if old):
         raise Stop("repetition")
-    desc = [f"Practice {topic} in Mandarin with {teaching['turns']} speaking turns.",
-            "In this lesson: " + ", ".join(row[2] for row in targets), "", *stamps]
+    weeks = course_map.weeks()
+    level = weeks[(n-1)//course_map.DAYS]["level"] if 1 <= n <= len(weeks)*course_map.DAYS else None
+    intro = f"Learn Mandarin Chinese: {topic}. " + (
+        f"HSK {level} (3.0) lesson {n}" if level else f"Mandarin Minutes lesson {n}")
+    intro += " for beginners." if level == 1 else "."
+    desc = [intro, "", f"Practice listening, pronunciation and speaking with {teaching['turns']} guided speaking turns."]
+    if targets:
+        desc += ["", "Vocabulary (Chinese · Pinyin · English):",
+                 *(f"{word} — {pinyin} — {meaning}" for word, pinyin, meaning in targets)]
+    desc += ["", "Chapters:", *stamps]
     if previous:
-        desc.append("Previous lesson: https://youtu.be/" + previous)
-    desc += ["", "Subscribe to Mandarin Minutes for daily practice.", "#LearnChinese #Mandarin"]
+        desc += ["", "Previous lesson: https://youtu.be/" + previous]
+    hashtags = ["#LearnChinese", "#Mandarin", "#MandarinMinutes"]
+    tags = ["Mandarin Minutes", "learn Chinese", "Mandarin Chinese", "Mandarin lessons", topic,
+            "Chinese pronunciation", "Chinese listening practice", "Chinese speaking practice"]
+    if level:
+        hashtags += [f"#HSK{level}", "#HSK30"]
+        tags += [f"HSK {level}", f"HSK {level} (3.0)", "HSK 3.0"]
+    if level == 1:
+        hashtags.append("#ChineseForBeginners")
+        tags += ["Chinese for beginners", "beginner Mandarin"]
+    desc += ["", "Subscribe to Mandarin Minutes and keep building your Chinese skills, one lesson at a time.",
+             " ".join(hashtags)]
     snippet = dict(title=title,description=with_book(n,"\n".join(desc)),categoryId="27",
-                   defaultLanguage="en",defaultAudioLanguage="en-US",
-                   tags=["Mandarin Minutes","learn Chinese","Mandarin lessons",topic])
+                   defaultLanguage="en",defaultAudioLanguage="en-US",tags=tags)
     if len(title)>100 or len(snippet["description"].encode())>5000 or any(
             c in json.dumps(snippet) for c in "<>"):
         raise Stop("metadata")

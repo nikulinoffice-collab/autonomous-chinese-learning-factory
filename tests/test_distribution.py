@@ -127,6 +127,36 @@ class Distribution(unittest.TestCase):
             text = d.metadata(n, teaching, rows, None, [])[0]["description"]
             self.assertEqual(text.count(link), int(n <= 105), n)
             self.assertNotIn("payhip", text)
+            for detail in d.BOOK.splitlines()[1:]:
+                self.assertEqual(text.count(detail), int(n <= 105), (n, detail))
+            self.assertEqual(d.with_book(n,text),text)
+
+    def test_description_includes_actual_vocabulary_and_level(self):
+        rows = [dict(section=f"Chapter {i}", start=i*50, spoken=str(i+100),
+                     speaker="zm_yunxi") for i in range(12)]
+        teaching = dict(introduced=[["你", "nǐ", "you"]], topic="Greetings", turns=49)
+        for n, level in ((1,1),(105,1),(106,2),(182,2),(183,3),(322,3),
+                         (323,4),(623,4),(624,5),(1148,5),(1149,6),(1750,6)):
+            snippet, _ = d.metadata(n, teaching, rows, "abcdefghijk" if n>1 else None, [])
+            desc = snippet["description"]
+            self.assertIn(f"HSK {level} (3.0) lesson {n}",desc)
+            self.assertIn("你 — nǐ — you",desc)
+            self.assertIn("49 guided speaking turns",desc)
+            self.assertIn("00:00 Chapter 0",desc)
+            self.assertIn("09:10 Chapter 11",desc)
+            self.assertIn(f"#HSK{level}",desc)
+            self.assertIn(f"HSK {level} (3.0)",snippet["tags"])
+            self.assertEqual("Previous lesson:" in desc,n>1)
+            self.assertEqual("for beginners" in desc,level==1)
+            self.assertLessEqual(len(desc.encode()),5000)
+            self.assertLessEqual(sum(len(x)+3 for x in snippet["tags"]),500)
+
+    def test_book_block_keeps_the_owner_text_and_never_duplicates(self):
+        original = "Intro\nOwner's custom text"
+        added = d.with_book(1,original)
+        self.assertEqual(added,"Intro\n"+d.BOOK+"\nOwner's custom text")
+        self.assertEqual(d.with_book(1,added),added)
+        self.assertEqual(d.with_book(106,added),original)
 
     def uploaded(self, n, state, privacy, description):
         """A video that went to YouTube earlier, and what one tick does with it."""
