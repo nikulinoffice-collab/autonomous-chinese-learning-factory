@@ -109,11 +109,14 @@ class Distribution(unittest.TestCase):
     def test_public_title_format(self):
         rows = [dict(section=str(i), start=i*50, spoken=str(i+100),
                      speaker="zm_yunxi") for i in range(12)]
-        for n, topic in ((1, "How to Greet New People"), (1750, "Review")):
+        for n in range(1, 1751):
             with self.subTest(n=n):
+                topic = "How to Greet New People" if n == 1 else "Review"
                 teaching = dict(introduced=[], topic=topic, turns=20)
                 snippet, _ = d.metadata(n, teaching, rows, None, [])
-                self.assertEqual(snippet["title"], f"{topic} | Mandarin Minutes #{n}")
+                label = " | HSK 1 (3.0)" if n <= 105 else ""
+                self.assertEqual(snippet["title"], f"{topic}{label} | Mandarin Minutes #{n}")
+                self.assertLessEqual(len(snippet["title"]), 100)
 
     def test_book_link_is_under_every_hsk_1_video_and_no_other(self):
         rows = [dict(section=str(i), start=i*50, spoken=str(i+100),
