@@ -401,7 +401,13 @@ def tick(store):
                 raise Stop(f"held_{row['n']}_{e}") from e
         # Growth is optional and follows the release step; it never changes the
         # publisher failure, consumes TTS quota or delays a waiting upload.
-        if (ctx.get("growth22") and ctx["mode"]=="scheduled" and os.getenv("MM_RIGHTS_CLEARED")=="true"
+        short_attempted=False
+        if (ctx.get("short22") and ctx["mode"]=="scheduled" and os.getenv("MM_RIGHTS_CLEARED")=="true"
+            and time.monotonic()-started<25
+            and (not row or row.get("data",{}).get("state") in ("scheduled","published","private_done"))):
+            from . import shorts
+            short_attempted=shorts.tick(yt,store,lease,guard)
+        if (not short_attempted and ctx.get("growth22") and ctx["mode"]=="scheduled" and os.getenv("MM_RIGHTS_CLEARED")=="true"
             and time.monotonic()-started<30
             and (not row or row.get("data",{}).get("state") in ("scheduled","published","private_done"))):
             from . import growth
