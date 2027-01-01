@@ -20,7 +20,7 @@ def source():
 def test_quality_plan_and_zero_token():
     t,lines,srt=source()
     p=q.select(1,"a"*64,t,lines,srt)
-    assert p["style"]=="animated-stage-v2" and p["hook_voiced"]
+    assert p["style"]==q.STYLE and p["hook_voiced"]
     assert p["events"][0]["role"]=="hook" and p["events"][0]["clip"]["speaker"]=="luna"
     assert any(e["role"]=="challenge" for e in p["events"])
     assert any(e["role"]=="reveal" for e in p["events"])
@@ -52,3 +52,35 @@ def test_question_hook_preferred_over_greeting():
     b=dict(a,cards=[dict(a["cards"][0],gloss="What's your name?"),*a["cards"][1:]])
     with unittest.mock.patch.object(q,"candidates",return_value=[a,b]):
         assert q.select(1,"a"*64,t,lines,srt)==b
+
+def test_centered_scene_and_exact_countdown():
+    import numpy as np
+    t,lines,srt=source()
+    p=q.select(1,"a"*64,t,lines,srt)
+    bg=q.backdrop(p)
+    assert q.LEFT+q.RIGHT==q.W
+    c=next(e for e in p["events"] if e["role"]=="challenge")
+    start=c["frames"]-q.COUNTDOWN
+    assert start>=q.voiced_frames(c["clip"]) if c["clip"] else start==0
+    assert q.countdown(c,start-1) is None
+    assert [q.countdown(c,start+i*q.FPS) for i in range(3)]==[3,2,1]
+    assert q.countdown(c,c["frames"]) is None
+    e=next(e for e in p["events"] if e["role"]=="speak")
+    # Scenery in the upper stage (above both actors) never changes.
+    x=q.stage(p,e,1,0,0,bg,None)
+    y=q.stage(p,e,1,20,20,bg,None)
+    assert np.array_equal(np.asarray(x)[315:390,110:610],np.asarray(y)[315:390,110:610])
+
+def test_source_envelope_hanzi_highlight():
+    import numpy as np
+    audio=np.zeros(q.RATE*2,dtype=np.int16)
+    audio[2400:-2400]=1200
+    edges=q.character_edges("你好，王芳！",audio)
+    assert [i for i,_,_ in edges]==[0,1,3,4]
+    assert all(a<b for _,a,b in edges)
+    assert q.active_character(edges,0)==-1
+    assert q.active_character(edges,49)==-1
+    for i,a,b in edges:
+        frame=(a+b)*q.FPS//(2*q.RATE)
+        assert q.active_character(edges,frame)==i
+    assert q.character_edges("你好",np.zeros(q.RATE))==()

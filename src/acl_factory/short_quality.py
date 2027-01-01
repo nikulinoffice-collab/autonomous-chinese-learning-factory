@@ -12,6 +12,7 @@ import tempfile
 import wave
 from pathlib import Path
 from statistics import median
+from functools import lru_cache
 
 import numpy as np
 from PIL import Image, ImageDraw
@@ -29,6 +30,10 @@ LIGHT="#FFF8EC"
 ACCENT="#FFD36A"
 MINT="#7AE8C7"
 PINK="#FF8677"
+CX=W//2
+LEFT,RIGHT=83,637
+COUNTDOWN=3*FPS
+STYLE="animated-stage-v3"
 
 def english_rows(script,srt):
     caps=base.captions(srt)
@@ -74,7 +79,8 @@ def timeline(candidate,english):
     def recall(i):
         row=cards[i]
         prompt=english.get(row["gloss"])
-        add("challenge",i,prompt,minimum=65,tail=48)
+        # The answer window starts only after the entire English prompt.
+        add("challenge",i,prompt,minimum=COUNTDOWN,tail=COUNTDOWN)
         add("reveal",i,row,minimum=49,tail=15)
     recall(0)
     if sum(e["frames"] for e in events)<19*FPS and len(cards)>1:
@@ -83,7 +89,7 @@ def timeline(candidate,english):
     total=sum(e["frames"] for e in events)
     if not 20*FPS<=total<=45*FPS:
         return None
-    return dict(candidate,version=2,style="animated-stage-v2",events=events,
+    return dict(candidate,version=3,style=STYLE,events=events,
                 frames=total,duration=total/FPS,hook_voiced=bool(hook))
 
 def candidates(n,sha,teaching,script,srt):
@@ -117,7 +123,105 @@ def verify_plan(plan,teaching,script,srt):
         raise ValueError("animated timeline")
 
 def text(d,s,y,size=35,min_size=23,height=90,color=LIGHT,bold=True,width=510):
-    base.block(d,s,y,size,min_size,height,color,bold,width)
+    if not s:
+        return
+    while size>=min_size:
+        font=art.font(size,bold)
+        rows=base.wrap(s,font,width)
+        step=round(size*1.35)
+        if rows and len(rows)*step<=height and all(font.getlength(x)<=width for x in rows):
+            for i,line in enumerate(rows):
+                xy=(CX,y+(i+.5)*step)
+                box=d.textbbox(xy,line,font=font,anchor="mm")
+                if not (LEFT+8<=box[0]<=box[2]<=RIGHT-8 and y-5<=box[1]<=box[3]<=y+height+5):
+                    raise NoCandidate("centered text bounds")
+                d.text(xy,line,font=font,anchor="mm",fill=color)
+            return
+        size-=2
+    raise NoCandidate("centered text fit")
+
+def countdown(event,local):
+    if event["role"]!="challenge":
+        return None
+    start=event["frames"]-COUNTDOWN
+    if local<start or local>=event["frames"]:
+        return None
+    return math.ceil((event["frames"]-local)/FPS)
+
+def character_edges(hanzi,clip):
+    """Estimate syllable boundaries from the original clip's speech envelope.
+
+    One Han character corresponds to one syllable in the ordinary source text.
+    This is an acoustic heuristic, not forced alignment or a phoneme transcript.
+    Punctuation is never a voiced character. Silence at the ends is excluded.
+    """
+    positions=[i for i,c in enumerate(hanzi) if base.HAN.fullmatch(c)]
+    if not positions or clip is None or not len(clip):
+        return ()
+    hop=RATE//100
+    x=np.asarray(clip,dtype=float)
+    padded=np.pad(x,(0,(-len(x))%hop))
+    rms=np.sqrt(np.mean(padded.reshape(-1,hop)**2,axis=1))
+    peak=float(rms.max())
+    if peak<10:
+        return ()
+    voice=np.flatnonzero(rms>=max(10,peak*.035))
+    if not len(voice):
+        return ()
+    start,end=int(voice[0]),int(voice[-1])+1
+    n=len(positions)
+    if end-start<n:
+        return ()
+    weights=np.ones(n)
+    if n>1:
+        weights[0]+=0.4
+        weights[-1]-=0.2
+    for j in range(n-1):
+        gap=hanzi[positions[j]+1:positions[j+1]]
+        if any(c in "，。！？、；：,.!?;:" for c in gap):
+            weights[j]+=.5
+    inner=start+np.cumsum(weights)[:-1]/weights.sum()*(end-start)
+    edges=[start]
+    for j,boundary in enumerate(inner,1):
+        edges.append(max(edges[-1]+1,min(end-(n-j),round(float(boundary)))))
+    edges.append(end)
+    return tuple((i,a*hop,min(b*hop,len(x))) for i,a,b in zip(positions,edges,edges[1:]))
+
+def active_character(edges,local):
+    sample=local*RATE//FPS
+    return next((i for i,a,b in edges if a<=sample<b),-1)
+
+def hanzi_text(d,hanzi,active,y=765,height=132):
+    # Use exact original text, keeping the visible line centered even as the
+    # highlight moves. Draw by character so punctuation cannot be selected.
+    for size in range(63,33,-2):
+        font=art.font(size)
+        lines=[]
+        row=[]
+        width=0
+        for i,c in enumerate(hanzi):
+            advance=font.getlength(c)
+            if row and width+advance>500:
+                lines.append(row)
+                row=[]; width=0
+            row.append((i,c,advance)); width+=advance
+        if row: lines.append(row)
+        step=round(size*1.15)
+        if not lines or len(lines)*step>height:
+            continue
+        for j,row in enumerate(lines):
+            x=CX-sum(w for _,_,w in row)/2
+            cy=y+(j+.5)*step
+            for i,c,w in row:
+                if i==active and base.HAN.fullmatch(c):
+                    d.rounded_rectangle((round(x),round(cy-size*.49),round(x+w),round(cy+size*.50)),8,fill=ACCENT)
+                box=d.textbbox((x+w/2,cy),c,font=font,anchor="mm")
+                if not (LEFT+8<=box[0]<=box[2]<=RIGHT-8 and y-5<=box[1]<=box[3]<=y+height+5):
+                    raise NoCandidate("centered hanzi bounds")
+                d.text((x+w/2,cy),c,font=font,anchor="mm",fill=INK)
+                x+=w
+        return
+    raise NoCandidate("centered hanzi fit")
 
 def theme(topic):
     votes={k:0 for k in art.PLACES}
@@ -127,6 +231,18 @@ def theme(topic):
     best=max(votes,key=votes.get)
     return best if votes[best] else "park"
 
+@lru_cache(6)
+def static_scene(place):
+    scene=art.scene(place)
+    sw,sh=scene.size
+    cropw=sw
+    croph=min(sh,round(cropw*430/(RIGHT-LEFT)))
+    y0=round((sh-croph)*.68)
+    panel=scene.crop((0,y0,cropw,y0+croph)).resize((RIGHT-LEFT,430),Image.Resampling.BICUBIC)
+    mask=Image.new("L",panel.size,0)
+    ImageDraw.Draw(mask).rounded_rectangle((0,0,panel.width-1,panel.height-1),28,fill=255)
+    return panel,mask
+
 def backdrop(plan):
     im=Image.new("RGB",(W,H),DARK)
     d=ImageDraw.Draw(im)
@@ -135,20 +251,21 @@ def backdrop(plan):
         d.line((0,y,W,y),fill=(int(15+14*t),int(31+15*t),int(55+21*t)))
     d.ellipse((-260,10,430,700),fill="#193A51")
     d.ellipse((360,700,1050,1390),fill="#193B48")
-    # Keep all essential content clear of the right-side and bottom Shorts UI.
-    d.rounded_rectangle((36,116,590,158),21,fill="#253D57")
-    art.logo(d,47,114)
+    # Symmetric windows and margins. Place the static scenery once, not once per frame.
+    d.rounded_rectangle((LEFT,116,RIGHT,158),21,fill="#253D57")
+    art.logo(d,LEFT+10,114)
     text(d,"MANDARIN MINUTES",123,23,19,30,ACCENT,width=400)
-    d.rounded_rectangle((36,744,590,1056),30,fill=LIGHT)
-    d.rounded_rectangle((52,1080,574,1090),5,fill="#344B60")
+    d.rounded_rectangle((LEFT,744,RIGHT,1056),30,fill=LIGHT)
+    d.rounded_rectangle((LEFT+16,1080,RIGHT-16,1090),5,fill="#344B60")
+    panel,mask=static_scene(theme(plan["topic"]))
+    im.paste(panel,(LEFT,300),mask)
     return im
 
-def stage(plan,event,idx,local,total,bg,clip):
+def stage(plan,event,idx,local,total,bg,clip,edges=()):
     row=plan["cards"][event["row"]]
     role=event["role"]
     im=bg.copy()
     d=ImageDraw.Draw(im)
-    frac=local/max(1,event["frames"])
     global_frac=total/max(1,plan["frames"])
     if role=="hook":
         header="Chinese grammar in action" if plan["format"]=="grammar" else "Can you say this in Chinese?"
@@ -161,49 +278,40 @@ def stage(plan,event,idx,local,total,bg,clip):
     else:
         header=plan["topic"] if idx<2 else ("Listen and follow" if role=="speak" else "What it means")
     text(d,header,178,42,27,118,LIGHT)
-    # Portrait stage, cinematic push-in and parallax. Actors use the existing
-    # hand-drawn poses; movement is driven by the source audio envelope.
-    scene=art.scene(theme(plan["topic"]))
-    zoom=1.02+.055*math.sin(math.pi*frac)
-    sw,sh=scene.size
-    cropw=round(sw/zoom)
-    croph=min(sh,round(cropw*430/554))
-    x0=max(0,min(sw-cropw,round((sw-cropw)*(0.5+.25*math.sin(total/30)))))
-    y0=max(0,min(sh-croph,round((sh-croph)*.68)))
-    panel=scene.crop((x0,y0,x0+cropw,y0+croph)).resize((554,430),Image.Resampling.BICUBIC)
-    mask=Image.new("L",panel.size,0)
-    ImageDraw.Draw(mask).rounded_rectangle((0,0,553,429),28,fill=255)
-    im.paste(panel,(36,300),mask)
-    d=ImageDraw.Draw(im)
+    # The scene is already baked into bg. Only the actors move.
     active=event["row"]%2
-    # Dialogue speaker changes, and the listener blinks/nods in response.
     if role in ("hook","translation","challenge") and event["clip"]:
         active=int(event["clip"].get("speaker")=="luna")
+    voiced=event["clip"] is not None and local<voiced_frames(event["clip"])
     speech=0
-    if clip is not None:
+    if voiced and clip is not None:
         a=local*RATE//FPS
         z=clip[a:a+RATE//12]
         if len(z):
             speech=min(3,max(0,int(np.sqrt(np.mean(z.astype(float)**2))/1000)))
-    for i,x in enumerate((185,439)):
-        focused=i==active
-        bob=round(4*math.sin(total/8+i)+ (3*math.sin(local/3) if focused and speech else 0))
+    for i,x in enumerate((CX-129,CX+129)):
+        focused=i==active and voiced
+        bob=round(4*math.sin(total/8+i)+(3*math.sin(local/3) if focused and speech else 0))
         size=242 if focused else 204
         art.place(im,bool(i),x,712+bob,size,mouth=speech if focused else 0,
                   blink=(total+i*23)%97<4,wave=role=="outro",happy=role=="reveal" and focused)
     d=ImageDraw.Draw(im)
-    # Active speaker indicator and progress rail; no fake word-level timing.
-    d.rounded_rectangle((66 if active==0 else 321,686,298 if active==0 else 553,712),13,
-                        fill="#152C43")
-    d.ellipse((80 if active==0 else 335,693,91 if active==0 else 346,704),fill=MINT if speech else ACCENT)
-    d.text((182 if active==0 else 437,699),"SPEAKING" if speech else "LISTEN",font=art.font(17),
-           fill=LIGHT,anchor="mm")
+    # No flickering LISTEN/SPEAKING labels. Actor scale conveys the turn.
     if role=="challenge":
-        text(d,row["gloss"],772,44,26,135,INK)
-        text(d,"Say it aloud",935,35,25,70,"#006D64")
-        left=max(0,math.ceil((event["frames"]-local)/FPS))
-        d.rounded_rectangle((64,1016,556,1030),7,fill="#E4DCCB")
-        if frac<1: d.rounded_rectangle((64,1016,64+max(14,round(492*(1-frac))),1030),7,fill="#E68B26")
+        text(d,row["gloss"],770,41,26,120,INK)
+        value=countdown(event,local)
+        if value is None:
+            text(d,"Get ready",915,32,24,80,"#006D64")
+        else:
+            d.ellipse((CX-42,892,CX+42,976),fill="#006D64")
+            d.text((CX,934),str(value),font=art.font(50),anchor="mm",fill=LIGHT)
+            text(d,"Say it aloud",979,24,21,34,"#006D64")
+        rail=RIGHT-LEFT-56
+        x=LEFT+28
+        d.rounded_rectangle((x,1027,x+rail,1039),6,fill="#E4DCCB")
+        remaining=min(1,max(0,(event["frames"]-local)/COUNTDOWN))
+        if remaining>0:
+            d.rounded_rectangle((x,1027,x+max(12,round(rail*remaining)),1039),6,fill="#E68B26")
     elif role=="hook":
         hook_text=event["clip"]["text"] if event["clip"] else row["gloss"]
         text(d,hook_text,768,44,25,206,INK)
@@ -215,17 +323,19 @@ def stage(plan,event,idx,local,total,bg,clip):
         # Keep the approved caption exact, visible, and large. Listening
         # variants reveal after the audio; quiz answer only on reveal.
         hide=plan["format"]=="listening" and role=="speak"
-        # A restrained subtitle pop at the exact cue onset, with no invented
-        # per-syllable timing. The complete phrase stays visible.
-        pop=round(4*math.sin(math.pi*min(1,local/9)))
-        text(d,"Listen closely" if hide else row["hanzi"],765,63+pop,34,132,INK)
+        # Only Chinese speech gets a moving highlight, based on the source
+        # envelope. The full phrase and its pinyin never jump or resize.
+        if hide:
+            text(d,"Listen closely",765,63,34,132,INK)
+        else:
+            hanzi_text(d,row["hanzi"],active_character(edges,local) if role in ("speak","reveal") else -1)
         if not hide:
             text(d,row["pinyin"],905,34,23,65,"#006D64",False)
             text(d,row["gloss"],978,28,21,72,INK,False)
         if role=="reveal":
-            d.rounded_rectangle((45,754,581,1047),24,outline="#008058",width=4)
+            d.rounded_rectangle((LEFT+9,754,RIGHT-9,1047),24,outline="#008058",width=4)
     if global_frac>0:
-        d.rounded_rectangle((52,1080,52+max(10,round(522*global_frac)),1090),5,fill=MINT)
+        d.rounded_rectangle((LEFT+16,1080,LEFT+16+max(10,round((RIGHT-LEFT-32)*global_frac)),1090),5,fill=MINT)
     return im
 
 def music(total):
@@ -325,10 +435,16 @@ def render(source,plan,teaching,script,srt):
                 audio[pos:pos+len(value)]=audio[pos:pos+len(value)]*.25+value
             frames=event["frames"]
             # Update motion at 8.33 Hz, output at 25 FPS. Render at most 376 keyframes.
-            ticks=list(range(0,frames,3))
+            edges=character_edges(plan["cards"][event["row"]]["hanzi"],clip) if event["role"] in ("speak","reveal") else ()
+            ticks=set(range(0,frames,3))
+            if event["role"]=="challenge":
+                ticks.update(frames-COUNTDOWN+i*FPS for i in range(3))
+            for _,a,b in edges:
+                ticks.update((math.ceil(a*FPS/RATE),math.ceil(b*FPS/RATE)))
+            ticks=sorted(k for k in ticks if 0<=k<frames)
             mid=ticks[len(ticks)//2]
             for j,k in enumerate(ticks):
-                im=stage(plan,event,i,k,at+k,bg,clip)
+                im=stage(plan,event,i,k,at+k,bg,clip,edges)
                 name=f"f{len(keys):04d}.jpg"
                 im.save(root/name,quality=89,subsampling=0)
                 count=(ticks[j+1] if j+1<len(ticks) else frames)-k
@@ -354,5 +470,9 @@ def render(source,plan,teaching,script,srt):
             if out.stat().st_size<=MAX_MEDIA:
                 qa=verify_media(out,plan,pcm,references)
                 qa["keyframes"]=len(keys)
+                qa["answer_seconds"]=3
+                qa["highlight_alignment"]="source_envelope_estimate"
+                qa["layout_center"]=CX
+                qa["static_scene"]=True
                 return out.read_bytes(),qa
         raise NoCandidate("animated storage cap")
