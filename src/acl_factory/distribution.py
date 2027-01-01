@@ -343,6 +343,7 @@ def process(yt, row, ctx, save, guard, store):
 
 
 def tick(store):
+    started=time.monotonic()
     channel=os.environ["YOUTUBE_CHANNEL_ID"].strip()
     ctx=request(store,"yt_claim",channel=channel)
     if ctx.get("busy"):
@@ -401,6 +402,7 @@ def tick(store):
         # Growth is optional and follows the release step; it never changes the
         # publisher failure, consumes TTS quota or delays a waiting upload.
         if (ctx.get("growth22") and ctx["mode"]=="scheduled" and os.getenv("MM_RIGHTS_CLEARED")=="true"
+            and time.monotonic()-started<30
             and (not row or row.get("data",{}).get("state") in ("scheduled","published","private_done"))):
             from . import growth
             growth.tick(yt,store,lease,guard)

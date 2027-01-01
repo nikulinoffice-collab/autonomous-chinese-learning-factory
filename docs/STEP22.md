@@ -12,3 +12,5 @@ New optional tasks run only after the release operation, behind the existing pub
 - Follow-up scope not yet implemented: competitor evidence, thumbnail scoring, Shorts re-layout and QC, publication-time optimization, reversible metadata adaptation, weekly Telegram growth report. The existing analytics panel shows live growth receipts and native metrics. Do not equate this increment with complete STEP 22 or guaranteed impressions.
 
 Official API references: https://developers.google.com/youtube/reporting/v1/reports/channel_reports and https://developers.google.com/youtube/analytics/channel_reports and https://developers.google.com/youtube/data/reference/rest/v3/playlistItems/insert.
+
+Hardening: at most one navigation mutation per distribution tick, 35-second optional deadline, recheck both neighboring videos before linking, exact managed-link matching to preserve owner notes, Pacific timezone for reach reports. The native CTR field is displayed without assuming a unit conversion.

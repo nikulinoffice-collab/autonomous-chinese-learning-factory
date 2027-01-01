@@ -3,6 +3,8 @@ import csv
 import io
 import json
 import re
+import time
+from contextvars import ContextVar
 from datetime import datetime, timedelta, timezone
 from urllib.parse import urlencode, quote, urlsplit
 from zoneinfo import ZoneInfo
@@ -12,12 +14,16 @@ REPORT_TYPE = "channel_reach_basic_a1"
 REPORT_HOST = "youtubereporting.googleapis.com"
 VIDEO = re.compile(r"[A-Za-z0-9_-]{11}")
 PLAYLIST = re.compile(r"[A-Za-z0-9_-]{10,100}")
-NAV_PREFIXES = ("Course playlist: ", "Previous lesson: ", "Next lesson: ")
+NAV_LINE = re.compile(r"^(?:(?:Previous|Next) lesson: https://youtu\.be/[A-Za-z0-9_-]{11}|Course playlist: https://www\.youtube\.com/playlist\?list=[A-Za-z0-9_-]{10,100})$")
+DEADLINE = ContextVar("growth_deadline", default=None)
 METRICS = "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,likes,comments,shares"
 
 def call(yt, method, path, body=None, host="www.googleapis.com", raw=False):
     # All optional network calls have a short deadline. No retries inside this worker.
-    return yt.call(method,path,body,host=host,raw=raw,timeout=8)
+    deadline=DEADLINE.get()
+    left=deadline-time.monotonic() if deadline is not None else 8
+    if left<1: raise TimeoutError("growth budget")
+    return yt.call(method,path,body,host=host,raw=raw,timeout=min(8,left))
 
 def playlist_title(level):
     return f"HSK {level} (3.0)" + (" — Chinese for Beginners" if level == 1 else "") + " | Mandarin Minutes"
@@ -44,13 +50,13 @@ def playlist(yt, task, guard):
             status=dict(privacyStatus="public")))
     ident=item["id"]
     if not PLAYLIST.fullmatch(ident): raise ValueError("playlist identity")
-    return {"playlist_id":ident}
+    return {"playlist_id":ident, **({"created":True} if not matches else {})}
 
 def navigation(text, playlist_id, previous=None, following=None):
     if not PLAYLIST.fullmatch(playlist_id): raise ValueError("playlist identity")
     for video in (previous,following):
         if video and not VIDEO.fullmatch(video): raise ValueError("video identity")
-    rows=[x for x in text.split("\n") if not x.startswith(NAV_PREFIXES)]
+    rows=[x for x in text.split("\n") if not NAV_LINE.fullmatch(x)]
     while rows and not rows[-1].strip(): rows.pop()
     links=["Course playlist: https://www.youtube.com/playlist?list="+playlist_id]
     if previous: links.append("Previous lesson: https://youtu.be/"+previous)
@@ -63,7 +69,8 @@ def own_public(yt, video):
     if not VIDEO.fullmatch(video): raise ValueError("video identity")
     data=call(yt,"GET","/youtube/v3/videos?part=snippet,status,statistics&id="+video)
     items=data.get("items",[])
-    if len(items)!=1 or items[0]["snippet"].get("channelId")!=yt.channel or items[0]["status"].get("privacyStatus")!="public":
+    if (len(items)!=1 or items[0].get("id")!=video or items[0]["snippet"].get("channelId")!=yt.channel
+        or items[0]["status"].get("privacyStatus")!="public" or items[0]["status"].get("uploadStatus")!="processed"):
         raise ValueError("not public or not owned")
     return items[0]
 
@@ -72,15 +79,30 @@ def organize(yt, task, guard):
     info=own_public(yt,video)
     # Lazy creation avoids empty playlists; reconcile exact titles on every new level.
     level=next(i for i,end in enumerate((105,182,322,623,1148,1750),1) if task["n"]<=end)
-    pid=playlist(yt,{"level":level},guard)["playlist_id"]
+    found_playlist=playlist(yt,{"level":level},guard)
+    pid=found_playlist["playlist_id"]
     if not PLAYLIST.fullmatch(pid): raise ValueError("playlist identity")
-    found=call(yt,"GET","/youtube/v3/playlistItems?"+urlencode(dict(part="id",playlistId=pid,videoId=video,maxResults=2)))
+    if found_playlist.get("created"):
+        return {"complete":False,"status":"playlist_created"}
+    found=call(yt,"GET","/youtube/v3/playlistItems?"+urlencode(dict(part="snippet",playlistId=pid,videoId=video,maxResults=2)))
     if not found.get("items"):
         guard()
         call(yt,"POST","/youtube/v3/playlistItems?part=snippet",dict(
             snippet=dict(playlistId=pid,resourceId=dict(kind="youtube#video",videoId=video))))
+        return {"complete":False,"status":"membership_added"}
+    if len(found["items"])!=1 or found.get("nextPageToken") or found["items"][0]["snippet"]["resourceId"].get("videoId")!=video:
+        raise ValueError("playlist membership")
+    adjacent=[v for v in (task.get("previous"),task.get("next")) if v]
+    if any(not VIDEO.fullmatch(v) for v in adjacent): raise ValueError("neighbor identity")
+    visible=set()
+    if adjacent:
+        neighbors=call(yt,"GET","/youtube/v3/videos?"+urlencode(dict(part="snippet,status",id=",".join(adjacent))))
+        visible={x["id"] for x in neighbors.get("items",[]) if x.get("id") in adjacent
+            and x.get("snippet",{}).get("channelId")==yt.channel and x.get("status",{}).get("privacyStatus")=="public"
+            and x.get("status",{}).get("uploadStatus")=="processed"}
     live=info["snippet"]
-    desc=navigation(live["description"],pid,task.get("previous"),task.get("next"))
+    desc=navigation(live["description"],pid,task.get("previous") if task.get("previous") in visible else None,
+                    task.get("next") if task.get("next") in visible else None)
     if desc!=live["description"]:
         # Preserve the title, localization defaults and all mutable snippet fields.
         kept={k:live[k] for k in ("title","categoryId","tags","defaultLanguage","defaultAudioLanguage") if k in live}
@@ -175,7 +197,7 @@ def reach(yt, task, guard):
     status,headers,raw=call(yt,"GET",u.path+("?" + u.query if u.query else ""),host=u.hostname,raw=True)
     if status!=200 or len(raw)>=1000000: raise ValueError("report download size or status")
     rows=parse_reach(raw,yt.channel)
-    day=str(datetime.fromisoformat(report["startTime"].replace("Z","+00:00")).astimezone(timezone(timedelta(hours=-8))).date())
+    day=str(datetime.fromisoformat(report["startTime"].replace("Z","+00:00")).astimezone(ZoneInfo("America/Los_Angeles")).date())
     if any(row["day"]!=day for row in rows) or len({row["video"] for row in rows})!=len(rows):
         raise ValueError("reach daily identity")
     return {"status":"ready","day":day,"job_id":jobid,"report_id":report["id"],"rows":rows}
@@ -183,6 +205,7 @@ def reach(yt, task, guard):
 def tick(yt,store,lease,guard):
     # Only one reserved optional task per distribution tick. Failure is isolated.
     task={}
+    deadline=DEADLINE.set(time.monotonic()+35)
     try:
         task=request(store,"growth22_task",lease=lease) or {}
         if not task.get("kind"): return
@@ -200,3 +223,5 @@ def tick(yt,store,lease,guard):
         if task.get("kind"):
             try: request(store,"growth22_save",lease=lease,task=task,result={"error":type(exc).__name__,"status":"error","complete":False})
             except Exception: pass
+    finally:
+        DEADLINE.reset(deadline)

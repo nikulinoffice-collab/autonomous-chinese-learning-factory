@@ -141,8 +141,9 @@ export function panel(p,cmd,s){
         const g=p.growth22;
         state.push('STEP 22 · '+(g.enabled?'включён':'выключен'),
             'Навигация · '+(g.navigation??0),
-            'Показы · '+(g.reach_status||'ожидаются'),
-            ...(g.reach||[]).slice(0,5).map(x=>'№ '+x.n+' · '+x.day+' · показы '+x.impressions+' · CTR '+(x.ctr??'—')+(x.ctr==null?'':'%')),
+            'Показы · '+(g.reach_status||'ожидаются')+(g.reach_day?' · дата '+g.reach_day:''),
+            ...(!(g.reach||[]).length?['Нет доступных показов в отчёте; это не ноль.']:[]),
+            ...(g.reach||[]).slice(0,5).map(x=>'№ '+x.n+' · '+x.day+' · показы '+x.impressions+' · CTR '+(x.ctr??'—')+(x.ctr==null?'':' (YouTube)')),
             ...(g.samples||[]).slice(0,5).map(x=>'№ '+x.n+' · контроль '+x.milestone+' ч · просмотры '+(x.payload?.counts?.viewCount??'—')),
             ...(g.error?['Последняя ошибка роста · '+g.error]:[]));
     }
