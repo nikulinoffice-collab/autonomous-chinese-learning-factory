@@ -1,4 +1,4 @@
-"""V2 portrait mini-lessons: an animated stage and a spoken retrieval exercise.
+"""V4 portrait mini-lessons: natural speech rhythm and active recall.
 
 The original verified MP4/SRT/script are the only speech and linguistic sources.
 No LLM/TTS/network access. A small original procedural music bed costs no quota.
@@ -32,8 +32,10 @@ MINT="#7AE8C7"
 PINK="#FF8677"
 CX=W//2
 LEFT,RIGHT=83,637
-COUNTDOWN=3*FPS
-STYLE="animated-stage-v3"
+COUNTDOWN=4*FPS
+STYLE="animated-stage-v4"
+MIN_FRAMES=30*FPS
+MAX_FRAMES=45*FPS
 
 def english_rows(script,srt):
     caps=base.captions(srt)
@@ -50,51 +52,121 @@ def english_rows(script,srt):
 def voiced_frames(clip):
     return math.ceil((clip["end_ms"]-clip["start_ms"])*FPS/1000)
 
+def pause_frames(role,row,fmt):
+    """Minimum speech-free tail after the complete, unchanged source cue."""
+    question=row["hanzi"].rstrip().endswith(("？","?")) or row["gloss"].rstrip().endswith("?")
+    if role=="hook":
+        return math.ceil(.8*FPS)
+    if role=="speak":
+        return math.ceil((1.2 if fmt in ("vocabulary","quiz","pronunciation","phrase") else 1.0)*FPS)
+    if role=="translation":
+        return math.ceil((.8 if question else .72)*FPS)
+    if role=="challenge":
+        # Four full seconds, five for longer phrases, after the prompt.
+        return (5 if len(base.canonical(row["hanzi"]))>8 else 4)*FPS
+    if role=="reveal":
+        return math.ceil(1.4*FPS)
+    return 0
+
 def timeline(candidate,english):
     cards=candidate["cards"]
+    if not 1<=len(cards)<=3:
+        return None
     events=[]
-    def add(role,row,clip=None,minimum=0,tail=0):
-        frames=max(minimum,voiced_frames(clip)+tail if clip else 0)
+    def add(role,row,clip=None,minimum=0):
+        tail=pause_frames(role,cards[row],candidate["format"])
+        frames=max(minimum,voiced_frames(clip)+tail if clip else tail)
         if frames:
-            events.append(dict(role=role,row=row,frames=frames,clip=clip))
+            events.append(dict(role=role,row=row,frames=frames,clip=clip,
+                               pause_frames=tail))
     first=cards[0]
-    # The first frame already gives the actual educational question or phrase.
-    # Never require a new spoken hook; use the approved English translation.
     hook=english.get(first["gloss"])
     if candidate["format"]=="grammar":
         hook=english.get(candidate.get("rule"))
         if not hook:
             return None
-    if hook:
-        add("hook",0,hook,minimum=38,tail=7)
+    # If there is no approved English recording, use the same verified
+    # translation as a readable, silent hook. No synthetic speech.
+    add("hook",0,hook,minimum=math.ceil(1.6*FPS))
     for i,row in enumerate(cards):
-        add("speak",i,row,minimum=42,tail=12)
+        add("speak",i,row,minimum=50)
         translation=english.get(row["gloss"])
-        if translation and (i or not hook):
-            add("translation",i,translation,minimum=28,tail=5)
+        repeated=i>0 and row["hanzi"]==cards[i-1]["hanzi"]
+        if translation and (i or not hook) and not repeated:
+            add("translation",i,translation,minimum=38)
         else:
-            add("translation",i,minimum=21)
-    # Recall the first line without exposing the answer; then play its exact
-    # recorded pronunciation. If short, review a second distinct line as well.
+            # The translation is already visible; give the learner a stable
+            # reading interval without repeating the same narration.
+            add("translation",i,minimum=math.ceil(1.0*FPS))
     def recall(i):
         row=cards[i]
-        prompt=english.get(row["gloss"])
-        # The answer window starts only after the entire English prompt.
-        add("challenge",i,prompt,minimum=COUNTDOWN,tail=COUNTDOWN)
-        add("reveal",i,row,minimum=49,tail=15)
+        add("challenge",i,english.get(row["gloss"]))
+        add("reveal",i,row,minimum=math.ceil(2.0*FPS))
     recall(0)
-    if sum(e["frames"] for e in events)<19*FPS and len(cards)>1:
-        recall(1)
+    # Use additional meaningful retrieval practice instead of cramming a
+    # fourth line or stretching the music. Every answer is an approved clip.
+    recalled={base.canonical(cards[0]["hanzi"])}
+    for i,row in enumerate(cards[1:],1):
+        if sum(e["frames"] for e in events)+30>=MIN_FRAMES:
+            break
+        key=base.canonical(row["hanzi"])
+        if key not in recalled:
+            recall(i)
+            recalled.add(key)
+    if sum(e["frames"] for e in events)+30<MIN_FRAMES:
+        recall(0)
     add("outro",0,minimum=30)
     total=sum(e["frames"] for e in events)
-    if not 20*FPS<=total<=45*FPS:
+    if not MIN_FRAMES<=total<=MAX_FRAMES:
         return None
-    return dict(candidate,version=3,style=STYLE,events=events,
+    return dict(candidate,version=4,style=STYLE,events=events,
                 frames=total,duration=total/FPS,hook_voiced=bool(hook))
 
 def candidates(n,sha,teaching,script,srt):
     en=english_rows(script,srt)
-    return [v for x in base.plans(n,sha,teaching,script,srt) if (v:=timeline(x,en))]
+    result=[]
+    for source in base.plans(n,sha,teaching,script,srt):
+        variants=[source]
+        if len(source["cards"])>3:
+            # Preserve consecutive dialogue turns. A partial conversation must
+            # end on a complete non-question response, not an unanswered prompt.
+            variants=[]
+            if source["format"] in ("dialogue","listening"):
+                for length in (3,2):
+                    rows=source["cards"][:length]
+                    if rows[-1]["gloss"].rstrip().endswith("?") or rows[-1]["hanzi"].rstrip().endswith("？"):
+                        continue
+                    variant=base.make_plan(n,sha,source["topic"],source["format"],rows)
+                    if variant:
+                        variants.append(variant)
+        for candidate in variants:
+            if value:=timeline(candidate,en):
+                result.append(value)
+    return result
+
+def verify_rhythm(plan):
+    """Independent structural check before render, and again on decoded media."""
+    if not MIN_FRAMES<=plan["frames"]<=MAX_FRAMES or not 1<=len(plan["cards"])<=3:
+        raise ValueError("rhythm density")
+    if plan["frames"]!=sum(e["frames"] for e in plan["events"]):
+        raise ValueError("rhythm total")
+    gaps=[]
+    prompts=[]
+    for e in plan["events"]:
+        row=plan["cards"][e["row"]]
+        tail=pause_frames(e["role"],row,plan["format"])
+        speech=voiced_frames(e["clip"]) if e["clip"] else 0
+        if e["pause_frames"]!=tail or e["frames"]-speech<tail:
+            raise ValueError("rhythm pause")
+        if e["clip"]:
+            gaps.append((e["frames"]-speech)/FPS)
+        if e["role"]=="challenge":
+            prompts.append(tail/FPS)
+    if not gaps or min(gaps)<.6 or not prompts or any(x<3 or x>5 for x in prompts):
+        raise ValueError("rhythm gate")
+    return dict(minimum_speech_gap=round(min(gaps),2),answer_seconds=prompts,
+                teaching_phrases=len(plan["cards"]),speech_segments=len(gaps),
+                pause_policy="natural-v4")
 
 def select(n,sha,teaching,script,srt,recent=(),observations=()):
     seen={x.get("fingerprint") for x in recent}
@@ -111,16 +183,15 @@ def select(n,sha,teaching,script,srt,recent=(),observations=()):
     prefer="dialogue" if n==1 else (max(eligible,key=eligible.get) if len(eligible)>=2 and n%3 else rotation[0])
     def question_hook(x):
         return x["hook_voiced"] and x["cards"][0]["gloss"].rstrip().endswith("?")
-    return min(choices,key=lambda x:(x["format"]!=prefer,not question_hook(x),not x["hook_voiced"],abs(x["duration"]-26),
+    return min(choices,key=lambda x:(x["format"]!=prefer,not question_hook(x),not x["hook_voiced"],abs(x["duration"]-34),
                                      rotation.index(x["format"]),x["cards"][0]["index"]))
 
 def verify_plan(plan,teaching,script,srt):
     if plan not in candidates(plan["n"],plan["source_sha"],teaching,script,srt):
         raise ValueError("animated plan source mismatch")
-    if plan["llm_tokens"] or plan["tts_chars"] or not 20<=plan["duration"]<=45:
+    if plan["llm_tokens"] or plan["tts_chars"] or not 30<=plan["duration"]<=45:
         raise ValueError("animated plan budget")
-    if sum(x["frames"] for x in plan["events"])!=plan["frames"]:
-        raise ValueError("animated timeline")
+    verify_rhythm(plan)
 
 def text(d,s,y,size=35,min_size=23,height=90,color=LIGHT,bold=True,width=510):
     if not s:
@@ -143,7 +214,8 @@ def text(d,s,y,size=35,min_size=23,height=90,color=LIGHT,bold=True,width=510):
 def countdown(event,local):
     if event["role"]!="challenge":
         return None
-    start=event["frames"]-COUNTDOWN
+    duration=event.get("pause_frames",COUNTDOWN)
+    start=event["frames"]-duration
     if local<start or local>=event["frames"]:
         return None
     return math.ceil((event["frames"]-local)/FPS)
@@ -309,7 +381,7 @@ def stage(plan,event,idx,local,total,bg,clip,edges=()):
         rail=RIGHT-LEFT-56
         x=LEFT+28
         d.rounded_rectangle((x,1027,x+rail,1039),6,fill="#E4DCCB")
-        remaining=min(1,max(0,(event["frames"]-local)/COUNTDOWN))
+        remaining=min(1,max(0,(event["frames"]-local)/event.get("pause_frames",COUNTDOWN)))
         if remaining>0:
             d.rounded_rectangle((x,1027,x+max(12,round(rail*remaining)),1039),6,fill="#E68B26")
     elif role=="hook":
@@ -347,7 +419,7 @@ def music(total):
         t=np.arange(length)/RATE
         a=2*np.pi*440*(2**((scale[i%len(scale)]-69)/12))*t
         env=np.minimum(1,t*100)*np.exp(-t/.11)*np.minimum(1,(length-1-np.arange(length))/300)
-        out[offset:offset+length]+=.009*(np.sin(a)+.21*np.sin(2*a))*env
+        out[offset:offset+length]+=.004*(np.sin(a)+.21*np.sin(2*a))*env
     return out
 
 def verify_media(path,plan,pcm,samples):
@@ -367,6 +439,8 @@ def verify_media(path,plan,pcm,samples):
         raise ValueError("animated audio length")
     at=0
     voiced=0
+    quiet_peaks=[]
+    rhythm=verify_rhythm(plan)
     for event in plan["events"]:
         if event["clip"]:
             start=at*RATE//FPS
@@ -375,6 +449,22 @@ def verify_media(path,plan,pcm,samples):
             if len(x)!=len(y) or len(x)<100 or min(np.std(x),np.std(y))<10 or np.corrcoef(x,y)[0,1]<.80:
                 raise ValueError("animated source audio alignment")
             voiced+=1
+        # Independently inspect the actual decoded tail. Allow a short AAC
+        # boundary guard; no speech may spill into the protected pause.
+        if event["pause_frames"]:
+            tail_start=(at+event["frames"]-event["pause_frames"])*RATE//FPS
+            tail_end=(at+event["frames"])*RATE//FPS
+            quiet=actual[tail_start+RATE//12:tail_end-RATE//12]
+            if len(quiet)<RATE//4:
+                raise ValueError("decoded pause length")
+            # RMS of every 100-ms window, not merely whole-tail average.
+            hop=RATE//10
+            levels=[float(np.sqrt(np.mean(quiet[i:i+hop]**2)))/32768
+                    for i in range(0,len(quiet),hop) if len(quiet[i:i+hop])>=hop//2]
+            peak=max(levels,default=0)
+            if peak>.015:
+                raise ValueError("decoded pause contains loud audio")
+            quiet_peaks.append(peak)
         at+=event["frames"]
     if voiced<3:
         raise ValueError("animated voice count")
@@ -404,7 +494,9 @@ def verify_media(path,plan,pcm,samples):
             break
     return dict(width=W,height=H,fps=FPS,duration=plan["duration"],bytes=path.stat().st_size,
                 decode="pass",audio_alignment="pass",frame_alignment="pass",style=plan["style"],
-                voice_segments=voiced,hook_voiced=plan["hook_voiced"],visual_samples=len(samples),preview_jpeg=preview)
+                voice_segments=voiced,hook_voiced=plan["hook_voiced"],visual_samples=len(samples),preview_jpeg=preview,
+                rhythm=rhythm,quiet_pause_windows=len(quiet_peaks),
+                max_pause_rms=round(max(quiet_peaks,default=0),5))
 
 def render(source,plan,teaching,script,srt):
     verify_plan(plan,teaching,script,srt)
@@ -432,13 +524,14 @@ def render(source,plan,teaching,script,srt):
                 if ramp:
                     value[:ramp]*=np.linspace(0,1,ramp)
                     value[-ramp:]*=np.linspace(1,0,ramp)
-                audio[pos:pos+len(value)]=audio[pos:pos+len(value)]*.25+value
+                audio[pos:pos+len(value)]=audio[pos:pos+len(value)]*.1+value
             frames=event["frames"]
             # Update motion at 8.33 Hz, output at 25 FPS. Render at most 376 keyframes.
             edges=character_edges(plan["cards"][event["row"]]["hanzi"],clip) if event["role"] in ("speak","reveal") else ()
             ticks=set(range(0,frames,3))
             if event["role"]=="challenge":
-                ticks.update(frames-COUNTDOWN+i*FPS for i in range(3))
+                duration=event["pause_frames"]
+                ticks.update(frames-duration+i*FPS for i in range(duration//FPS))
             for _,a,b in edges:
                 ticks.update((math.ceil(a*FPS/RATE),math.ceil(b*FPS/RATE)))
             ticks=sorted(k for k in ticks if 0<=k<frames)
@@ -470,7 +563,7 @@ def render(source,plan,teaching,script,srt):
             if out.stat().st_size<=MAX_MEDIA:
                 qa=verify_media(out,plan,pcm,references)
                 qa["keyframes"]=len(keys)
-                qa["answer_seconds"]=3
+                qa["answer_seconds"]=qa["rhythm"]["answer_seconds"]
                 qa["highlight_alignment"]="source_envelope_estimate"
                 qa["layout_center"]=CX
                 qa["static_scene"]=True

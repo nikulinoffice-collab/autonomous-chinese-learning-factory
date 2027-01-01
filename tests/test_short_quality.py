@@ -41,6 +41,8 @@ def test_render_dynamic_frames(tmp_path):
     assert 0<len(media)<=q.MAX_MEDIA
     assert qa["frame_alignment"]==qa["audio_alignment"]==qa["decode"]=="pass"
     assert qa["hook_voiced"] and qa["keyframes"]>=80 and qa["voice_segments"]>=4
+    assert qa["rhythm"]["minimum_speech_gap"]>=.6
+    assert qa["quiet_pause_windows"]>0 and qa["max_pause_rms"]<=.015
 
 def test_question_hook_preferred_over_greeting():
     t,lines,srt=source()
@@ -60,10 +62,11 @@ def test_centered_scene_and_exact_countdown():
     bg=q.backdrop(p)
     assert q.LEFT+q.RIGHT==q.W
     c=next(e for e in p["events"] if e["role"]=="challenge")
-    start=c["frames"]-q.COUNTDOWN
+    duration=c["pause_frames"]
+    start=c["frames"]-duration
     assert start>=q.voiced_frames(c["clip"]) if c["clip"] else start==0
     assert q.countdown(c,start-1) is None
-    assert [q.countdown(c,start+i*q.FPS) for i in range(3)]==[3,2,1]
+    assert [q.countdown(c,start+i*q.FPS) for i in range(duration//q.FPS)]==list(range(duration//q.FPS,0,-1))
     assert q.countdown(c,c["frames"]) is None
     e=next(e for e in p["events"] if e["role"]=="speak")
     # Scenery in the upper stage (above both actors) never changes.
@@ -84,3 +87,20 @@ def test_source_envelope_hanzi_highlight():
         frame=(a+b)*q.FPS//(2*q.RATE)
         assert q.active_character(edges,frame)==i
     assert q.character_edges("你好",np.zeros(q.RATE))==()
+
+def test_natural_rhythm_and_density():
+    import copy
+    import pytest
+    t,lines,srt=source()
+    p=q.select(1,"a"*64,t,lines,srt)
+    assert 30<=p["duration"]<=45 and len(p["cards"])<=3
+    assert all(e["frames"]>=q.voiced_frames(e["clip"])+e["pause_frames"]
+               for e in p["events"] if e["clip"])
+    assert all(e["pause_frames"]>=q.FPS for e in p["events"] if e["role"]=="speak")
+    assert all(e["pause_frames"]>=4*q.FPS for e in p["events"] if e["role"]=="challenge")
+    assert p["cards"][-1]["gloss"][-1]!="?"
+    broken=copy.deepcopy(p)
+    e=next(e for e in broken["events"] if e["role"]=="speak")
+    e["frames"]-=e["pause_frames"]
+    broken["frames"]=sum(e["frames"] for e in broken["events"])
+    with pytest.raises(ValueError):q.verify_rhythm(broken)
