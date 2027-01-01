@@ -8,3 +8,5 @@
 - Current limitations: no separately rendered 1080p profile, no full stroke animation/lip sync, no manual-edit related-video API, no newly generated voice hook, no guarantee every lesson yields a short. Live quality and resource use must be confirmed before treating the whole plan as complete. No paid resources. 
 
 The local QA fixture exercises actual FFmpeg encoding, complete decode, reference-frame alignment, audio correlation and the media-size cap. Quiz prompts allow two seconds before the answer; listening cards reveal the approved transcript after playback. The grammar intro uses the existing verified rule when available.
+
+Live verification: first actual Short rendered from the approved lesson #1: portrait 720x1280, 25 fps, 25 seconds, 181834 bytes. Decode, audio and frame alignment passed. A PostgreSQL MIME Base64 line-wrap was detected on the first upload attempt; canonical unwrapped Base64 is returned by the worker RPC without regenerating the video.

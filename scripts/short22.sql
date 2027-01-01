@@ -89,7 +89,7 @@ begin
    update lesson_private.short22_control set task_lease=s.lease where id;
    update lesson_private.short22_jobs set retry=now()+interval '30 minutes' where n=j.n;
    return (to_jsonb(j)-'media')||jsonb_build_object('kind',case when h is not null then 'metrics' else 'work' end,
-      'milestone',h,'payload',case when j.state in ('verified','uploading') then encode(j.media,'base64') end,
+      'milestone',h,'payload',case when j.state in ('verified','uploading') then replace(encode(j.media,'base64'),chr(10),'') end,
       'last_slot',(select max(slot) from lesson_private.short22_jobs),
       'recent',(select coalesce(jsonb_agg(x),'[]'::jsonb) from (select plan->>'fingerprint' as fingerprint from lesson_private.short22_jobs where plan is not null order by n desc limit 40) x),
       'observations',(select coalesce(jsonb_agg(x),'[]'::jsonb) from (select q.plan->>'format' as format,m1.payload->'analytics'->'averageViewPercentage' as retention
