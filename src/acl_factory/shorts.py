@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
-from . import short_render as render
+from . import short_quality as render
 from .recovery import request, validate
 
 NY=ZoneInfo("America/New_York")
@@ -145,6 +145,26 @@ def tick(yt,store,lease,publisher_guard):
             return False
         state=job["state"]
         guard()
+        if job.get("replace_requested"):
+            # Never reset the database until the actual old upload is verified
+            # private and unscheduled. Keep that upload as a private audit copy.
+            info=client.inspect(job["video"])
+            marker=f"Mandarin Minutes · Short for lesson #{job['n']}\n"
+            if not info["snippet"]["description"].startswith(marker) or info["status"].get("privacyStatus")!="private":
+                raise ShortError("replacement_identity")
+            if info["status"].get("publishAt"):
+                guard()
+                status=info["status"]
+                keep={k:status[k] for k in ("license","embeddable","publicStatsViewable","selfDeclaredMadeForKids") if k in status}
+                client.call("PUT","/youtube/v3/videos?part=status",dict(id=job["video"],status=dict(
+                    keep,privacyStatus="private",containsSyntheticMedia=True)))
+            final=client.inspect(job["video"])["status"]
+            if final.get("privacyStatus")!="private" or final.get("publishAt"):
+                raise ShortError("replacement_still_scheduled")
+            if not call("short22_replace",video=job["video"],remote_private=True,remote_unscheduled=True).get("ok"):
+                raise ShortError("replacement_receipt")
+            print("Short22 replacement cancelled old schedule",job["n"],job["video"],flush=True)
+            return True
         if job["kind"]=="metrics":
             outcome=observe(client,job)
             if not call("short22_metric",milestone=job["milestone"],value=outcome).get("ok"):
@@ -213,7 +233,7 @@ def tick(yt,store,lease,publisher_guard):
             try:
                 # A lost resumable session is never silently replaced. Bounded retries
                 # of other failures cannot block the primary course.
-                if job["kind"]=="work" and (permanent or job.get("attempts",0)>=5):
+                if job["kind"]=="work" and not job.get("replace_requested") and (permanent or job.get("attempts",0)>=5):
                     save(state="held",error=code)
                 else:
                     save(state="defer",error=code)

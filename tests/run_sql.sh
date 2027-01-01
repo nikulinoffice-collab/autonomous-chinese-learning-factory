@@ -65,5 +65,5 @@ check "${twice[@]}" tests/restart20_after.sql
 check "${twice[@]}" scripts/restart_course_20_undo.sql tests/restart20_undone.sql
 check "${twice[@]}" scripts/advert_cache_20.sql tests/advert_cache_20.sql
 check "${twice[@]}" scripts/advert_cache_20.sql scripts/growth22.sql tests/growth22.sql
-check "${twice[@]}" scripts/advert_cache_20.sql scripts/growth22.sql scripts/short22.sql scripts/short22_owner.sql tests/short22.sql
+check "${twice[@]}" scripts/advert_cache_20.sql scripts/growth22.sql scripts/short22.sql scripts/short22_owner.sql scripts/short22_quality.sql tests/short22.sql
 echo "all migrations and $((ran + 9)) SQL checks passed"

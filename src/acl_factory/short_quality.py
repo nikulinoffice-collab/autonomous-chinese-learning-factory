@@ -1,0 +1,329 @@
+"""V2 portrait mini-lessons: an animated stage and a spoken retrieval exercise.
+
+The original verified MP4/SRT/script are the only speech and linguistic sources.
+No LLM/TTS/network access. A small original procedural music bed costs no quota.
+"""
+import math
+import re
+import shutil
+import tempfile
+import wave
+from pathlib import Path
+from statistics import median
+
+import numpy as np
+from PIL import Image, ImageDraw
+
+from . import art, short_render as base
+
+W,H,FPS,RATE=base.W,base.H,base.FPS,base.RATE
+MAX_MEDIA=base.MAX_MEDIA
+NoCandidate=base.NoCandidate
+hash_bytes=base.hash_bytes
+
+INK="#14233D"
+DARK="#10213B"
+LIGHT="#FFF8EC"
+ACCENT="#FFD36A"
+MINT="#7AE8C7"
+PINK="#FF8677"
+
+def english_rows(script,srt):
+    caps=base.captions(srt)
+    result={}
+    for i,x in enumerate(script):
+        if x.get("hidden") or x.get("speaker") not in ("orpheus","luna") or "advert" in x.get("direction","").lower():
+            continue
+        a,b=(round(float(x[k])*1000) for k in ("start","speech_end"))
+        text=x["spoken"]
+        if caps.get((a,b))==[text] and 300<=b-a<=5500 and not base.HAN.search(text):
+            result.setdefault(text,dict(index=i,start_ms=a,end_ms=b,text=text,speaker=x["speaker"]))
+    return result
+
+def voiced_frames(clip):
+    return math.ceil((clip["end_ms"]-clip["start_ms"])*FPS/1000)
+
+def timeline(candidate,english):
+    cards=candidate["cards"]
+    events=[]
+    def add(role,row,clip=None,minimum=0,tail=0):
+        frames=max(minimum,voiced_frames(clip)+tail if clip else 0)
+        if frames:
+            events.append(dict(role=role,row=row,frames=frames,clip=clip))
+    first=cards[0]
+    # The first frame already gives the actual educational question or phrase.
+    # Never require a new spoken hook; use the approved English translation.
+    hook=english.get(first["gloss"])
+    if hook:
+        add("hook",0,hook,minimum=38,tail=7)
+    for i,row in enumerate(cards):
+        add("speak",i,row,minimum=42,tail=12)
+        translation=english.get(row["gloss"])
+        if translation and (i or not hook):
+            add("translation",i,translation,minimum=28,tail=5)
+        else:
+            add("translation",i,minimum=21)
+    # Recall the first line without exposing the answer; then play its exact
+    # recorded pronunciation. If short, review a second distinct line as well.
+    def recall(i):
+        row=cards[i]
+        prompt=english.get(row["gloss"])
+        add("challenge",i,prompt,minimum=65,tail=48)
+        add("reveal",i,row,minimum=49,tail=15)
+    recall(0)
+    if sum(e["frames"] for e in events)<19*FPS and len(cards)>1:
+        recall(1)
+    add("outro",0,minimum=30)
+    total=sum(e["frames"] for e in events)
+    if not 20*FPS<=total<=45*FPS:
+        return None
+    return dict(candidate,version=2,style="animated-stage-v2",events=events,
+                frames=total,duration=total/FPS,hook_voiced=bool(hook))
+
+def candidates(n,sha,teaching,script,srt):
+    en=english_rows(script,srt)
+    return [v for x in base.plans(n,sha,teaching,script,srt) if (v:=timeline(x,en))]
+
+def select(n,sha,teaching,script,srt,recent=(),observations=()):
+    seen={x.get("fingerprint") for x in recent}
+    choices=[x for x in candidates(n,sha,teaching,script,srt) if x["fingerprint"] not in seen]
+    if not choices:
+        raise NoCandidate("no eligible animated lesson")
+    scores={}
+    for x in observations:
+        value=x.get("retention")
+        if type(value) in (float,int) and math.isfinite(value) and 0<=value<=300:
+            scores.setdefault(x.get("format"),[]).append(value)
+    eligible={k:median(v) for k,v in scores.items() if len(v)>=5}
+    rotation=base.FORMATS[(n-1)%len(base.FORMATS):]+base.FORMATS[:(n-1)%len(base.FORMATS)]
+    prefer="dialogue" if n==1 else (max(eligible,key=eligible.get) if len(eligible)>=2 and n%3 else rotation[0])
+    return min(choices,key=lambda x:(x["format"]!=prefer,not x["hook_voiced"],abs(x["duration"]-26),
+                                     rotation.index(x["format"]),x["cards"][0]["index"]))
+
+def verify_plan(plan,teaching,script,srt):
+    if plan not in candidates(plan["n"],plan["source_sha"],teaching,script,srt):
+        raise ValueError("animated plan source mismatch")
+    if plan["llm_tokens"] or plan["tts_chars"] or not 20<=plan["duration"]<=45:
+        raise ValueError("animated plan budget")
+    if sum(x["frames"] for x in plan["events"])!=plan["frames"]:
+        raise ValueError("animated timeline")
+
+def text(d,s,y,size=35,min_size=23,height=90,color=LIGHT,bold=True,width=510):
+    base.block(d,s,y,size,min_size,height,color,bold,width)
+
+def theme(topic):
+    votes={k:0 for k in art.PLACES}
+    for word in re.findall("[a-z]+",topic.lower()):
+        place=art.PLACE.get(word) or art.PLACE.get(word.removesuffix("s"))
+        if place: votes[place]+=1
+    best=max(votes,key=votes.get)
+    return best if votes[best] else "park"
+
+def backdrop(plan):
+    im=Image.new("RGB",(W,H),DARK)
+    d=ImageDraw.Draw(im)
+    for y in range(H):
+        t=y/H
+        d.line((0,y,W,y),fill=(int(15+14*t),int(31+15*t),int(55+21*t)))
+    d.ellipse((-260,10,430,700),fill="#193A51")
+    d.ellipse((360,700,1050,1390),fill="#193B48")
+    # Keep all essential content clear of the right-side and bottom Shorts UI.
+    d.rounded_rectangle((36,116,590,158),21,fill="#253D57")
+    art.logo(d,47,114)
+    text(d,"MANDARIN MINUTES",123,23,19,30,ACCENT,width=400)
+    d.rounded_rectangle((36,744,590,1056),30,fill=LIGHT)
+    d.rounded_rectangle((52,1080,574,1090),5,fill="#344B60")
+    return im
+
+def stage(plan,event,idx,local,total,bg,clip):
+    row=plan["cards"][event["row"]]
+    role=event["role"]
+    im=bg.copy()
+    d=ImageDraw.Draw(im)
+    frac=local/max(1,event["frames"])
+    global_frac=total/max(1,plan["frames"])
+    if role=="hook":
+        header="Can you say this in Chinese?"
+    elif role=="challenge":
+        header="YOUR TURN"
+    elif role=="reveal":
+        header="Here is the answer"
+    elif role=="outro":
+        header="Keep practising"
+    else:
+        header=plan["topic"] if idx<2 else ("Listen and follow" if role=="speak" else "What it means")
+    text(d,header,178,42,27,118,LIGHT)
+    # Portrait stage, cinematic push-in and parallax. Actors use the existing
+    # hand-drawn poses; movement is driven by the source audio envelope.
+    scene=art.scene(theme(plan["topic"]))
+    zoom=1.02+.055*math.sin(math.pi*frac)
+    sw,sh=scene.size
+    cropw,croph=round(sw/zoom),round(sh/zoom)
+    x0=max(0,min(sw-cropw,round((sw-cropw)*(0.5+.25*math.sin(total/30)))))
+    y0=(sh-croph)//2
+    panel=scene.crop((x0,y0,x0+cropw,y0+croph)).resize((554,430),Image.Resampling.BICUBIC)
+    mask=Image.new("L",panel.size,0)
+    ImageDraw.Draw(mask).rounded_rectangle((0,0,553,429),28,fill=255)
+    im.paste(panel,(36,300),mask)
+    d=ImageDraw.Draw(im)
+    active=event["row"]%2
+    # Dialogue speaker changes, and the listener blinks/nods in response.
+    if role in ("hook","translation","challenge") and event["clip"]:
+        active=int(event["clip"].get("speaker")=="luna")
+    speech=0
+    if clip is not None:
+        a=local*RATE//FPS
+        z=clip[a:a+RATE//12]
+        if len(z):
+            speech=min(3,max(0,int(np.sqrt(np.mean(z.astype(float)**2))/1000)))
+    for i,x in enumerate((185,439)):
+        focused=i==active
+        bob=round(4*math.sin(total/8+i)+ (3*math.sin(local/3) if focused and speech else 0))
+        size=242 if focused else 204
+        art.place(im,bool(i),x,712+bob,size,mouth=speech if focused else 0,
+                  blink=(total+i*23)%97<4,wave=role=="outro",happy=role=="reveal" and focused)
+    d=ImageDraw.Draw(im)
+    # Active speaker indicator and progress rail; no fake word-level timing.
+    d.rounded_rectangle((66 if active==0 else 321,686,298 if active==0 else 553,712),13,
+                        fill="#152C43")
+    d.ellipse((80 if active==0 else 335,693,91 if active==0 else 346,704),fill=MINT if speech else ACCENT)
+    d.text((182 if active==0 else 437,699),"SPEAKING" if speech else "LISTEN",font=art.font(17),
+           fill=LIGHT,anchor="mm")
+    if role=="challenge":
+        text(d,row["gloss"],772,44,26,135,INK)
+        text(d,"Say it aloud",935,35,25,70,"#006D64")
+        left=max(0,math.ceil((event["frames"]-local)/FPS))
+        d.rounded_rectangle((64,1016,556,1030),7,fill="#E4DCCB")
+        if frac<1: d.rounded_rectangle((64,1016,64+max(14,round(492*(1-frac))),1030),7,fill="#E68B26")
+    elif role=="hook":
+        text(d,row["gloss"],786,44,26,180,INK)
+        text(d,"Listen for the answer",988,26,21,50,"#006D64")
+    elif role=="outro":
+        text(d,"Full lesson "+str(plan["n"]),803,43,29,100,INK)
+        text(d,"Mandarin Minutes",929,32,25,80,"#006D64")
+    else:
+        # Keep the approved caption exact, visible, and large. Listening
+        # variants reveal after the audio; quiz answer only on reveal.
+        hide=plan["format"]=="listening" and role=="speak"
+        text(d,"Listen closely" if hide else row["hanzi"],765,63,34,132,INK)
+        if not hide:
+            text(d,row["pinyin"],905,34,23,65,"#006D64",False)
+            text(d,row["gloss"],978,28,21,72,INK,False)
+        if role=="reveal":
+            d.rounded_rectangle((45,754,581,1047),24,outline="#008058",width=4)
+    if global_frac>0:
+        d.rounded_rectangle((52,1080,52+max(10,round(522*global_frac)),1090),5,fill=MINT)
+    return im
+
+def music(total):
+    # Original quiet plucked motif (no third-party recording or rights issue).
+    out=np.zeros(total,dtype=np.float32)
+    scale=(57,64,69,71,64,62,69,64)
+    for i,offset in enumerate(range(0,total,int(RATE*.48))):
+        length=min(total-offset,int(RATE*.36))
+        t=np.arange(length)/RATE
+        a=2*np.pi*440*(2**((scale[i%len(scale)]-69)/12))*t
+        env=np.minimum(1,t*100)*np.exp(-t/.11)*np.minimum(1,(length-1-np.arange(length))/300)
+        out[offset:offset+length]+=.009*(np.sin(a)+.21*np.sin(2*a))*env
+    return out
+
+def verify_media(path,plan,pcm,samples):
+    import json,subprocess
+    info=json.loads(subprocess.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(path)],timeout=12))
+    v=[x for x in info["streams"] if x["codec_type"]=="video"]
+    a=[x for x in info["streams"] if x["codec_type"]=="audio"]
+    if len(v)!=1 or len(a)!=1 or (v[0]["width"],v[0]["height"],v[0]["codec_name"],v[0]["r_frame_rate"])!=(W,H,"h264","25/1") or a[0]["codec_name"]!="aac":
+        raise ValueError("animated media format")
+    if abs(float(info["format"]["duration"])-plan["duration"])>.15 or not 1<=path.stat().st_size<=MAX_MEDIA:
+        raise ValueError("animated media size")
+    base.ffmpeg(["-xerror","-threads","1","-i",str(path),"-map","0:v:0","-f","null","-"],timeout=25)
+    heard=base.ffmpeg(["-i",str(path),"-map","0:a:0","-ac","1","-ar",str(RATE),"-f","s16le","pipe:1"],timeout=15)
+    actual=np.frombuffer(heard,dtype="<i2").astype(float)
+    expected=np.frombuffer(pcm,dtype="<i2").astype(float)
+    if abs(len(actual)-len(expected))>RATE//5:
+        raise ValueError("animated audio length")
+    at=0
+    voiced=0
+    for event in plan["events"]:
+        if event["clip"]:
+            start=at*RATE//FPS
+            count=round((event["clip"]["end_ms"]-event["clip"]["start_ms"])*RATE/1000)
+            x,y=expected[start:start+count],actual[start:start+count]
+            if len(x)!=len(y) or len(x)<100 or min(np.std(x),np.std(y))<10 or np.corrcoef(x,y)[0,1]<.80:
+                raise ValueError("animated source audio alignment")
+            voiced+=1
+        at+=event["frames"]
+    if voiced<3:
+        raise ValueError("animated voice count")
+    filt="select="+"+".join(f"eq(n\\,{frame})" for frame,_ in samples)+",scale=90:160"
+    data=base.ffmpeg(["-threads","1","-i",str(path),"-map","0:v:0","-vf",filt,"-vsync","0",
+                      "-pix_fmt","rgb24","-f","rawvideo","pipe:1"],timeout=25)
+    unit=90*160*3
+    if len(data)!=len(samples)*unit: raise ValueError("animated frame samples")
+    for i,(_,ref) in enumerate(samples):
+        frame=np.frombuffer(data[i*unit:(i+1)*unit],dtype=np.uint8).reshape((160,90,3)).astype(np.int16)
+        if np.mean(np.abs(frame-ref))>19: raise ValueError("animated frame alignment")
+    return dict(width=W,height=H,fps=FPS,duration=plan["duration"],bytes=path.stat().st_size,
+                decode="pass",audio_alignment="pass",frame_alignment="pass",style=plan["style"],
+                voice_segments=voiced,hook_voiced=plan["hook_voiced"],visual_samples=len(samples))
+
+def render(source,plan,teaching,script,srt):
+    verify_plan(plan,teaching,script,srt)
+    if shutil.disk_usage(Path(source).parent).free<80*1024**2: raise OSError("short temporary space")
+    with tempfile.TemporaryDirectory() as tmp:
+        root=Path(tmp)
+        total=plan["frames"]*RATE//FPS
+        audio=music(total)
+        bg=backdrop(plan)
+        cache={}
+        keys=[]
+        references=[]
+        at=0
+        for i,event in enumerate(plan["events"]):
+            clip=None
+            if event["clip"]:
+                row=event["clip"]
+                key=(row["start_ms"],row["end_ms"])
+                if key not in cache:
+                    cache[key]=np.frombuffer(base.audio_clip(source,row),dtype="<i2").copy()
+                clip=cache[key]
+                pos=at*RATE//FPS
+                value=clip.astype(np.float32)/32768
+                ramp=min(120,len(value)//2)
+                if ramp:
+                    value[:ramp]*=np.linspace(0,1,ramp)
+                    value[-ramp:]*=np.linspace(1,0,ramp)
+                audio[pos:pos+len(value)]=audio[pos:pos+len(value)]*.25+value
+            frames=event["frames"]
+            # Update motion at 8.33 Hz, output at 25 FPS. Render at most 376 keyframes.
+            ticks=list(range(0,frames,3))
+            mid=ticks[len(ticks)//2]
+            for j,k in enumerate(ticks):
+                im=stage(plan,event,i,k,at+k,bg,clip)
+                name=f"f{len(keys):04d}.jpg"
+                im.save(root/name,quality=89,subsampling=0)
+                count=(ticks[j+1] if j+1<len(ticks) else frames)-k
+                keys.append((name,count))
+                if k==mid:
+                    references.append((at+k+count//2,np.asarray(im.resize((90,160)),dtype=np.int16)))
+            at+=frames
+        if at!=plan["frames"] or len(keys)<80:
+            raise ValueError("animated keyframe count")
+        pcm=(np.clip(audio,-.94,.94)*32767).astype("<i2").tobytes()
+        with wave.open(str(root/"audio.wav"),"wb") as w:
+            w.setparams((1,2,RATE,0,"NONE","not compressed"))
+            w.writeframes(pcm)
+        (root/"frames.txt").write_text("".join(f"file '{name}'\nduration {n/FPS:.2f}\n" for name,n in keys)
+                                       +f"file '{keys[-1][0]}'\n")
+        out=root/"short.mp4"
+        for crf,rate in ((26,"245k"),(31,"180k")):
+            base.ffmpeg(["-f","concat","-safe","1","-i",str(root/"frames.txt"),"-i",str(root/"audio.wav"),
+                         "-map","0:v:0","-map","1:a:0","-r",str(FPS),"-t",str(plan["duration"]),
+                         "-c:v","libx264","-preset","veryfast","-threads","1","-pix_fmt","yuv420p",
+                         "-crf",str(crf),"-maxrate",rate,"-bufsize","400k","-c:a","aac","-b:a","56k",
+                         "-movflags","+faststart",str(out)],timeout=70)
+            if out.stat().st_size<=MAX_MEDIA:
+                qa=verify_media(out,plan,pcm,references)
+                qa["keyframes"]=len(keys)
+                return out.read_bytes(),qa
+        raise NoCandidate("animated storage cap")
