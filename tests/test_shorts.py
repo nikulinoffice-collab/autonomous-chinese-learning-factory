@@ -57,3 +57,17 @@ def test_metadata_and_slot():
     at=shorts.next_slot(datetime(2027,1,1,23,tzinfo=timezone.utc),None)
     assert at.astimezone(shorts.NY).hour==12
     assert at.astimezone(shorts.NY).day==2
+
+def test_end_to_end_local_renderer(tmp_path):
+    import subprocess
+    t,lines,srt=fixture()
+    plan=s.select(1,"a"*64,t,lines,srt)
+    source=tmp_path/"source.mp4"
+    # Synthetic deterministic tone is only a unit-test fixture, not a lesson asset.
+    subprocess.run(["ffmpeg","-v","error","-y","-f","lavfi","-i","color=size=320x180:rate=25:duration=12",
+                    "-f","lavfi","-i","sine=frequency=440:sample_rate=24000:duration=12","-t","12",
+                    "-c:v","libx264","-c:a","aac",str(source)],check=True,timeout=25)
+    media,qa=s.render(source,plan,t,lines,srt)
+    assert 0<len(media)<=s.MAX_MEDIA
+    assert qa["frame_alignment"]==qa["audio_alignment"]==qa["decode"]=="pass"
+    assert qa["duration"]==plan["duration"]

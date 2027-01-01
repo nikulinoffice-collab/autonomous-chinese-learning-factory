@@ -94,7 +94,9 @@ def frame_count(row, minimum):
 
 def make_plan(n, sha, topic, fmt, rows):
     minimum=200 if len(rows)==2 else 125
-    cards=[dict(row,frames=frame_count(row,minimum)) for row in rows]
+    cards=[dict(row,frames=max(frame_count(row,minimum),
+                 math.ceil((row["end_ms"]-row["start_ms"])*FPS/1000)+75) if fmt=="quiz" else frame_count(row,minimum))
+           for row in rows]
     total=50+75+sum(x["frames"] for x in cards)
     if not 20*FPS<=total<=45*FPS:
         return None
@@ -253,7 +255,7 @@ def portrait(plan, role, row=None, mouth=0, turn=0):
     d.rounded_rectangle((36,250,590,880),32,fill=art.WHITE,outline=art.INK,width=3)
     if role=="intro":
         block(d,HOOKS[plan["format"]],300,48,32,220,art.INK)
-        block(d,plan["topic"],545,36,26,220,art.TEAL)
+        block(d,plan.get("rule",plan["topic"]),545,36,24,220,art.TEAL)
     elif role=="outro":
         block(d,"Keep practising!",320,48,34,170,art.INK)
         block(d,f"Watch full lesson #{plan['n']} on Mandarin Minutes",515,36,24,240,art.TEAL)
@@ -262,11 +264,12 @@ def portrait(plan, role, row=None, mouth=0, turn=0):
         if plan["format"]=="quiz" and role=="prompt":
             status="Say it in Chinese"
         block(d,status,278,34,25,70,art.TEAL)
-        hidden=role=="prompt"
+        hidden=role=="prompt" or (plan["format"]=="listening" and role=="speak")
         block(d,row["hanzi"] if not hidden else "?",373,76,38,235,art.INK)
         if not hidden:
             block(d,row["pinyin"],615,37,24,115,art.BLUE,bold=False)
-        block(d,row["gloss"],746,33,23,125,art.INK,bold=False)
+        if plan["format"]!="listening" or role!="speak":
+            block(d,row["gloss"],746,33,23,125,art.INK,bold=False)
     # Retain the original fox and rabbit. Use modest speaking pose changes,
     # not a claim of phoneme-perfect lip synchronization.
     art.place(im,False,180,1110,174,mouth=mouth if turn%2==0 else 0)
@@ -290,7 +293,7 @@ def audio_clip(source, row):
     return data[:expected].ljust(expected,b"\0")
 
 
-def verify_media(path, plan, pcm):
+def verify_media(path, plan, pcm, segments, root):
     import numpy as np
     raw=subprocess.check_output(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(path)],timeout=12)
     info=json.loads(raw)
@@ -313,8 +316,8 @@ def verify_media(path, plan, pcm):
         raise ValueError("portrait audio length")
     at=50
     for row in plan["cards"]:
-        # For a quiz/listening prompt, the first second is silence.
-        start=(at+(25 if plan["format"]=="quiz" else 0))*RATE//FPS
+        # A quiz gives the learner two seconds before the recorded answer.
+        start=(at+(50 if plan["format"]=="quiz" else 0))*RATE//FPS
         count=round((row["end_ms"]-row["start_ms"])*RATE/1000)
         x=a[start:start+count]
         y=b[start:start+count]
@@ -323,8 +326,26 @@ def verify_media(path, plan, pcm):
         if float(np.corrcoef(x,y)[0,1])<.80:
             raise ValueError("portrait audio alignment")
         at+=row["frames"]
+    # Inspect one decoded frame in the middle of every planned card/pose.
+    # This catches a bad concat time base or a visual cue sliding into another card.
+    samples=[]
+    offset=0
+    for name,frames in segments:
+        samples.append((offset+frames//2,name))
+        offset+=frames
+    filters="select="+ "+".join(f"eq(n\\,{frame})" for frame,_ in samples)+",scale=90:160"
+    data=ffmpeg(["-threads","1","-i",str(path),"-map","0:v:0","-vf",filters,
+                 "-vsync","0","-pix_fmt","rgb24","-f","rawvideo","pipe:1"],timeout=25)
+    unit=90*160*3
+    if len(data)!=len(samples)*unit:
+        raise ValueError("portrait frame count")
+    for i,(_,name) in enumerate(samples):
+        reference=np.asarray(Image.open(root/name).convert("RGB").resize((90,160)),dtype=np.int16)
+        actual=np.frombuffer(data[i*unit:(i+1)*unit],dtype=np.uint8).reshape((160,90,3)).astype(np.int16)
+        if np.mean(np.abs(reference-actual))>18:
+            raise ValueError("portrait frame alignment")
     return dict(width=W,height=H,fps=FPS,duration=plan["duration"],bytes=path.stat().st_size,
-                audio_alignment="pass",decode="pass")
+                audio_alignment="pass",frame_alignment="pass",decode="pass")
 
 
 def render(source, plan, teaching, script, srt):
@@ -350,7 +371,7 @@ def render(source, plan, teaching, script, srt):
         for i,row in enumerate(plan["cards"]):
             clip=audio_clip(source,row)
             speech=math.ceil(len(clip)/2*FPS/RATE)
-            prompt=25 if plan["format"]=="quiz" else 0
+            prompt=50 if plan["format"]=="quiz" else 0
             if prompt:
                 add("prompt",prompt,row,turn=i)
             # One speech pose and one listening pose, both custom portrait cards.
@@ -372,6 +393,6 @@ def render(source, plan, teaching, script, srt):
                      "-crf",str(crf),"-maxrate","160k","-bufsize","320k","-c:a","aac","-b:a","48k",
                      "-movflags","+faststart",str(out)],timeout=55)
             if out.stat().st_size<=MAX_MEDIA:
-                qa=verify_media(out,plan,bytes(audio))
+                qa=verify_media(out,plan,bytes(audio),segments,root)
                 return out.read_bytes(),qa
         raise NoCandidate("short storage cap")
