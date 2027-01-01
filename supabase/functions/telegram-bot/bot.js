@@ -137,6 +137,15 @@ export function panel(p,cmd,s){
     if(cmd==='storage') return 'Supabase · '+(p.bytes/1e6).toFixed(1)+' МБ объектов. База · '+(s.database/1e6).toFixed(1)+' МБ. Автоудаление выключено.';
     if(cmd==='health') state.push('Производство · '+s.stage,...diagnostics(s),'Aura (лимит фабрики) · '+s.aura_reserved_today+'/3400');
     if(['queue','published'].includes(cmd)) state.push(...(p.items||[]).filter(x=>(x.state==='published')===(cmd==='published')).map(x=>'№ '+x.n+' · '+x.state+' '+(x.slot||'')+(x.state==='published'?' https://youtu.be/'+x.video:'')),'До 20 последних выпусков');
+    if(cmd==='analytics' && p.growth22){
+        const g=p.growth22;
+        state.push('STEP 22 · '+(g.enabled?'включён':'выключен'),
+            'Навигация · '+(g.navigation??0),
+            'Показы · '+(g.reach_status||'ожидаются'),
+            ...(g.reach||[]).slice(0,5).map(x=>'№ '+x.n+' · '+x.day+' · показы '+x.impressions+' · CTR '+(x.ctr??'—')+(x.ctr==null?'':'%')),
+            ...(g.samples||[]).slice(0,5).map(x=>'№ '+x.n+' · контроль '+x.milestone+' ч · просмотры '+(x.payload?.counts?.viewCount??'—')),
+            ...(g.error?['Последняя ошибка роста · '+g.error]:[]));
+    }
     if(['analytics','monetization'].includes(cmd)){
         state.push('Подписчики · '+(st.subscriberCount??'—')+' · просмотры '+(st.viewCount??'—'));
         if(cmd==='monetization') state.push('Реклама · ориентир 1000 подписчиков. Зачтённые часы и допуск проверяйте в YouTube Studio.');

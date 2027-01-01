@@ -31,6 +31,6 @@ def test_playlist_reuses_owned_public_list():
 
 def test_optional_failure_does_not_escape():
     yt=Mock(report={})
-    with patch.object(growth,"request",side_effect=[{"task":{"key":"reach","kind":"reach"}},RuntimeError()]),patch.object(growth,"reach",side_effect=RuntimeError()):
+    with patch.object(growth,"request",side_effect=[{"kind":"reach"},RuntimeError()]),patch.object(growth,"reach",side_effect=RuntimeError()):
         growth.tick(yt,Mock(),"lease",Mock())
     assert yt.report["growth22"]["status"]=="deferred"
