@@ -3,6 +3,8 @@
 The original verified MP4/SRT/script are the only speech and linguistic sources.
 No LLM/TTS/network access. A small original procedural music bed costs no quota.
 """
+import base64
+import io
 import math
 import re
 import shutil
@@ -54,6 +56,10 @@ def timeline(candidate,english):
     # The first frame already gives the actual educational question or phrase.
     # Never require a new spoken hook; use the approved English translation.
     hook=english.get(first["gloss"])
+    if candidate["format"]=="grammar":
+        hook=english.get(candidate.get("rule"))
+        if not hook:
+            return None
     if hook:
         add("hook",0,hook,minimum=38,tail=7)
     for i,row in enumerate(cards):
@@ -97,7 +103,9 @@ def select(n,sha,teaching,script,srt,recent=(),observations=()):
     eligible={k:median(v) for k,v in scores.items() if len(v)>=5}
     rotation=base.FORMATS[(n-1)%len(base.FORMATS):]+base.FORMATS[:(n-1)%len(base.FORMATS)]
     prefer="dialogue" if n==1 else (max(eligible,key=eligible.get) if len(eligible)>=2 and n%3 else rotation[0])
-    return min(choices,key=lambda x:(x["format"]!=prefer,not x["hook_voiced"],abs(x["duration"]-26),
+    def question_hook(x):
+        return x["hook_voiced"] and x["cards"][0]["gloss"].rstrip().endswith("?")
+    return min(choices,key=lambda x:(x["format"]!=prefer,not question_hook(x),not x["hook_voiced"],abs(x["duration"]-26),
                                      rotation.index(x["format"]),x["cards"][0]["index"]))
 
 def verify_plan(plan,teaching,script,srt):
@@ -143,7 +151,7 @@ def stage(plan,event,idx,local,total,bg,clip):
     frac=local/max(1,event["frames"])
     global_frac=total/max(1,plan["frames"])
     if role=="hook":
-        header="Can you say this in Chinese?"
+        header="Chinese grammar in action" if plan["format"]=="grammar" else "Can you say this in Chinese?"
     elif role=="challenge":
         header="YOUR TURN"
     elif role=="reveal":
@@ -158,9 +166,10 @@ def stage(plan,event,idx,local,total,bg,clip):
     scene=art.scene(theme(plan["topic"]))
     zoom=1.02+.055*math.sin(math.pi*frac)
     sw,sh=scene.size
-    cropw,croph=round(sw/zoom),round(sh/zoom)
+    cropw=round(sw/zoom)
+    croph=min(sh,round(cropw*430/554))
     x0=max(0,min(sw-cropw,round((sw-cropw)*(0.5+.25*math.sin(total/30)))))
-    y0=(sh-croph)//2
+    y0=max(0,min(sh-croph,round((sh-croph)*.68)))
     panel=scene.crop((x0,y0,x0+cropw,y0+croph)).resize((554,430),Image.Resampling.BICUBIC)
     mask=Image.new("L",panel.size,0)
     ImageDraw.Draw(mask).rounded_rectangle((0,0,553,429),28,fill=255)
@@ -196,7 +205,8 @@ def stage(plan,event,idx,local,total,bg,clip):
         d.rounded_rectangle((64,1016,556,1030),7,fill="#E4DCCB")
         if frac<1: d.rounded_rectangle((64,1016,64+max(14,round(492*(1-frac))),1030),7,fill="#E68B26")
     elif role=="hook":
-        text(d,row["gloss"],786,44,26,180,INK)
+        hook_text=event["clip"]["text"] if event["clip"] else row["gloss"]
+        text(d,hook_text,768,44,25,206,INK)
         text(d,"Listen for the answer",988,26,21,50,"#006D64")
     elif role=="outro":
         text(d,"Full lesson "+str(plan["n"]),803,43,29,100,INK)
@@ -205,7 +215,10 @@ def stage(plan,event,idx,local,total,bg,clip):
         # Keep the approved caption exact, visible, and large. Listening
         # variants reveal after the audio; quiz answer only on reveal.
         hide=plan["format"]=="listening" and role=="speak"
-        text(d,"Listen closely" if hide else row["hanzi"],765,63,34,132,INK)
+        # A restrained subtitle pop at the exact cue onset, with no invented
+        # per-syllable timing. The complete phrase stays visible.
+        pop=round(4*math.sin(math.pi*min(1,local/9)))
+        text(d,"Listen closely" if hide else row["hanzi"],765,63+pop,34,132,INK)
         if not hide:
             text(d,row["pinyin"],905,34,23,65,"#006D64",False)
             text(d,row["gloss"],978,28,21,72,INK,False)
@@ -255,17 +268,33 @@ def verify_media(path,plan,pcm,samples):
         at+=event["frames"]
     if voiced<3:
         raise ValueError("animated voice count")
-    filt="select="+"+".join(f"eq(n\\,{frame})" for frame,_ in samples)+",scale=90:160"
+    filt="select="+"+".join(f"eq(n\\,{frame})" for frame,_ in samples)+",scale=144:256"
     data=base.ffmpeg(["-threads","1","-i",str(path),"-map","0:v:0","-vf",filt,"-vsync","0",
                       "-pix_fmt","rgb24","-f","rawvideo","pipe:1"],timeout=25)
-    unit=90*160*3
+    unit=144*256*3
     if len(data)!=len(samples)*unit: raise ValueError("animated frame samples")
+    decoded=[]
     for i,(_,ref) in enumerate(samples):
-        frame=np.frombuffer(data[i*unit:(i+1)*unit],dtype=np.uint8).reshape((160,90,3)).astype(np.int16)
-        if np.mean(np.abs(frame-ref))>19: raise ValueError("animated frame alignment")
+        frame=np.frombuffer(data[i*unit:(i+1)*unit],dtype=np.uint8).reshape((256,144,3))
+        if np.mean(np.abs(frame.astype(np.int16)-ref))>19: raise ValueError("animated frame alignment")
+        decoded.append(frame)
+    # Private, small contact sheet from the *decoded* video. It is not a
+    # replacement render and is not included in public metadata or Telegram logs.
+    first=0
+    second=next((i for i,e in enumerate(plan["events"]) if e["role"]=="speak"),1)
+    sheet=Image.new("RGB",(288,256))
+    for j,k in enumerate((first,second)):
+        sheet.paste(Image.fromarray(decoded[k]),(j*144,0))
+    preview=None
+    for quality in (70,55,40):
+        stream=io.BytesIO()
+        sheet.save(stream,format="JPEG",quality=quality,optimize=True)
+        if stream.tell()<=5500:
+            preview=base64.b64encode(stream.getvalue()).decode("ascii")
+            break
     return dict(width=W,height=H,fps=FPS,duration=plan["duration"],bytes=path.stat().st_size,
                 decode="pass",audio_alignment="pass",frame_alignment="pass",style=plan["style"],
-                voice_segments=voiced,hook_voiced=plan["hook_voiced"],visual_samples=len(samples))
+                voice_segments=voiced,hook_voiced=plan["hook_voiced"],visual_samples=len(samples),preview_jpeg=preview)
 
 def render(source,plan,teaching,script,srt):
     verify_plan(plan,teaching,script,srt)
@@ -305,7 +334,7 @@ def render(source,plan,teaching,script,srt):
                 count=(ticks[j+1] if j+1<len(ticks) else frames)-k
                 keys.append((name,count))
                 if k==mid:
-                    references.append((at+k+count//2,np.asarray(im.resize((90,160)),dtype=np.int16)))
+                    references.append((at+k+count//2,np.asarray(im.resize((144,256)),dtype=np.int16)))
             at+=frames
         if at!=plan["frames"] or len(keys)<80:
             raise ValueError("animated keyframe count")

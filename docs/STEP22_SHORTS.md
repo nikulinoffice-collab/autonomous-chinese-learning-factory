@@ -15,3 +15,5 @@ The owner-only short preview RPC and publication event are included in scripts/s
 
 ## Quality upgrade V2
 Animated scenic stage, original characters with audio-envelope poses and listener reactions, immediate source-voiced English hook where available, Chinese plus approved English speech, active recall with concealed answer and exact replay, continuous quiet original synthesized plucked motif, progress and compact outro. 720p retained for resource limits. No new TTS or LLM calls. The old scheduled upload is cancelled through an identity-checked API update, read back as private with no publishAt, then archived as superseded and requeued. No deletion and no quota reset. Visual appeal remains subject to human review; audio-envelope animation is not phoneme alignment. No fabricated word-level timestamps.
+
+V2 quality refinement: prefer actual recorded interrogative hooks instead of generic greetings, preserve aspect ratio of the original scene, subtitle onset motion, and private decoded-frame contact sheet for inspection. Grammar candidates require a matched voiced rule.

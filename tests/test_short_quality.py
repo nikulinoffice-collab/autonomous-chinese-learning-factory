@@ -41,3 +41,14 @@ def test_render_dynamic_frames(tmp_path):
     assert 0<len(media)<=q.MAX_MEDIA
     assert qa["frame_alignment"]==qa["audio_alignment"]==qa["decode"]=="pass"
     assert qa["hook_voiced"] and qa["keyframes"]>=80 and qa["voice_segments"]>=4
+
+def test_question_hook_preferred_over_greeting():
+    t,lines,srt=source()
+    choices=q.candidates(1,"a"*64,t,lines,srt)
+    assert any(p["hook_voiced"] for p in choices)
+    # Two equal format options: a question should outrank an easier greeting.
+    import unittest.mock
+    a=choices[0]
+    b=dict(a,cards=[dict(a["cards"][0],gloss="What's your name?"),*a["cards"][1:]])
+    with unittest.mock.patch.object(q,"candidates",return_value=[a,b]):
+        assert q.select(1,"a"*64,t,lines,srt)==b

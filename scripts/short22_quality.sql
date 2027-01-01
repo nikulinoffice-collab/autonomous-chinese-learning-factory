@@ -13,7 +13,7 @@ begin
  src:=replace(src,$a$'short22_save','short22_metric')$a$,$b$'short22_save','short22_metric','short22_replace')$b$);
  src:=replace(src,$a$if a='short22_guard' then$a$,$b$if a='short22_replace' then
    if not j.replace_requested or j.state<>'scheduled' or j.video is distinct from p->>'video'
-      or p->>'remote_private'<>'true' or p->>'remote_unscheduled'<>'true'
+      or p->>'remote_private' is distinct from 'true' or p->>'remote_unscheduled' is distinct from 'true'
       or j.video is null or j.plan is null then return '{"ok":false}'::jsonb;end if;
    insert into lesson_private.short22_superseded(video,n,source_sha,original_plan,media_sha)
      values(j.video,j.n,j.source_sha,j.plan,j.media_sha) on conflict(video) do nothing;
