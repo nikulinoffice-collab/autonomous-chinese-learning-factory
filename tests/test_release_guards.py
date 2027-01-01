@@ -17,7 +17,7 @@ def test_a_new_upload_is_private_and_marked_synthetic():
     yt.call.side_effect = [(200, {"Location": "https://www.googleapis.com/upload/a?id=1"}, None), (200, {}, b'{"id":"abcdefghijk"}')]
     d.upload(yt, job, job.update, Mock(), b"x", {"title": "T"})
     method, path, body = yt.call.call_args_list[0].args
-    assert method == "POST" and "notifySubscribers=false" in path
+    assert method == "POST" and "notifySubscribers=true" in path
     assert body == {"snippet": {"title": "T"}, "status": {
         "privacyStatus": "private", "selfDeclaredMadeForKids": False, "containsSyntheticMedia": True}}
 

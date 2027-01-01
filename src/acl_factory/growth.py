@@ -1,0 +1,191 @@
+"""Bounded, zero-extra-service organic growth. No title churn or guessed metrics."""
+import csv
+import io
+import json
+import re
+from datetime import datetime, timedelta, timezone
+from urllib.parse import urlencode, quote, urlsplit
+from zoneinfo import ZoneInfo
+from .recovery import request
+
+REPORT_TYPE = "channel_reach_basic_a1"
+REPORT_HOST = "youtubereporting.googleapis.com"
+VIDEO = re.compile(r"[A-Za-z0-9_-]{11}")
+PLAYLIST = re.compile(r"[A-Za-z0-9_-]{10,100}")
+NAV_PREFIXES = ("Course playlist: ", "Previous lesson: ", "Next lesson: ")
+METRICS = "views,estimatedMinutesWatched,averageViewDuration,averageViewPercentage,subscribersGained,likes,comments,shares"
+
+def call(yt, method, path, body=None, host="www.googleapis.com", raw=False):
+    # All optional network calls have a short deadline. No retries inside this worker.
+    return yt.call(method,path,body,host=host,raw=raw,timeout=8)
+
+def playlist_title(level):
+    return f"HSK {level} (3.0)" + (" — Chinese for Beginners" if level == 1 else "") + " | Mandarin Minutes"
+
+def playlist(yt, task, guard):
+    title = playlist_title(task["level"])
+    matches=[]
+    page=""
+    for _ in range(3):
+        data=call(yt,"GET","/youtube/v3/playlists?"+urlencode(dict(part="snippet,status",mine="true",maxResults=50,**({"pageToken":page} if page else {}))))
+        matches += [x for x in data.get("items",[]) if x["snippet"].get("title")==title and x["snippet"].get("channelId")==yt.channel]
+        page=data.get("nextPageToken","")
+        if not page: break
+    if page or len(matches)>1:
+        raise ValueError("playlist ambiguity")
+    if matches:
+        item=matches[0]
+        if item.get("status",{}).get("privacyStatus")!="public":
+            raise ValueError("existing playlist is not public")
+    else:
+        guard()
+        item=call(yt,"POST","/youtube/v3/playlists?part=snippet,status",dict(
+            snippet=dict(title=title,description=f"Mandarin Minutes HSK {task['level']} (3.0) lessons in course order. Independent learning materials.",defaultLanguage="en"),
+            status=dict(privacyStatus="public")))
+    ident=item["id"]
+    if not PLAYLIST.fullmatch(ident): raise ValueError("playlist identity")
+    return {"playlist_id":ident}
+
+def navigation(text, playlist_id, previous=None, following=None):
+    if not PLAYLIST.fullmatch(playlist_id): raise ValueError("playlist identity")
+    for video in (previous,following):
+        if video and not VIDEO.fullmatch(video): raise ValueError("video identity")
+    rows=[x for x in text.split("\n") if not x.startswith(NAV_PREFIXES)]
+    while rows and not rows[-1].strip(): rows.pop()
+    links=["Course playlist: https://www.youtube.com/playlist?list="+playlist_id]
+    if previous: links.append("Previous lesson: https://youtu.be/"+previous)
+    if following: links.append("Next lesson: https://youtu.be/"+following)
+    result="\n".join(rows+[""]+links)
+    if len(result.encode())>5000: raise ValueError("description size")
+    return result
+
+def own_public(yt, video):
+    if not VIDEO.fullmatch(video): raise ValueError("video identity")
+    data=call(yt,"GET","/youtube/v3/videos?part=snippet,status,statistics&id="+video)
+    items=data.get("items",[])
+    if len(items)!=1 or items[0]["snippet"].get("channelId")!=yt.channel or items[0]["status"].get("privacyStatus")!="public":
+        raise ValueError("not public or not owned")
+    return items[0]
+
+def organize(yt, task, guard):
+    video,pid=task["video"],task["playlist_id"]
+    info=own_public(yt,video)
+    if not PLAYLIST.fullmatch(pid): raise ValueError("playlist identity")
+    found=call(yt,"GET","/youtube/v3/playlistItems?"+urlencode(dict(part="id",playlistId=pid,videoId=video,maxResults=2)))
+    if not found.get("items"):
+        guard()
+        call(yt,"POST","/youtube/v3/playlistItems?part=snippet",dict(
+            snippet=dict(playlistId=pid,resourceId=dict(kind="youtube#video",videoId=video))))
+    live=info["snippet"]
+    desc=navigation(live["description"],pid,task.get("previous"),task.get("following"))
+    if desc!=live["description"]:
+        # Preserve the title, localization defaults and all mutable snippet fields.
+        kept={k:live[k] for k in ("title","categoryId","tags","defaultLanguage","defaultAudioLanguage") if k in live}
+        guard()
+        call(yt,"PUT","/youtube/v3/videos?part=snippet",dict(id=video,snippet=dict(kept,description=desc)))
+    return {"playlist_id":pid,"navigation":True}
+
+def analytics(yt, args):
+    data=call(yt,"GET","/v2/reports?"+urlencode(args),host="youtubeanalytics.googleapis.com")
+    names=[x["name"] for x in data.get("columnHeaders",[])]
+    rows=data.get("rows",[])
+    return [dict(zip(names,row)) for row in rows] if names else []
+
+def diagnosis(views, reach, average):
+    # Thresholds are conservative internal screening rules, not YouTube ranking rules.
+    if reach is None: return "reach_unavailable"
+    impressions=reach["impressions"]
+    if impressions<1000: return "insufficient_impressions"
+    if reach.get("ctr") is not None and reach["ctr"]<2: return "review_packaging"
+    if views>=100 and average is not None and average<30: return "review_retention"
+    return "observe"
+
+def observe(yt,task):
+    video=task["video"]
+    item=own_public(yt,video)
+    counts={k:int(item["statistics"][k]) for k in ("viewCount","likeCount","commentCount") if k in item.get("statistics",{})}
+    # These are observed values, not invented exact 24/72-hour historical counters.
+    result={"counts":counts,"checkpoint_hours":task["hours"],"analytics":None,"retention":None,"traffic":None}
+    start=datetime.fromisoformat(task["published"].replace("Z","+00:00")).astimezone(ZoneInfo("America/Los_Angeles")).date()
+    end=datetime.now(ZoneInfo("America/Los_Angeles")).date()-timedelta(days=2)
+    if end>=start and yt.report.get("analytics"):
+        args=dict(ids="channel==MINE",startDate=str(start),endDate=str(end),filters="video=="+video,metrics=METRICS)
+        try:
+            rows=analytics(yt,args)
+            result["analytics"]=rows[0] if rows else None
+            result["analytics_window"]=[str(start),str(end)]
+        except Exception as exc:
+            result["analytics_error"]=type(exc).__name__
+        if counts.get("viewCount",0)>=100:
+            for name,metrics,dim in (("traffic","views,estimatedMinutesWatched","insightTrafficSourceType"),
+                                     ("retention","audienceWatchRatio,relativeRetentionPerformance","elapsedVideoTimeRatio")):
+                try: result[name]=analytics(yt,dict(args,metrics=metrics,dimensions=dim)) or None
+                except Exception as exc: result[name+"_error"]=type(exc).__name__
+    result["reach"]=task.get("reach")
+    result["diagnosis"]=diagnosis(counts.get("viewCount",0),task.get("reach"),(result["analytics"] or {}).get("averageViewPercentage"))
+    return result
+
+def parse_reach(data,channel):
+    rows=[]
+    for row in csv.DictReader(io.StringIO(data.decode("utf-8-sig"))):
+        if row.get("channel_id")!=channel or not VIDEO.fullmatch(row.get("video_id","")): continue
+        date=row["date"]
+        if re.fullmatch(r"\d{8}",date): date=f"{date[:4]}-{date[4:6]}-{date[6:]}"
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}",date): raise ValueError("reach date")
+        impressions=int(row["video_thumbnail_impressions"])
+        value=row.get("video_thumbnail_impressions_ctr")
+        ctr=float(value) if value not in (None,"") else None
+        if impressions<0 or (ctr is not None and not 0<=ctr<=100): raise ValueError("reach metric")
+        rows.append(dict(video=row["video_id"],day=date,impressions=impressions,ctr=ctr))
+        if len(rows)>5000: raise ValueError("reach row cap")
+    return rows
+
+def reach(yt, task, guard):
+    # List before create, including after a lost response. Never invent zero reach.
+    jobs=call(yt,"GET","/v1/jobs?pageSize=100",host=REPORT_HOST)
+    if jobs.get("nextPageToken"): raise ValueError("report job pagination")
+    matches=[j for j in jobs.get("jobs",[]) if j.get("reportTypeId")==REPORT_TYPE and not j.get("expireTime")]
+    if not matches:
+        types=call(yt,"GET","/v1/reportTypes?pageSize=100",host=REPORT_HOST)
+        if not any(t.get("id")==REPORT_TYPE for t in types.get("reportTypes",[])):
+            return {"status":"reach_type_unavailable","processed":task.get("processed",[])}
+        guard()
+        job=call(yt,"POST","/v1/jobs",dict(reportTypeId=REPORT_TYPE,name="Mandarin Minutes reach"),host=REPORT_HOST)
+    else:
+        job=sorted(matches,key=lambda j:j["id"])[0]
+    jobid=job["id"]
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,160}",jobid): raise ValueError("report job identity")
+    data=call(yt,"GET","/v1/jobs/"+quote(jobid,safe="")+"/reports?"+urlencode(dict(pageSize=100,startTimeAtOrAfter=(datetime.now(timezone.utc)-timedelta(days=29)).isoformat())),host=REPORT_HOST)
+    if data.get("nextPageToken"): raise ValueError("report pagination")
+    processed=task.get("processed",[])
+    candidates=sorted((r for r in data.get("reports",[]) if r["id"] not in processed),key=lambda r:r["createTime"])
+    if not candidates: return {"status":"awaiting_report","job_id":jobid,"processed":processed}
+    report=candidates[0]
+    u=urlsplit(report["downloadUrl"])
+    if u.scheme!="https" or u.netloc not in (REPORT_HOST,"www.googleapis.com") or not u.path.startswith(("/v1/","/download/","/youtube/")):
+        raise ValueError("report download host")
+    status,headers,raw=call(yt,"GET",u.path+("?" + u.query if u.query else ""),host=u.hostname,raw=True)
+    if status!=200 or len(raw)>=1000000: raise ValueError("report download size or status")
+    return {"status":"report_ingested","job_id":jobid,"report_id":report["id"],
+            "processed":(processed+[report["id"]])[-64:],"rows":parse_reach(raw,yt.channel)}
+
+def tick(yt,store,lease,guard):
+    # Only one reserved optional task per distribution tick. Failure is isolated.
+    task={}
+    try:
+        task=request(store,"growth22_plan",lease=lease).get("task") or {}
+        if not task: return
+        kind=task["kind"]
+        if kind=="playlist": value=playlist(yt,task,guard)
+        elif kind=="organize": value=organize(yt,task,guard)
+        elif kind=="observe": value=observe(yt,task)
+        elif kind=="reach": value=reach(yt,task,guard)
+        else: raise ValueError("growth task")
+        request(store,"growth22_save",lease=lease,key=task["key"],ok=True,value=value)
+        yt.report["growth22"]={"task":task["key"],"status":value.get("status","ok"),"diagnosis":value.get("diagnosis")}
+    except Exception as exc:
+        # Never leak OAuth, raw external response, or let optional work stop publication.
+        yt.report["growth22"]={"task":task.get("key"),"status":"deferred","error":type(exc).__name__}
+        if task.get("key"):
+            try: request(store,"growth22_save",lease=lease,key=task["key"],ok=False,value={"error":type(exc).__name__})
+            except Exception: pass

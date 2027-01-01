@@ -156,8 +156,8 @@ class YouTube:
                                self.scopes & {EDIT,API+"youtube.upload"}))
 
     def call(self, method, path, body=None, mime="application/json", extra=None,
-             host="www.googleapis.com", raw=False):
-        conn = HTTPSConnection(host,timeout=75)
+             host="www.googleapis.com", raw=False, timeout=75):
+        conn = HTTPSConnection(host,timeout=timeout)
         try:
             if isinstance(body,dict):
                 body=json.dumps(body).encode()
@@ -200,7 +200,7 @@ def upload(yt, job, save, guard, body, snippet):
     size=len(body)
     if not job.get("session"):
         guard()
-        status, headers, answer=yt.call("POST","/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status&notifySubscribers=false",
+        status, headers, answer=yt.call("POST","/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status&notifySubscribers=true",
             dict(snippet=snippet,status=dict(privacyStatus="private",selfDeclaredMadeForKids=False,
                                              containsSyntheticMedia=True)),
             extra={"X-Upload-Content-Length":str(size),"X-Upload-Content-Type":"video/mp4"},raw=True)
@@ -398,6 +398,11 @@ def tick(store):
                 save(state="held",held=str(e))
                 # The number makes each held lesson a separate Telegram alert.
                 raise Stop(f"held_{row['n']}_{e}") from e
+        # Growth is optional and follows the release step; it never changes the
+        # publisher failure, consumes TTS quota or delays a waiting upload.
+        if ctx.get("growth22") and ctx["mode"]=="scheduled" and os.getenv("MM_RIGHTS_CLEARED")=="true":
+            from . import growth
+            growth.tick(yt,store,lease,guard)
     except Exception as e:
         result["failure"]=str(e) if isinstance(e,Stop) else type(e).__name__
         print("Distribution stopped",result["failure"],where(e),
