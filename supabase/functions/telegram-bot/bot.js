@@ -15,7 +15,7 @@ export async function handle(uid, u) {
     if (!cb) {
         const match = /^\/schedule\s+([0-9]{1,2},[0-9]{1,2},[0-9]{1,2})$/.exec(cmd);
         const name = cmd.slice(1).split(/[ @]/)[0];
-        cmd = cmd.startsWith('/') && (Object.hasOwn(publicCommands, name) || ['schedule','restore','pause','resume','retry','pause_publish','resume_publish'].includes(name)) ? name : 'help';
+        cmd = cmd.startsWith('/') && (Object.hasOwn(publicCommands, name) || ['schedule','restore','pause','resume','retry','pause_publish','resume_publish','growth','analytics','retention'].includes(name)) ? name : 'help';
         if (match) {
             const hours = match[1].split(',').map(Number);
             if (new Set(hours).size === 3 && hours.every(h => h >= 3 && h <= 23))
@@ -25,6 +25,7 @@ export async function handle(uid, u) {
     if (!cb && /^\/restore [1-9][0-9]*$/.test(u.message?.text || ''))
         cmd = 'restore:' + u.message.text.split(' ')[1];
     if (cmd === 'course') cmd = 'curriculum';
+    if (cmd === 'growth') cmd = 'analytics';
     if (cmd === 'refresh')
         cmd = 'start';
     const s = await db('command', { seq: u.update_id, cmd });
@@ -60,9 +61,9 @@ export async function handle(uid, u) {
             [{text:'Повторить сборку',callback_data:'rebuild:'+lesson}]]}});
     }
     if (cmd === 'restore') return send('Пример команды /restore 25. Повторная сборка потребует подтверждения.');
-    if (['youtube','health','analytics','monetization','storage','queue','published'].includes(cmd)) {
+    if (['youtube','health','analytics','retention','monetization','storage','queue','published'].includes(cmd)) {
         const p = await rpc('mm14_panel',{uid});
-        const buttons = [['youtube','queue','published'],['storage','analytics','monetization'],[p.paused?'resume_publish':'pause_publish','start']];
+        const buttons = [['youtube','queue','published'],['storage','analytics','monetization'],['retention'],[p.paused?'resume_publish':'pause_publish','start']];
         return display({text:panel(p,cmd,s),reply_markup:{inline_keyboard:buttons.map(row=>row.map(k=>({text:commands[k],callback_data:k})))}});
     }
     if (cmd === 'latest')
@@ -108,6 +109,10 @@ export async function flush(uid) {
                 const p=await rpc('mm14_panel',{uid});
                 const v=p.items?.find(x=>x.n===e.n);
                 await tg('sendMessage',{chat_id:uid,text:'Урок '+e.n+' опубликован'+(v?.video?' https://youtu.be/'+v.video:'')});
+            } else if (e.kind === 'weekly') {
+                let text=week(s);
+                try { text+='\n\n'+growthDigest(await rpc('mm14_panel',{uid})); } catch {/* analytics never blocks the weekly course report */}
+                await tg('sendMessage',{chat_id:uid,text:text.slice(0,3900)});
             } else if (e.kind === 'video') {
                 const r = s.history[e.n - 1].record;
                 await deliver(uid, s, e.n, files.video, db, '✅ Урок ' + e.n + ' · ' + (r.topic || 'Mandarin Minutes') + '\nВведено · ' + r.introduced.length + ' · повторение · ' + r.review.length + (r.turns ? '\nЗадания · ' + r.turns + ' · диалоги · ' + r.dialogues : '') + '\nАрхив проверен. Материалы в /videos');
@@ -127,6 +132,14 @@ export async function flush(uid) {
     }
 }
 
+export function growthDigest(p){
+    const g=p.growth22||{}, r=p.report||{}, st=r.stats||{};
+    const lines=['YouTube · органический рост','Видео · '+(p.count??'—')+' · просмотры '+(st.viewCount??'—')+' · подписчики '+(st.subscriberCount??'—'),
+        'Навигация · '+(g.navigation??0)+' · отчёт показов '+(g.reach_status||'ожидается')];
+    for(const x of (g.reach||[]).slice(0,3))lines.push('№ '+x.n+' · '+x.day+' · показы '+x.impressions+' · CTR '+(x.ctr??'—'));
+    for(const x of (g.samples||[]).slice(0,3))lines.push('№ '+x.n+' · контроль '+x.milestone+' ч · просмотры '+(x.payload?.counts?.viewCount??'—')+' · '+(x.payload?.diagnosis||'наблюдение'));
+    return lines.join('\n');
+}
 export function panel(p,cmd,s){
     const r=p.report||{}, st=r.stats||{}, month=r.month?.[0];
     const state=['YouTube · '+p.mode+(p.paused?' · очередь остановлена':''),
@@ -137,6 +150,13 @@ export function panel(p,cmd,s){
     if(cmd==='storage') return 'Supabase · '+(p.bytes/1e6).toFixed(1)+' МБ объектов. База · '+(s.database/1e6).toFixed(1)+' МБ. Автоудаление выключено.';
     if(cmd==='health') state.push('Производство · '+s.stage,...diagnostics(s),'Aura (лимит фабрики) · '+s.aura_reserved_today+'/3400');
     if(['queue','published'].includes(cmd)) state.push(...(p.items||[]).filter(x=>(x.state==='published')===(cmd==='published')).map(x=>'№ '+x.n+' · '+x.state+' '+(x.slot||'')+(x.state==='published'?' https://youtu.be/'+x.video:'')),'До 20 последних выпусков');
+    if(cmd==='retention'){
+        state.push('Удержание · нативные метрики YouTube. Нет данных ≠ ноль.');
+        for(const x of (p.growth22?.samples||[]).slice(0,5)){
+            const a=x.payload?.analytics, curve=x.payload?.retention;
+            state.push('№ '+x.n+' · средний просмотр '+(a?.averageViewDuration??'—')+' с · процент '+(a?.averageViewPercentage??'—')+' · точек кривой '+(Array.isArray(curve)?curve.length:'—'));
+        }
+    }
     if(cmd==='analytics' && p.growth22){
         const g=p.growth22;
         state.push('STEP 22 · '+(g.enabled?'включён':'выключен'),

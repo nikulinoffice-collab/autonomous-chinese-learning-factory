@@ -217,3 +217,12 @@ test('Legacy square file_id is bypassed; upload carries geometry; only good resp
   assert.deepEqual(saved,width===1280?[['file',{key:sha+':lesson.mp4:geometry-v2',file:'new'}]]:[]);
  }
 });
+
+test('Growth report exposes observed data and tolerates missing analytics',async()=>{
+ const {growthDigest,panel}=await import(root+'bot.js');
+ const p={mode:'scheduled',count:1,queue:1,report:{stats:{viewCount:'0',subscriberCount:'0'}},growth22:{enabled:true,reach_status:'waiting',samples:[{n:1,milestone:24,payload:{counts:{viewCount:0},diagnosis:'reach_unavailable'}}],reach:[]}};
+ assert.match(growthDigest(p),/просмотры 0/);
+ assert.match(growthDigest(p),/reach_unavailable/);
+ assert.match(panel(p,'analytics',state),/это не ноль/);
+ assert.match(panel(p,'retention',state),/Нет данных ≠ ноль/);
+});

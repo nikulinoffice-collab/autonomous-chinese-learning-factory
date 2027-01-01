@@ -43,7 +43,10 @@ create function lesson_private.growth22_next() returns jsonb language sql stable
  select 1 priority,n,jsonb_build_object('kind','navigation','n',n,'video',video,'previous',prev,'next',next,'key',wanted) task
  from work where nav_key is distinct from wanted and coalesce(nav_retry<=now(),true)
  union all select 2,0,jsonb_build_object('kind','reach') from lesson_private.growth22_control where id and reach_due<=now()
- union all select 3,n,jsonb_build_object('kind','metrics','n',n,'video',video,'published',published,'milestone',milestone)
+ union all select 3,n,jsonb_build_object('kind','metrics','n',n,'video',video,'published',published,'milestone',milestone,
+ 'reach',(select jsonb_build_object('day',g.day,'impressions',g.impressions,'ctr',g.ctr)
+ from lesson_private.growth22_reach g where g.n=work.n and g.video=work.video
+ and g.day>=current_date-7 and g.observed>=now()-interval '29 days' order by g.day desc limit 1))
  from work where milestone>coalesce(done,0) and coalesce(metrics_retry<=now(),true)
  )
  select task from tasks order by priority,n limit 1

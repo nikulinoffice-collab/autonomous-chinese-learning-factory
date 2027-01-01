@@ -146,7 +146,7 @@ def observe(yt,task):
                                      ("retention","audienceWatchRatio,relativeRetentionPerformance","elapsedVideoTimeRatio")):
                 try: result[name]=analytics(yt,dict(args,metrics=metrics,dimensions=dim)) or None
                 except Exception as exc: result[name+"_error"]=type(exc).__name__
-    result["reach"]=task.get("reach")
+    # Reach rows have their own retention clock; don't copy them into a newer sample.
     result["diagnosis"]=diagnosis(counts.get("viewCount",0),task.get("reach"),(result["analytics"] or {}).get("averageViewPercentage"))
     result["complete"]=True
     return result
