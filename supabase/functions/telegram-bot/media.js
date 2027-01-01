@@ -1,4 +1,4 @@
-import { tg, headers, url } from './base.js';
+import { tg, headers, url, rpc } from './base.js';
 export async function archive(entry, n) {
     const res = await fetch(url + '/storage/v1/object/authenticated/mandarin-private/' + (['step18','step19','step20'].includes(entry.edition)?entry.edition+'/':'') + String(n).padStart(2, '0') + '.zip', { headers, signal: AbortSignal.timeout(35000) });
     if (!res.ok)
@@ -122,4 +122,31 @@ export async function deliver(uid, s, n, name, db, caption) {
     }
     catch { /* Cache is optional after acknowledged delivery. */ }
     return msg;
+}
+
+export async function shortPreview(uid) {
+    const item=await rpc('mmshort22_media',{uid});
+    if(!item) return null;
+    if(!item.payload) return {item,bytes:null,meta:null};
+    if(typeof item.payload!=='string' || item.payload.length>1350000) throw Error('Short size');
+    const bytes=Uint8Array.from(atob(item.payload),x=>x.charCodeAt(0));
+    if(!bytes.length || bytes.length>1000000) throw Error('Short size');
+    const sha=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+    if(sha!==item.sha) throw Error('SHA mismatch');
+    const meta=videoMetadata(bytes);
+    if(meta.width!==720 || meta.height!==1280 || meta.duration<20 || meta.duration>46 || Math.abs(meta.duration-Number(item.duration))>1)
+        throw Error('Short geometry');
+    return {item,bytes,meta};
+}
+export async function deliverShort(uid) {
+    const p=await shortPreview(uid);
+    if(!p) return tg('sendMessage',{chat_id:uid,text:'Short пока не готов.'});
+    const {item,bytes,meta}=p;
+    if(!bytes) return tg('sendMessage',{chat_id:uid,text:'Short по уроку '+item.n+' · '+item.state+
+        (item.state==='published'&&item.video?' https://youtube.com/shorts/'+item.video:'')});
+    const form=new FormData();
+    for(const [k,v] of Object.entries({chat_id:uid,caption:'Mandarin Minutes · Short по уроку '+item.n+' · '+item.state,
+      supports_streaming:true,protect_content:false,...meta})) form.append(k,String(v));
+    form.append('video',new Blob([bytes],{type:'video/mp4'}),'MM-short-'+item.n+'.mp4');
+    return tg('sendVideo',form);
 }

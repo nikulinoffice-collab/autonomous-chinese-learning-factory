@@ -1,7 +1,7 @@
 import { diagnostics } from './production.js';
 import { rpc, tg, url } from './base.js';
 import { view, week, commands, publicCommands, acceptance } from './menu.js';
-import { archive, deliver, teaching } from './media.js';
+import { archive, deliver, teaching, deliverShort } from './media.js';
 const dbFor = uid => (op, data = {}) => rpc('mm_console', { p: { op, uid, ...data } });
 const files = { video: 'lesson.mp4', zip: 'lesson.zip', srt: 'lesson.srt', script: 'script.json', cover: 'cover.png' };
 export async function handle(uid, u) {
@@ -15,7 +15,7 @@ export async function handle(uid, u) {
     if (!cb) {
         const match = /^\/schedule\s+([0-9]{1,2},[0-9]{1,2},[0-9]{1,2})$/.exec(cmd);
         const name = cmd.slice(1).split(/[ @]/)[0];
-        cmd = cmd.startsWith('/') && (Object.hasOwn(publicCommands, name) || ['schedule','restore','pause','resume','retry','pause_publish','resume_publish','growth','analytics','retention','shorts','shorts_stats','latest_short'].includes(name)) ? name : 'help';
+        cmd = cmd.startsWith('/') && (Object.hasOwn(publicCommands, name) || ['schedule','restore','pause','resume','retry','pause_publish','resume_publish','growth','analytics','retention','shorts','shorts_stats','latest_short','pause_shorts','resume_shorts'].includes(name)) ? name : 'help';
         if (match) {
             const hours = match[1].split(',').map(Number);
             if (new Set(hours).size === 3 && hours.every(h => h >= 3 && h <= 23))
@@ -26,7 +26,7 @@ export async function handle(uid, u) {
         cmd = 'restore:' + u.message.text.split(' ')[1];
     if (cmd === 'course') cmd = 'curriculum';
     if (cmd === 'growth') cmd = 'analytics';
-    if (cmd === 'shorts_stats' || cmd === 'latest_short') cmd = 'shorts';
+    if (cmd === 'shorts_stats') cmd = 'shorts';
     if (cmd === 'refresh')
         cmd = 'start';
     const s = await db('command', { seq: u.update_id, cmd });
@@ -61,10 +61,12 @@ export async function handle(uid, u) {
             [{text:'Исходный ZIP',callback_data:'zip:'+lesson}],
             [{text:'Повторить сборку',callback_data:'rebuild:'+lesson}]]}});
     }
+    if (cmd === 'latest_short') return deliverShort(uid);
     if (cmd === 'restore') return send('Пример команды /restore 25. Повторная сборка потребует подтверждения.');
     if (['youtube','health','analytics','retention','monetization','storage','queue','published','shorts'].includes(cmd)) {
         const p = await rpc('mm14_panel',{uid});
-        const buttons = [['youtube','queue','published'],['storage','analytics','monetization'],['retention','shorts'],[p.paused?'resume_publish':'pause_publish','start']];
+        const buttons = cmd==='shorts' ? [['latest_short'],[p.short22?.enabled?'pause_shorts':'resume_shorts'],['youtube','start']]
+          : [['youtube','queue','published'],['storage','analytics','monetization'],['retention','shorts'],[p.paused?'resume_publish':'pause_publish','start']];
         return display({text:panel(p,cmd,s),reply_markup:{inline_keyboard:buttons.map(row=>row.map(k=>({text:commands[k],callback_data:k})))}});
     }
     if (cmd === 'latest')
@@ -110,6 +112,10 @@ export async function flush(uid) {
                 const p=await rpc('mm14_panel',{uid});
                 const v=p.items?.find(x=>x.n===e.n);
                 await tg('sendMessage',{chat_id:uid,text:'Урок '+e.n+' опубликован'+(v?.video?' https://youtu.be/'+v.video:'')});
+            } else if (e.kind === 'short_published') {
+                const p=await rpc('mm14_panel',{uid});
+                const item=p.short22?.items?.find(x=>x.n===e.n && x.state==='published');
+                await tg('sendMessage',{chat_id:uid,text:'Short по уроку '+e.n+' опубликован'+(item?.video?' https://youtube.com/shorts/'+item.video:'')});
             } else if (e.kind === 'weekly') {
                 let text=week(s);
                 try { text+='\n\n'+growthDigest(await rpc('mm14_panel',{uid})); } catch {/* analytics never blocks the weekly course report */}

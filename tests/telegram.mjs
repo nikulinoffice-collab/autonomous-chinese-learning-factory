@@ -154,7 +154,7 @@ test('OpenRouter resets at UTC midnight in both views, independent of rolling at
 });
 test('STEP 18 compact menu, details and usage coverage',async()=>{
  const {publicCommands}=await import(root+'menu.js');
- assert.deepEqual(Object.keys(publicCommands),'start status latest videos course budget youtube errors report settings'.split(' '));
+ assert.deepEqual(Object.keys(publicCommands),'start status latest videos course budget youtube errors report settings shorts latest_short'.split(' '));
  const main=s=>view(s,'start').reply_markup.inline_keyboard.flat().map(b=>b.callback_data);
  assert.equal(main(state).length,8);
  assert.ok(main({...state,stage:'failed/render'}).includes('errors'));
@@ -225,4 +225,12 @@ test('Growth report exposes observed data and tolerates missing analytics',async
  assert.match(growthDigest(p),/reach_unavailable/);
  assert.match(panel(p,'analytics',state),/это не ноль/);
  assert.match(panel(p,'retention',state),/Нет данных ≠ ноль/);
+});
+
+test('Shorts panel shows actual state and no invented views',async()=>{
+ const {panel}=await import(root+'bot.js');
+ const p={mode:'scheduled',count:1,queue:1,short22:{enabled:true,published:0,items:[{n:1,state:'scheduled',format:'dialogue',duration:25}],metrics:[]}};
+ const result=panel(p,'shorts',state);
+ assert.match(result,/Урок № 1 · scheduled · dialogue · 25 с/);
+ assert.match(result,/0 дополнительных запросов/);
 });
