@@ -157,7 +157,7 @@ def tick(yt,store,lease,publisher_guard):
                 status=info["status"]
                 keep={k:status[k] for k in ("license","embeddable","publicStatsViewable","selfDeclaredMadeForKids") if k in status}
                 client.call("PUT","/youtube/v3/videos?part=status",dict(id=job["video"],status=dict(
-                    keep,privacyStatus="private",containsSyntheticMedia=True)))
+                    keep,privacyStatus="private",publishAt=None,containsSyntheticMedia=True)))
             final=client.inspect(job["video"])["status"]
             if final.get("privacyStatus")!="private" or final.get("publishAt"):
                 raise ShortError("replacement_still_scheduled")

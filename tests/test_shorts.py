@@ -71,3 +71,9 @@ def test_end_to_end_local_renderer(tmp_path):
     assert 0<len(media)<=s.MAX_MEDIA
     assert qa["frame_alignment"]==qa["audio_alignment"]==qa["decode"]=="pass"
     assert qa["duration"]==plan["duration"]
+
+
+def test_replacement_explicitly_clears_publish_at():
+    # The remote API may preserve the schedule if publishAt is omitted.
+    from inspect import getsource
+    assert 'privacyStatus="private",publishAt=None' in getsource(shorts.tick)
